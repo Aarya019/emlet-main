@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createHmac, randomBytes } from 'crypto';
+import { OAUTH_NEXT_COOKIE, isSafeOauthNext } from '@/lib/esp/oauth-next';
 
 const OAUTH_CONFIGS: Record<string, { authUrl: string; scopes: string }> = {
   mailchimp: {
@@ -21,7 +22,7 @@ function signState(payload: string): string {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ esp: string }> }
 ) {
   const supabase = await createClient();
@@ -56,5 +57,16 @@ export async function GET(
   authorizeUrl.searchParams.set('state', state);
   if (oauthConfig.scopes) authorizeUrl.searchParams.set('scope', oauthConfig.scopes);
 
-  return NextResponse.redirect(authorizeUrl.toString());
+  const response = NextResponse.redirect(authorizeUrl.toString());
+  const next = request.nextUrl.searchParams.get('next');
+  if (isSafeOauthNext(next)) {
+    response.cookies.set(OAUTH_NEXT_COOKIE, next, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/api/esp/oauth',
+      maxAge: 10 * 60,
+    });
+  }
+  return response;
 }

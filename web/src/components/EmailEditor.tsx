@@ -32,6 +32,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import ThemeToggle from '@/components/ThemeToggle';
+import PublishToEspModal from '@/components/esp/PublishToEspModal';
+import { useEspConnections } from '@/components/esp/useEspConnections';
 
 interface EmailEditorProps {
   emailId: string;
@@ -224,6 +226,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
   const [showAddBlock, setShowAddBlock] = useState(false);
   const [showSendModal, setShowSendModal] = useState(false);
+  // Back from Mailchimp's OAuth screen (?esp_connected=… / ?esp_error=…): reopen the Publish modal.
+  const [showPublishModal, setShowPublishModal] = useState(
+    () => typeof window !== 'undefined' && /[?&]esp_(connected|error)=/.test(window.location.search),
+  );
+  // Email tool connections (Mailchimp, Klaviyo, Brevo, MailerLite). `available` is false until the
+  // deployment has ESP_ENCRYPTION_KEY and the esp_connections table, and the Publish button stays hidden.
+  const esp = useEspConnections();
   const [showVerifyModal, setShowVerifyModal] = useState(false);
   const [sendToEmail, setSendToEmail] = useState('');
   const [sending, setSending] = useState(false);
@@ -898,6 +907,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     }
   };
 
+  useEffect(() => {
+    if (/[?&]esp_(connected|error)=/.test(window.location.search)) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
   const handleSendTestEmail = async () => {
     if (!sendToEmail.trim() || !email) return;
     setSending(true);
@@ -1160,7 +1175,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   Beta
                 </span>
                 <button
-                  onClick={() => { setShowVerifyModal(false); setShowSendModal(false); setSendResult(null); setAiChatOpen(true); }}
+                  onClick={() => { setShowVerifyModal(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setAiChatOpen(true); }}
                   className="px-4 py-2 rounded-lg bg-gradient-to-r from-primary to-brand-lime text-on-primary text-sm font-bold flex items-center gap-2 whitespace-nowrap hover:shadow-lg hover:shadow-primary-bright/30 transition-all"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1209,7 +1224,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 )}
               </button>
               <button
-                onClick={() => { if (aiLoading) return; setAiChatOpen(false); setShowSendModal(false); setSendResult(null); setShowVerifyModal(true); }}
+                onClick={() => { if (aiLoading) return; setAiChatOpen(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setShowVerifyModal(true); }}
                 disabled={!editedEmail}
                 className="relative px-4 py-2 rounded-lg border border-white/20 text-white hover:bg-white/5 transition-all text-sm font-medium flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
               >
@@ -1228,6 +1243,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   if (aiLoading) return;
                   setAiChatOpen(false);
                   setShowVerifyModal(false);
+                  setShowPublishModal(false);
                   setSendResult(null);
                   setSendToEmail('');
                   setShowSendModal(true);
@@ -1260,6 +1276,26 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 </svg>
                 Export HTML
               </button>
+              {esp.available && (
+                <button
+                  onClick={() => {
+                    if (aiLoading) return;
+                    setAiChatOpen(false);
+                    setShowVerifyModal(false);
+                    setShowSendModal(false);
+                    setSendResult(null);
+                    setShowPublishModal(true);
+                  }}
+                  disabled={!email.html_code}
+                  title="Push this email into Mailchimp, Klaviyo, Brevo or MailerLite"
+                  className="px-4 py-2 rounded-lg bg-white text-black hover:shadow-lg hover:shadow-white/20 transition-all text-sm font-bold flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                  Publish
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -2837,6 +2873,18 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   </div>
                 </div>
               </>
+            )}
+
+            {/* Publish to email tool (ESP) Modal */}
+            {showPublishModal && esp.available && (
+              <PublishToEspModal
+                emailId={email.id}
+                connections={esp.connections}
+                mailchimpEnabled={esp.mailchimpEnabled}
+                refreshConnections={esp.refresh}
+                ensureSaved={async () => (isDirty ? handleSave() : true)}
+                onClose={() => setShowPublishModal(false)}
+              />
             )}
 
             {/* Verify Email Modal */}

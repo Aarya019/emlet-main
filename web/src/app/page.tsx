@@ -219,8 +219,9 @@ export default function Home() {
     if (userInput.trim()) {
       localStorage.setItem('pendingEmailPrompt', userInput);
     }
-    // Redirect to sign-in page
-    router.push('/sign-in');
+    // New visitors land on sign-up (most of them have no account yet; the page links to sign-in for
+    // those who do). Already signed in: straight to the dashboard, which picks the prompt up.
+    router.push(user ? '/dashboard' : '/sign-up');
   };
 
   const handleUpgrade = async () => {
@@ -626,7 +627,7 @@ export default function Home() {
               <p className="text-white/50 text-sm font-semibold uppercase tracking-widest mb-2">Free Trial</p>
               <div className="flex items-end gap-1 mb-1">
                 <span className="text-3xl font-black text-white">$0</span>
-                <span className="text-white/60 mb-0.5 text-sm">one-time, no card</span>
+                <span className="text-white/60 mb-0.5 text-sm">/mo, no card needed</span>
               </div>
               <p className="text-white/60 text-sm">Try the real product before you pay.</p>
             </div>
