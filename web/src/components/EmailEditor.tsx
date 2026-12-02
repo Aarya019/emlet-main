@@ -34,6 +34,12 @@ import { CSS } from '@dnd-kit/utilities';
 import ThemeToggle from '@/components/ThemeToggle';
 import PublishToEspModal from '@/components/esp/PublishToEspModal';
 import { useEspConnections } from '@/components/esp/useEspConnections';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 
 interface EmailEditorProps {
   emailId: string;
@@ -1093,20 +1099,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           <p className="text-red-300 mb-6">{message}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             {(isFailed || isStuckGenerating) && email && (
-              <button
+              <Button
+                variant="outline"
+                className="text-destructive hover:text-destructive"
                 onClick={handleDeleteAndGoBack}
                 disabled={deletingThisEmail}
-                className="px-6 py-3 rounded-full border border-red-500/40 text-red-300 font-medium hover:bg-red-500/10 transition-all disabled:opacity-50"
               >
                 {deletingThisEmail ? 'Deleting…' : 'Delete this email'}
-              </button>
+              </Button>
             )}
-            <button
+            <Button
+              variant="ink"
               onClick={() => router.push('/dashboard')}
-              className="px-6 py-3 rounded-full bg-white text-black font-medium hover:shadow-xl transition-all"
             >
               Back to Dashboard
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -1120,18 +1127,20 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         <div className="max-w-full mx-auto px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex flex-wrap items-center justify-between gap-y-2">
             <div className="flex items-center gap-4">
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   if (isDirty && !window.confirm('You have unsaved changes. Leave without saving?')) return;
                   router.push('/dashboard');
                 }}
-                className="flex items-center gap-2 text-white/70 hover:text-white transition-colors group"
+                className="group"
               >
-                <svg className="w-5 h-5 group-hover:-translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="group-hover:-translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
-                <span className="font-medium">Dashboard</span>
-              </button>
+                Dashboard
+              </Button>
               <div className="h-6 w-px bg-white/10"></div>
               <h2 className="text-white font-semibold truncate max-w-[140px] sm:max-w-md">
                 {emailContent?.subject || 'Untitled Email'}
@@ -1141,26 +1150,28 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <ThemeToggle size="sm" />
               <div className="flex items-center gap-1 mr-1">
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={undo}
                   disabled={historyState.index <= 0}
                   title="Undo (Ctrl+Z)"
-                  className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L4 10m0 0l5-5m-5 5h11a4 4 0 010 8h-1" />
                   </svg>
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={redo}
                   disabled={historyState.index >= historyState.stack.length - 1}
                   title="Redo (Ctrl+Shift+Z)"
-                  className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l5-5m0 0l-5-5m5 5H9a4 4 0 000 8h1" />
                   </svg>
-                </button>
+                </Button>
               </div>
               {!isDirty && lastSavedAt && !saveError && (
                 <span className="text-white/30 text-xs whitespace-nowrap">
@@ -1174,11 +1185,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 <span className="absolute -top-2 -right-2 z-10 px-2 py-0.5 rounded-full bg-[#fbbf24] text-pure-black text-[10px] font-extrabold tracking-wide shadow-sm">
                   Beta
                 </span>
-                <button
+                <Button
+                  size="sm"
                   onClick={() => { setShowVerifyModal(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setAiChatOpen(true); }}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-primary to-brand-lime text-on-primary text-sm font-bold flex items-center gap-2 whitespace-nowrap hover:shadow-lg hover:shadow-primary-bright/30 transition-all"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2 14h2" />
@@ -1187,48 +1198,48 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13v2" />
                   </svg>
                   Edit with AI
-                </button>
+                </Button>
               </div>
               {isDirty && (
-                <button
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={handleCancelChanges}
-                  className="px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all border border-white/20 text-white/60 hover:border-white/40 hover:text-white/80"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
                   Cancel
-                </button>
+                </Button>
               )}
-              <button
+              <Button
+                variant={isDirty ? 'default' : 'outline'}
+                size="sm"
                 onClick={handleSave}
                 disabled={!isDirty || saving}
-                className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${
-                  isDirty
-                    ? 'bg-gradient-to-r from-primary to-brand-lime text-on-primary hover:shadow-lg hover:shadow-primary-bright/30'
-                    : 'border border-white/10 text-white/30 cursor-not-allowed'
-                }`}
               >
                 {saving ? (
                   <>
-                    <div className="w-4 h-4 border-2 border-black/30 border-t-black/80 rounded-full animate-spin" />
+                    <div className="size-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
                     Saving…
                   </>
                 ) : (
                   <>
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
                     {isDirty ? 'Save Changes' : 'Saved'}
                   </>
                 )}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => { if (aiLoading) return; setAiChatOpen(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setShowVerifyModal(true); }}
                 disabled={!editedEmail}
-                className="relative px-4 py-2 rounded-lg border border-white/20 text-white hover:bg-white/5 transition-all text-sm font-medium flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
+                className="relative"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 Verify
@@ -1237,8 +1248,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     {verifyIssueCount}
                   </span>
                 )}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   if (aiLoading) return;
                   setAiChatOpen(false);
@@ -1250,14 +1263,15 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 }}
                 disabled={!email.html_code}
                 title={testSendLocked ? "You've used all 3 of your free test sends this month — upgrade to Professional for unlimited use." : undefined}
-                className="px-4 py-2 rounded-lg border border-white/20 text-white hover:bg-white/5 transition-all text-sm font-medium flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                 </svg>
                 Send Test
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   if (!email.html_code) return;
                   const blob = new Blob([email.html_code], { type: 'text/html' });
@@ -1269,15 +1283,16 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   URL.revokeObjectURL(url);
                 }}
                 disabled={!email.html_code}
-                className="px-4 py-2 rounded-lg border border-white/20 text-white hover:bg-white/5 transition-all text-sm font-medium flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
                 Export HTML
-              </button>
+              </Button>
               {esp.available && (
-                <button
+                <Button
+                  variant="ink"
+                  size="sm"
                   onClick={() => {
                     if (aiLoading) return;
                     setAiChatOpen(false);
@@ -1288,13 +1303,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   }}
                   disabled={!email.html_code}
                   title="Push this email into Mailchimp, Klaviyo, Brevo or MailerLite"
-                  className="px-4 py-2 rounded-lg bg-white text-black hover:shadow-lg hover:shadow-white/20 transition-all text-sm font-bold flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                   </svg>
                   Publish
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -2706,37 +2720,38 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   </DndContext>
 
                   {/* Add Block button */}
-                  <button
+                  <Button
+                    variant="outline"
                     onClick={() => setShowAddBlock(true)}
-                    className="w-full py-2.5 rounded-lg border border-dashed border-white/20 text-white/50 hover:border-primary-bright/50 hover:text-primary transition-all text-sm font-medium flex items-center justify-center gap-2"
+                    className="w-full border-dashed"
                   >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
                     Add Block
-                  </button>
+                  </Button>
 
                   {/* Save button at bottom for convenience */}
                   {isDirty && (
-                    <button
+                    <Button
+                      className="w-full"
                       onClick={handleSave}
                       disabled={saving}
-                      className="w-full py-3 rounded-lg bg-gradient-to-r from-primary to-brand-lime text-on-primary font-bold text-sm flex items-center justify-center gap-2 hover:shadow-lg hover:shadow-primary-bright/30 transition-all"
                     >
                       {saving ? (
                         <>
-                          <div className="w-4 h-4 border-2 border-black/30 border-t-black/80 rounded-full animate-spin" />
+                          <div className="size-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
                           Saving & refreshing preview…
                         </>
                       ) : (
                         <>
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
                           Save & Refresh Preview
                         </>
                       )}
-                    </button>
+                    </Button>
                   )}
                 </>
               )}
@@ -2752,11 +2767,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 <div className="absolute inset-x-0 bottom-0 bg-surface border border-white/10 rounded-t-2xl z-20 max-h-[80%] flex flex-col">
                   <div className="flex items-center justify-between p-4 border-b border-white/10 flex-shrink-0">
                     <h3 className="text-base font-bold text-white">Add a Block</h3>
-                    <button onClick={() => setShowAddBlock(false)} className="text-white/40 hover:text-white transition-colors">
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <Button variant="ghost" size="icon" aria-label="Close" onClick={() => setShowAddBlock(false)} >
+                      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                       </svg>
-                    </button>
+                    </Button>
                   </div>
                   <div className="overflow-y-auto p-4 grid grid-cols-2 gap-2">
                     {BLOCK_TYPES.map(({ type, label, description, icon }) => (
@@ -2782,98 +2797,68 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
             )}
 
             {/* Send Test Email Modal */}
-            {showSendModal && (
-              <>
-                <div
-                  className="absolute inset-0 bg-pure-black/70 backdrop-blur-sm z-10 animate-in fade-in duration-200"
-                  onClick={() => { setShowSendModal(false); setSendResult(null); }}
-                />
-                <div className="absolute inset-0 z-20 flex items-center justify-center p-6 animate-in fade-in zoom-in-95 duration-200">
-                  <div className="w-full max-w-md bg-surface border border-white/10 rounded-2xl p-6 shadow-2xl">
-                    {/* Modal Header */}
-                    <div className="flex items-center justify-between mb-5">
-                      <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-mint flex items-center justify-center flex-shrink-0">
-                          <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                          </svg>
-                        </div>
-                        Send Test Email
-                      </h3>
-                      <button
-                        onClick={() => { setShowSendModal(false); setSendResult(null); }}
-                        className="text-white/40 hover:text-white transition-colors"
-                      >
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
-                    </div>
+            <Dialog
+              open={showSendModal}
+              onOpenChange={(open) => { if (!open && !sending) { setShowSendModal(false); setSendResult(null); } }}
+            >
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Send Test Email</DialogTitle>
+                  <DialogDescription>Send a preview of this email to any inbox to see how it looks.</DialogDescription>
+                </DialogHeader>
 
-                    <p className="text-sm text-white/60 mb-4">
-                      Send a preview of this email to any inbox to see how it looks.
-                    </p>
-
-                    {/* Result Banner */}
-                    {sendResult && (
-                      <div className={`mb-4 px-4 py-3 rounded-lg text-sm font-medium ${sendResult.success ? 'bg-brand-mint-bright/10 border border-brand-mint-bright/30 text-brand-mint' : 'bg-red-500/10 border border-red-500/30 text-red-400'}`}>
-                        {sendResult.message}
-                        {sendResult.isUpgradeError && (
-                          <>
-                            {' '}
-                            <Link href="/#pricing" className="underline font-semibold text-red-300 hover:text-white transition-colors">
-                              Upgrade to Professional →
-                            </Link>
-                          </>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Email Input */}
-                    <div className="mb-4">
-                      <label className="block text-xs font-medium text-white/50 mb-1.5">Recipient email address</label>
-                      <input
-                        type="email"
-                        value={sendToEmail}
-                        onChange={(e) => setSendToEmail(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' && !sending) handleSendTestEmail(); }}
-                        placeholder="you@example.com"
-                        className="w-full px-4 py-2.5 rounded-lg bg-white/5 border border-white/10 text-white placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
-                        disabled={sending}
-                      />
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex gap-3">
-                      <button
-                        onClick={() => { setShowSendModal(false); setSendResult(null); }}
-                        className="flex-1 px-4 py-2.5 rounded-lg border border-white/10 text-white/60 hover:text-white hover:border-white/30 transition-all text-sm font-medium"
-                        disabled={sending}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={handleSendTestEmail}
-                        disabled={sending || !sendToEmail.trim()}
-                        className="flex-1 px-4 py-2.5 rounded-lg bg-gradient-to-r from-primary to-brand-mint text-on-primary font-semibold text-sm hover:shadow-lg hover:shadow-primary-bright/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                      >
-                        {sending ? (
-                          <>
-                            <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                            </svg>
-                            Sending...
-                          </>
-                        ) : (
-                          'Send Email'
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </>
+            {/* Result Banner */}
+            {sendResult && (
+              <div className={`mb-4 px-4 py-3 rounded-lg text-sm font-medium ${sendResult.success ? 'bg-brand-mint-bright/10 border border-brand-mint-bright/30 text-brand-mint' : 'bg-red-500/10 border border-red-500/30 text-red-400'}`}>
+                {sendResult.message}
+                {sendResult.isUpgradeError && (
+                  <>
+                    {' '}
+                    <Link href="/#pricing" className="underline font-semibold text-red-300 hover:text-white transition-colors">
+                      Upgrade to Professional →
+                    </Link>
+                  </>
+                )}
+              </div>
             )}
+
+                <div className="grid gap-2">
+                  <Label htmlFor="send-test-email">Recipient email address</Label>
+                  <Input
+                    id="send-test-email"
+                    type="email"
+                    value={sendToEmail}
+                    onChange={(e) => setSendToEmail(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !sending) handleSendTestEmail(); }}
+                    placeholder="you@example.com"
+                    disabled={sending}
+                  />
+                </div>
+
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    onClick={() => { setShowSendModal(false); setSendResult(null); }}
+                    disabled={sending}
+                  >
+                    Cancel
+                  </Button>
+                  <Button onClick={handleSendTestEmail} disabled={sending || !sendToEmail.trim()}>
+                    {sending ? (
+                      <>
+                        <svg className="animate-spin" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        Sending...
+                      </>
+                    ) : (
+                      'Send Email'
+                    )}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
 
             {/* Publish to email tool (ESP) Modal */}
             {showPublishModal && esp.available && (
@@ -2929,15 +2914,17 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           </div>
                           Leo
                         </h3>
-                        <button 
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Close"
                           onClick={() => { if (!aiLoading) setAiChatOpen(false); }}
-                          className="text-white/40 hover:text-white transition-colors disabled:opacity-30"
                           disabled={aiLoading}
                         >
-                          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                           </svg>
-                        </button>
+                        </Button>
                       </div>
                       <p className="text-xs text-white/60">
                         Want to change something? Just tell Leo, and he&apos;ll take care of it.
@@ -3069,36 +3056,37 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                         </div>
                       ) : (
                         <div className="flex gap-2">
-                          <input
+                          <Input
                             ref={aiInputRef}
                             type="text"
                             value={aiMessage}
                             onChange={(e) => setAiMessage(e.target.value)}
                             placeholder="Describe what to change..."
                             disabled={aiLoading}
-                            className="flex-1 px-4 py-2.5 rounded-lg bg-white/5 border border-white/10 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary text-sm disabled:opacity-50"
+                            className="flex-1"
                             onKeyDown={async (e) => {
                               if (e.key === 'Enter' && aiMessage.trim() && !aiLoading) {
                                 await handleAiEdit();
                               }
                             }}
                           />
-                          <button
+                          <Button
+                            size="icon"
+                            aria-label="Send"
                             disabled={!aiMessage.trim() || aiLoading}
                             onClick={handleAiEdit}
-                            className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-primary to-brand-lime text-on-primary font-medium hover:shadow-lg hover:shadow-primary-bright/50 transition-all flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
                           >
                             {aiLoading ? (
-                              <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                              <svg className="animate-spin" fill="none" viewBox="0 0 24 24">
                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                               </svg>
                             ) : (
-                              <svg className="w-5 h-5 rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <svg className="rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                               </svg>
                             )}
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -3126,34 +3114,22 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 </div>
 
                 {/* View Mode Toggle */}
-                <div className="flex items-center gap-2 p-1 rounded-lg bg-white/5 border border-white/10">
-                  <button
-                    onClick={() => setPreviewMode('desktop')}
-                    className={`px-3 py-1.5 rounded text-xs font-medium transition-all flex items-center gap-1.5 ${
-                      previewMode === 'desktop'
-                        ? 'bg-white text-black'
-                        : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
-                    Desktop
-                  </button>
-                  <button
-                    onClick={() => setPreviewMode('mobile')}
-                    className={`px-3 py-1.5 rounded text-xs font-medium transition-all flex items-center gap-1.5 ${
-                      previewMode === 'mobile'
-                        ? 'bg-white text-black'
-                        : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                    </svg>
-                    Mobile
-                  </button>
-                </div>
+                <Tabs value={previewMode} onValueChange={(v) => setPreviewMode(v as 'desktop' | 'mobile')}>
+                  <TabsList>
+                    <TabsTrigger value="desktop">
+                      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                      </svg>
+                      Desktop
+                    </TabsTrigger>
+                    <TabsTrigger value="mobile">
+                      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                      </svg>
+                      Mobile
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
               </div>
 
               {selectedElement && editedEmail?.sections[selectedElement.sectionIndex] && (() => {
