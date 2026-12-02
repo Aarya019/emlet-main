@@ -6,6 +6,7 @@ export const meta: BlogPostMeta = {
   title: "Writing for Skimmers: How People Actually Read Your Email",
   description:
     "Eye-tracking research says nobody reads your email top to bottom. They scan it in a predictable pattern, looking for a handful of anchors. Here's what those anchors are and how to write for them.",
+  seoDescription: 'Nobody reads email top to bottom. Eye-tracking shows readers scan for a few anchors. Learn what they are and how to write emails for skimmers.',
   date: '2026-09-28',
   readTime: '6 min read',
   category: 'Copywriting',

@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Personalization Beyond {First Name}: What Actually Moves the Needle',
   description:
     "Inserting a name token stopped being novel a long time ago, and a broken merge tag does more damage than the generic version ever would have. Real personalization is a different thing entirely, and it's usually simpler than people assume.",
+  seoTitle: 'Email Personalization Beyond First Name',
+  seoDescription: "Merge tags aren't personalization, and a broken one hurts. Here's what real email personalization looks like, and why it's simpler than you think.",
   date: '2026-10-12',
   readTime: '6 min read',
   category: 'Copywriting',

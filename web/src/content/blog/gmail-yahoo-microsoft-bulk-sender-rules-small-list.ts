@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Gmail, Yahoo and Microsoft Bulk Sender Rules: Does a Small List Need to Care?',
   description:
     "The headlines made it sound like email was about to change overnight. For most small senders the reality is calmer: here is what the rules actually require, who they target, and the short checklist that covers you anyway.",
+  seoTitle: 'Gmail and Yahoo Bulk Sender Rules for Small Lists',
+  seoDescription: "Gmail, Yahoo and Microsoft bulk sender rules explained for small lists: what's required, who they target, and a short checklist to stay safe.",
   date: '2026-10-24',
   readTime: '7 min read',
   category: 'Deliverability',

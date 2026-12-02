@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import MarketingLayout from '@/components/MarketingLayout';
@@ -23,7 +24,7 @@ export function toolMetadata(slug: string): Metadata {
     title,
     description: tool.description,
     alternates: { canonical: `${SITE_URL}${toolUrl(slug)}` },
-    openGraph: { title: tool.name, description: tool.description, url: `${SITE_URL}${toolUrl(slug)}`, siteName: 'Emlet', type: 'website' },
+    openGraph: { title: tool.name, description: tool.description, url: `${SITE_URL}${toolUrl(slug)}`, siteName: 'Emlet', type: 'website', images: [DEFAULT_OG_IMAGE] },
   };
 }
 

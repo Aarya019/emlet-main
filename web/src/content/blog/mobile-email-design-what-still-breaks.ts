@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Mobile Email Design: The Specific Things That Still Break on Phones',
   description:
     "Most opens happen on a phone, and most email design still gets built and approved on a desktop monitor. The gap between those two things shows up in a handful of specific, fixable spots.",
+  seoTitle: 'Mobile Email Design: What Breaks on Phones',
+  seoDescription: 'Most emails are opened on phones but designed on desktops. Here are the specific things that still break on mobile, and how to fix each one.',
   date: '2026-10-15',
   readTime: '7 min read',
   category: 'Design',

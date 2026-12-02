@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: '"Spam Trigger Words": Why the Avoid-These-Words Advice Is Mostly Outdated',
   description:
     "Lists telling you to avoid \"free,\" \"guarantee,\" and \"act now\" still circulate widely. The filters that made those words risky mostly don't work that way anymore, and chasing the list distracts from what actually decides inbox placement now.",
+  seoTitle: 'Spam Trigger Words: Why the Advice Is Outdated',
+  seoDescription: "Avoiding \"free\" and \"act now\" won't keep you out of spam. Why spam trigger word lists are outdated, and what really affects inbox placement.",
   date: '2026-10-10',
   readTime: '6 min read',
   category: 'Deliverability',

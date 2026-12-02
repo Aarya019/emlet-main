@@ -6,6 +6,7 @@ export const meta: BlogPostMeta = {
   title: 'AIDA, PAS and BAB: Copywriting Formulas Explained for Email',
   description:
     "What AIDA, PAS and BAB stand for, when each one fits an email, and when a formula just makes your copy sound like a template.",
+  seoTitle: 'AIDA, PAS and BAB Copywriting for Email',
   date: '2026-09-02',
   readTime: '7 min read',
   category: 'Copywriting',

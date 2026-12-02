@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: "The \"From\" Name: Why Who It's From Matters More Than the Subject Line",
   description:
     "Subject lines get endless attention. The sender name sitting right next to it, often in a heavier font, barely gets mentioned, despite being the thing a recognizing eye catches before it ever reads the subject at all.",
+  seoTitle: 'Why Your Email From Name Matters',
+  seoDescription: "Your \"From\" name gets read before your subject line. Here's why the sender name matters so much for opens, and how to pick one people recognize.",
   date: '2026-10-12',
   readTime: '6 min read',
   category: 'Email Marketing',

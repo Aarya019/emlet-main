@@ -9,6 +9,7 @@ export const meta: BlogPostMeta = {
   title: 'Anatomy of a Black Friday email: 7 parts and what each one does',
   description:
     "Your email is dead before anyone opens it. The seven parts of a Black Friday email, three in the inbox and four inside, and the one job each has.",
+  seoTitle: 'Anatomy of a Black Friday Email: 7 Parts',
   date: '2026-11-18',
   readTime: '3 min read',
   category: 'Email Marketing',

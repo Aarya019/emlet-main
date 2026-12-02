@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'What Actually Goes in a Welcome Email Sequence (Email 1, 2, and 3)',
   description:
     "The 'send 5 emails over 8 days' advice is everywhere and the sources behind it disagree with each other constantly. Here's what has real evidence behind it, and what to actually put in the first three emails.",
+  seoTitle: 'Welcome Email Sequence: What to Send',
+  seoDescription: 'What to put in welcome emails 1, 2 and 3, based on what the evidence actually supports, not the "send 5 emails over 8 days" advice.',
   date: '2026-09-01',
   readTime: '7 min read',
   category: 'Email Marketing',

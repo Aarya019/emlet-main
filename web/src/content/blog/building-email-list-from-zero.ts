@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Building an Email List From Zero: What Actually Works for a Brand-New Business',
   description:
     "Most list-growth advice assumes you already have traffic to convert. A brand-new business doesn't have that yet, which is exactly the problem the usual advice skips over. Here's what actually gets the first few hundred subscribers.",
+  seoTitle: 'How to Build an Email List From Zero',
+  seoDescription: "How a brand-new business gets its first few hundred email subscribers when there's no traffic to convert yet, and the usual advice you can skip.",
   date: '2026-10-01',
   readTime: '6 min read',
   category: 'Email Marketing',

@@ -1,10 +1,20 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import MarketingLayout from '@/components/MarketingLayout';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | Emlet',
   description: 'Privacy Policy for Emlet, the AI email design generator.',
+  // Its own openGraph, so og:url is this page and not the homepage (the site-wide one in app/layout.tsx points at the homepage).
+  openGraph: {
+    title: 'Privacy Policy | Emlet',
+    description: 'Privacy Policy for Emlet, the AI email design generator.',
+    url: 'https://www.emlet.app/privacy',
+    siteName: 'Emlet',
+    type: 'website',
+    images: [DEFAULT_OG_IMAGE],
+  },
 };
 
 const LAST_UPDATED = 'November 1, 2026';

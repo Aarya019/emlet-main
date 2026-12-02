@@ -6,18 +6,20 @@ import BlogHeroImage from '@/components/BlogHeroImage';
 import ComparisonTable from '@/components/ComparisonTable';
 import WinCards from '@/components/WinCards';
 import { ALTERNATIVES } from '@/lib/content/alternatives';
+import { absoluteUrl, titleTag } from '@/lib/seo';
 
 const alt = ALTERNATIVES.find((a) => a.slug === 'canva')!;
 
 export const metadata: Metadata = {
-  title: `${alt.title} | Emlet`,
-  description: alt.description,
+  title: titleTag(alt.title, alt.seoTitle),
+  description: alt.seoDescription ?? alt.description,
   openGraph: {
     title: alt.title,
     description: alt.description,
     url: `https://www.emlet.app/alternatives/${alt.slug}`,
     siteName: 'Emlet',
     type: 'article',
+    images: [{ url: absoluteUrl(alt.image), alt: alt.imageAlt }],
   },
 };
 

@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Web Fonts in Email: What Actually Renders, and What Silently Falls Back',
   description:
     "Drop a Google Font into an email and a meaningful share of your list will never see it. Here's exactly which clients render custom fonts, which ones fake it, and how to build a fallback stack that still looks intentional.",
+  seoTitle: 'Web Fonts in Email: What Actually Renders',
+  seoDescription: 'Custom web fonts in email: which clients render them, which fall back silently, and how to build a font stack that still looks good everywhere.',
   date: '2026-09-09',
   readTime: '7 min read',
   category: 'Design',

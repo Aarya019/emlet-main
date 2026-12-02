@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Transactional vs Marketing Emails: Why Mixing Them Can Hurt Deliverability',
   description:
     "A receipt and a promotional blast are both \"email,\" but mailbox providers don't treat them the same way, and sending them through the same pipe can quietly drag your order confirmations into spam along with your newsletter.",
+  seoTitle: 'Transactional vs Marketing Email Deliverability',
+  seoDescription: "Sending receipts and promotions through one pipe can drag order confirmations into spam. Here's why to separate transactional and marketing email.",
   date: '2026-10-14',
   readTime: '7 min read',
   category: 'Deliverability',

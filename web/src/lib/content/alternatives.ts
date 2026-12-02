@@ -3,6 +3,10 @@ export interface AlternativeMeta {
   competitor: string;
   title: string;
   description: string;
+  /** Short title for the <title> tag only (60 characters or less with " | Emlet"); the full `title` stays the on-page heading. */
+  seoTitle?: string;
+  /** Meta description for search results (about 115 to 155 characters), when `description` is too short or too long for it. */
+  seoDescription?: string;
   image: string;
   imageAlt: string;
 }
@@ -21,6 +25,8 @@ export const ALTERNATIVES: AlternativeMeta[] = [
     competitor: 'Canva',
     title: 'Emlet vs Canva for Email Templates: What Actually Happens When You Send a Canva Design',
     description: 'Canva is great for graphics. It was never built to output real email HTML, and that catches people out.',
+    seoTitle: 'Emlet vs Canva for Email Templates',
+    seoDescription: "Canva is great for graphics but doesn't output real email HTML. Here's what happens when you send a Canva design, and how Emlet compares.",
     image: 'https://images.pexels.com/photos/30889258/pexels-photo-30889258.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1600&h=800',
     imageAlt: 'Digital artwork being edited on a graphics tablet',
   },

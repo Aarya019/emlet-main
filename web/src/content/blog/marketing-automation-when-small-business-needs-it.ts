@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Marketing Automation for Small Businesses: When It\'s Worth It, When It\'s Overkill',
   description:
     "Automation platforms get sold as something every business eventually needs. For a lot of small lists, the honest answer is not yet, and sometimes not ever, and knowing which category you're in saves real money.",
+  seoTitle: 'Marketing Automation for Small Business',
+  seoDescription: "Is marketing automation worth it for a small business? For many small lists the honest answer is not yet. Here's how to tell, and save money.",
   date: '2026-10-13',
   readTime: '7 min read',
   category: 'Small Business',

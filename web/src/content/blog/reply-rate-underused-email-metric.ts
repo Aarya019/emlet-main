@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Reply Rate: The Email Metric Most Small Businesses Never Look At',
   description:
     "Opens are fuzzy and clicks only tell you about links. Replies are the clearest sign that a real person read your email and cared enough to answer. Here is why they matter and how to write an email that invites one.",
+  seoTitle: 'Reply Rate: The Underused Email Metric',
+  seoDescription: 'Replies are the clearest sign a real person read your email. Why reply rate beats opens and clicks, and how to write emails that invite answers.',
   date: '2026-10-25',
   readTime: '7 min read',
   category: 'Copywriting',

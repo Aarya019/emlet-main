@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: "A/B Testing With a Small List: What to Do When You Don't Have the Volume for Significance",
   description:
     "Most A/B testing advice assumes a list size most small businesses don't have. A 22% vs 18% open rate on a few hundred sends usually isn't a result, it's noise. Here's what to test instead, and why.",
+  seoTitle: 'A/B Testing Emails With a Small List',
+  seoDescription: "A/B testing with a small list? A 22% vs 18% open rate on a few hundred sends is usually noise. Here's what to test instead, and why.",
   date: '2026-10-07',
   readTime: '6 min read',
   category: 'Research',

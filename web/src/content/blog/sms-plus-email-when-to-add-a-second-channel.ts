@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'SMS Plus Email: When a Small Business Should Add a Second Channel, and When It Is Just More Noise',
   description:
     "Text messages get read, and they also cost more, feel more personal, and come with stricter rules. Here is how to decide whether SMS belongs next to your email list, and what to send if it does.",
+  seoTitle: 'SMS Plus Email: When to Add a Second Channel',
+  seoDescription: 'Should your small business add SMS to email? How to decide if texts are worth the cost and stricter rules, and what to send if you do.',
   date: '2026-10-26',
   readTime: '7 min read',
   category: 'Small Business',

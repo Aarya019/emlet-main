@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'How to Write a Product Launch Email (and the Three-Email Sequence Around It)',
   description:
     "One announcement email rarely carries a launch. A short sequence that builds anticipation, opens the doors, and follows up does better. Here is what each email needs, with no big-company budget required.",
+  seoTitle: 'How to Write a Product Launch Email',
+  seoDescription: 'How to write a product launch email, plus the three-email sequence around it: build anticipation, open the doors, follow up. No big budget needed.',
   date: '2026-10-28',
   readTime: '7 min read',
   category: 'Copywriting',

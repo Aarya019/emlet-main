@@ -8,6 +8,7 @@ import BlogPostBody from '@/components/BlogPostBody';
 import BlogSidebar from '@/components/BlogSidebar';
 import { getRegisteredPost, getRegisteredSlugs } from '@/lib/content/blog-registry';
 import { getAllPostsMeta } from '@/lib/content/posts';
+import { absoluteUrl, titleTag } from '@/lib/seo';
 
 export async function generateStaticParams() {
   const slugs = await getRegisteredSlugs();
@@ -20,10 +21,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!post) return {};
   // The post's openGraph replaces the site-wide one, so it has to carry its own share image (the hero),
   // as an absolute URL. Without it, a link shared on LinkedIn or X has no preview picture.
-  const shareImage = post.meta.image.startsWith('/') ? `https://www.emlet.app${post.meta.image}` : post.meta.image;
+  const shareImage = absoluteUrl(post.meta.image);
   return {
-    title: `${post.meta.title} | Emlet Blog`,
-    description: post.meta.description,
+    title: titleTag(post.meta.title, post.meta.seoTitle, ' | Emlet Blog'),
+    description: post.meta.seoDescription ?? post.meta.description,
     openGraph: {
       title: post.meta.title,
       description: post.meta.description,

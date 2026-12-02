@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Plain Text vs HTML Email: Does Format Actually Change Performance?',
   description:
     "\"Plain text gets better deliverability\" is repeated so often it's treated as settled. The mechanism behind it is mostly outdated. Here's what the format actually changes, and what it doesn't.",
+  seoTitle: 'Plain Text vs HTML Email: Which Performs?',
+  seoDescription: "Does plain text email really get better deliverability? Mostly not anymore. Here's what switching between plain text and HTML actually changes.",
   date: '2026-10-08',
   readTime: '6 min read',
   category: 'Email Marketing',
