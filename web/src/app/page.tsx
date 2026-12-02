@@ -15,6 +15,9 @@ import type { PlanType } from '@/lib/db/types';
 import { SHOW_TEMPLATES_IN_NAV } from '@/lib/content/templates';
 import CookieSettingsLink from '@/components/CookieSettingsLink';
 import ThemeToggle from '@/components/ThemeToggle';
+import { Button } from '@/components/ui/button';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import ToolsMenu, { MobileToolsMenu } from '@/components/ToolsMenu';
 
 // ── How-it-works steps ───────────────────────────────────────────────────────
@@ -101,7 +104,6 @@ export default function Home() {
   const [currentExampleIndex, setCurrentExampleIndex] = useState(0);
   const [isUserTyping, setIsUserTyping] = useState(false);
   const [userInput, setUserInput] = useState('');
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [currentPlan, setCurrentPlan] = useState<PlanType>('free');
@@ -335,26 +337,22 @@ export default function Home() {
             {user ? (
               <>
                 {isPaidUser && (
-                  <button
-                    onClick={handleManageBilling}
-                    disabled={portalLoading}
-                    className="rounded-full border border-white/20 px-4 py-1.5 text-sm text-white/70 transition-all hover:border-white/40 hover:text-white disabled:opacity-50"
-                  >
+                  <Button variant="outline" size="sm" onClick={handleManageBilling} disabled={portalLoading}>
                     {portalLoading ? 'Loading…' : 'Manage billing'}
-                  </button>
+                  </Button>
                 )}
-                <a href="/dashboard" className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px">
-                  Dashboard
-                </a>
+                <Button asChild variant="ink" size="sm">
+                  <a href="/dashboard">Dashboard</a>
+                </Button>
               </>
             ) : (
               <>
-                <a href="/sign-in" className="rounded-full border border-white/20 px-4 py-1.5 text-sm text-white transition-all hover:border-primary hover:text-primary">
-                  Sign in
-                </a>
-                <a href="/sign-up" className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px">
-                  Get started free
-                </a>
+                <Button asChild variant="outline" size="sm">
+                  <a href="/sign-in">Sign in</a>
+                </Button>
+                <Button asChild variant="ink" size="sm">
+                  <a href="/sign-up">Get started free</a>
+                </Button>
               </>
             )}
           </div>
@@ -362,18 +360,19 @@ export default function Home() {
           <div className="flex items-center gap-2 md:hidden">
             <ThemeToggle size="sm" />
             {user ? (
-              <a href="/dashboard" className="rounded-full border border-white/20 px-3 py-1 text-xs text-white">
-                Dashboard
-              </a>
+              <Button asChild variant="outline" size="sm">
+                <a href="/dashboard">Dashboard</a>
+              </Button>
             ) : (
-              <a href="/sign-in" className="rounded-full border border-white/20 px-3 py-1 text-xs text-white">
-                Sign in
-              </a>
+              <Button asChild variant="outline" size="sm">
+                <a href="/sign-in">Sign in</a>
+              </Button>
             )}
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => setMobileMenuOpen((o) => !o)}
               aria-label="Toggle menu"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-white/70 hover:text-white transition-colors"
             >
               {mobileMenuOpen ? (
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -384,7 +383,7 @@ export default function Home() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
               )}
-            </button>
+            </Button>
           </div>
         </div>
         {/* Mobile drawer */}
@@ -416,18 +415,18 @@ export default function Home() {
             </nav>
             <div className="mt-4 pt-4 border-t border-white/8 flex flex-col gap-2">
               {user ? (
-                <a href="/dashboard" className="block w-full rounded-full bg-white py-2.5 text-center text-sm font-bold text-black">
-                  Dashboard
-                </a>
+                <Button asChild variant="ink" className="w-full">
+                  <a href="/dashboard">Dashboard</a>
+                </Button>
               ) : (
-                <a href="/sign-up" className="block w-full rounded-full bg-white py-2.5 text-center text-sm font-bold text-black">
-                  Get started free →
-                </a>
+                <Button asChild variant="ink" className="w-full">
+                  <a href="/sign-up">Get started free →</a>
+                </Button>
               )}
               {isPaidUser && (
-                <button onClick={handleManageBilling} className="block w-full rounded-full border border-white/20 py-2.5 text-center text-sm text-white/70">
+                <Button variant="outline" className="w-full" onClick={handleManageBilling}>
                   Manage billing
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -475,12 +474,9 @@ export default function Home() {
                   <span className="hidden sm:inline text-white/60">·</span>
                   <span className="hidden sm:inline">HTML export</span>
                 </div>
-                <button
-                  onClick={handleGenerateEmail}
-                  className="w-full rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-black transition-all hover:shadow-xl hover:shadow-white/20 hover:-translate-y-px hover:scale-105 active:scale-100 sm:w-auto sm:py-2"
-                >
+                <Button variant="ink" onClick={handleGenerateEmail} className="w-full sm:w-auto">
                   Generate Email →
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -489,14 +485,15 @@ export default function Home() {
           <div className="flex flex-wrap items-center gap-2 justify-center">
             <span className="text-xs text-white/60">Try:</span>
             {['Product launch + 40% off', 'Customer win-back', 'Holiday promotion', 'Welcome newsletter'].map((prompt, i) => (
-              <button
+              <Button
                 key={prompt}
+                variant="outline"
+                size="sm"
                 onClick={() => { setIsUserTyping(true); setUserInput(prompt); setStreamingText(prompt); }}
-                className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/50 transition-all hover:border-primary-bright/50 hover:text-white hover:bg-white/10"
                 style={{ animationDelay: `${i * 80}ms` }}
               >
                 {prompt}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -603,11 +600,12 @@ export default function Home() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {FEATURES.map((f, i) => (
             <BlurFade key={f.title} inView delay={0.05 * i} className="h-full">
-            <div className="h-full rounded-2xl border border-white/8 bg-white/[0.02] p-6 hover:border-white/15 hover:bg-white/[0.04] transition-all group">
-
-              <h3 className="text-base font-bold text-white mb-1 group-hover:text-primary transition-colors">{f.title}</h3>
-              <p className="text-sm text-white/50 leading-relaxed">{f.desc}</p>
-            </div>
+            <Card className="h-full">
+              <CardHeader>
+                <CardTitle>{f.title}</CardTitle>
+                <CardDescription className="leading-relaxed">{f.desc}</CardDescription>
+              </CardHeader>
+            </Card>
             </BlurFade>
           ))}
         </div>
@@ -652,13 +650,13 @@ export default function Home() {
             </ul>
 
             {user ? (
-              <a href="/dashboard" className="w-full py-2.5 rounded-xl border border-white/15 text-white/80 text-sm font-bold text-center transition-all hover:border-white/30 hover:text-white">
-                Go to dashboard
-              </a>
+              <Button asChild variant="outline" className="w-full">
+                <a href="/dashboard">Go to dashboard</a>
+              </Button>
             ) : (
-              <a href="/sign-up" className="w-full py-2.5 rounded-xl border border-white/15 text-white/80 text-sm font-bold text-center transition-all hover:border-white/30 hover:text-white">
-                Start free trial
-              </a>
+              <Button asChild variant="outline" className="w-full">
+                <a href="/sign-up">Start free trial</a>
+              </Button>
             )}
           </div>
 
@@ -695,17 +693,13 @@ export default function Home() {
             </ul>
 
             {isPaidUser ? (
-              <div className="w-full py-2.5 rounded-xl border border-white/10 text-white/60 text-sm font-bold text-center">
+              <Button variant="outline" className="w-full" disabled>
                 Current plan
-              </div>
+              </Button>
             ) : (
-              <button
-                onClick={handleUpgrade}
-                disabled={checkoutLoading}
-                className="w-full py-3 rounded-xl text-sm font-bold transition-all bg-gradient-to-r from-primary to-brand-lime text-on-primary hover:shadow-lg hover:shadow-primary-bright/30 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
-              >
+              <Button onClick={handleUpgrade} disabled={checkoutLoading} className="w-full">
                 {checkoutLoading ? 'Opening checkout…' : user ? 'Upgrade to Professional' : 'Sign up & upgrade'}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -713,9 +707,9 @@ export default function Home() {
         {isPaidUser && (
           <p className="text-center mt-6 text-white/60 text-sm">
             Need to cancel or update your payment method?{' '}
-            <button onClick={handleManageBilling} disabled={portalLoading} className="text-white/70 underline hover:text-white transition-colors disabled:opacity-50">
+            <Button variant="link" className="h-auto p-0" onClick={handleManageBilling} disabled={portalLoading}>
               {portalLoading ? 'Loading…' : 'Manage billing'}
-            </button>
+            </Button>
           </p>
         )}
       </section>
@@ -763,26 +757,14 @@ export default function Home() {
           {/* FAQ */}
           <div id="faq" className="scroll-mt-24">
             <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-6">FAQ</p>
-            <div className="divide-y divide-white/8">
+            <Accordion type="single" collapsible>
               {FAQS.map((faq, i) => (
-                <div key={i}>
-                  <button
-                    onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                    className="flex w-full items-center justify-between py-4 text-left gap-6 group"
-                  >
-                    <span className="text-sm sm:text-base font-semibold text-white group-hover:text-primary transition-colors">{faq.q}</span>
-                    <span className={`flex-shrink-0 text-primary/60 transition-transform duration-200 ${openFaq === i ? 'rotate-45' : ''}`}>
-                      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                      </svg>
-                    </span>
-                  </button>
-                  {openFaq === i && (
-                    <p className="pb-4 text-sm text-white/55 leading-relaxed">{faq.a}</p>
-                  )}
-                </div>
+                <AccordionItem key={i} value={`faq-${i}`}>
+                  <AccordionTrigger className="text-base">{faq.q}</AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground leading-relaxed">{faq.a}</AccordionContent>
+                </AccordionItem>
               ))}
-            </div>
+            </Accordion>
           </div>
 
         </div>
@@ -800,12 +782,12 @@ export default function Home() {
             Try it free - 5 AI actions every month, no credit card. Get your first high-converting email in under 60 seconds.
           </p>
           <div className="relative flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a href="/sign-up" className="rounded-full bg-white px-8 py-3 text-base font-bold text-black transition-all hover:shadow-2xl hover:shadow-white/20 hover:-translate-y-0.5">
-              Get started free →
-            </a>
-            <a href="#pricing" className="rounded-full border border-white/20 px-8 py-3 text-base text-white/70 hover:border-white/40 hover:text-white transition-all">
-              See pricing
-            </a>
+            <Button asChild variant="ink" size="lg">
+              <a href="/sign-up">Get started free →</a>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <a href="#pricing">See pricing</a>
+            </Button>
           </div>
         </div>
       </section>
