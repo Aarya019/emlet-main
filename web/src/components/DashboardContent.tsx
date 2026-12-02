@@ -9,6 +9,8 @@ import StarField from '@/components/StarField';
 import UpgradeModal from '@/components/UpgradeModal';
 import ThemeToggle from '@/components/ThemeToggle';
 import { THEME_SWITCHING_ENABLED } from '@/lib/theme';
+import EspIntegrations from '@/components/esp/EspIntegrations';
+import { useEspConnections } from '@/components/esp/useEspConnections';
 
 /** Mirrors each design style's signature look (from renderer.tsx styleConfigs) for the picker swatches. */
 const STYLE_SWATCHES: Record<DesignStyle, { style: React.CSSProperties; dot?: string }> = {
@@ -153,6 +155,7 @@ export default function DashboardContent() {
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('new-email');
+  const esp = useEspConnections();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [emailInput, setEmailInput] = useState('');
   const [designStyle, setDesignStyle] = useState<DesignStyle>('minimalist');
@@ -254,6 +257,11 @@ export default function DashboardContent() {
     loadBrandProfile();
     loadUserStats();
     loadEmailHistory();
+  }, []);
+
+  useEffect(() => {
+    // /dashboard?tab=user opens Settings directly (e.g. Mailchimp's OAuth callback lands there).
+    if (new URLSearchParams(window.location.search).get('tab') === 'user') setActiveTab('user');
   }, []);
 
   useEffect(() => {
@@ -2381,6 +2389,19 @@ export default function DashboardContent() {
                   )}
                 </div>
               </div>
+
+              {/* ── Integrations (email tools) ───────────────────────── */}
+              {esp.available && (
+                <div id="integrations" className="rounded-2xl border border-white/10 bg-white/5 p-6 space-y-4">
+                  <div>
+                    <h3 className="text-base font-semibold text-white">Integrations</h3>
+                    <p className="text-xs text-white/40 mt-0.5">
+                      Connect your email tool, then use Publish in the editor to push any email into it as a template or campaign draft.
+                    </p>
+                  </div>
+                  <EspIntegrations connections={esp.connections} mailchimpEnabled={esp.mailchimpEnabled} onChange={esp.refresh} />
+                </div>
+              )}
 
               {/* ── Session ──────────────────────────────────────────── */}
               <div className="rounded-2xl border border-white/10 bg-white/5 p-6 flex items-center justify-between">

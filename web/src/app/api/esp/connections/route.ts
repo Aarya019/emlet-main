@@ -1,5 +1,6 @@
 /**
- * GET  /api/esp/connections — list user's connected ESPs (no tokens returned)
+ * GET  /api/esp/connections — list user's connected ESPs (no tokens returned), plus whether email tool
+ *      push is set up on this deployment at all (`available`) and whether Mailchimp OAuth is (`mailchimpEnabled`)
  * POST /api/esp/connections — connect an API-key ESP
  */
 import { NextRequest, NextResponse } from 'next/server';
@@ -13,15 +14,30 @@ export async function GET() {
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  // Without a valid encryption key nothing can be stored or read back, so the UI hides the feature
+  // instead of offering a connect form that can only fail.
+  if (!/^[0-9a-f]{64}$/i.test(process.env.ESP_ENCRYPTION_KEY ?? '')) {
+    return NextResponse.json({ available: false, mailchimpEnabled: false, connections: [] });
+  }
+
   const { data, error: dbErr } = await supabase
     .from('esp_connections')
     .select('esp_slug, account_name, is_active, extra_metadata, created_at')
     .eq('user_id', user.id)
     .eq('is_active', true);
 
-  if (dbErr) return NextResponse.json({ error: 'Failed to fetch connections' }, { status: 500 });
+  // Most likely the esp_connections table hasn't been created on this database yet
+  // (supabase/migrations/20261202_esp_connections.sql) — same as not set up.
+  if (dbErr) {
+    console.error('Failed to fetch ESP connections:', dbErr);
+    return NextResponse.json({ available: false, mailchimpEnabled: false, connections: [] });
+  }
 
-  return NextResponse.json({ connections: data ?? [] });
+  return NextResponse.json({
+    available: true,
+    mailchimpEnabled: !!process.env.MAILCHIMP_CLIENT_ID && !!process.env.MAILCHIMP_CLIENT_SECRET,
+    connections: data ?? [],
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -62,6 +78,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Keep only the extra fields this ESP declares (e.g. sender_email), trimmed — nothing else from the client.
+  const allowedExtra: Record<string, string> = {};
+  for (const field of meta.extraFields ?? []) {
+    const value = extraMetadata?.[field.key];
+    if (typeof value === 'string' && value.trim()) allowedExtra[field.key] = value.trim().slice(0, 320);
+  }
+
   const encryptedToken = encrypt(apiKey.trim());
 
   const { error: upsertErr } = await supabase
@@ -74,7 +97,7 @@ export async function POST(request: NextRequest) {
         encrypted_refresh_token: null,
         token_expires_at: null,
         account_name: validateResult.accountName,
-        extra_metadata: { ...(validateResult.metadata ?? {}), ...(extraMetadata ?? {}) },
+        extra_metadata: { ...(validateResult.metadata ?? {}), ...allowedExtra },
         is_active: true,
       },
       { onConflict: 'user_id,esp_slug' }

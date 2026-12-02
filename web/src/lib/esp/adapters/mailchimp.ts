@@ -68,7 +68,7 @@ export const mailchimpAdapter: EspAdapter = {
     return {
       id: String(data.id),
       name: data.name,
-      url: `https://us1.admin.mailchimp.com/templates/design?id=${data.id}`,
+      url: `https://${dc}.admin.mailchimp.com/templates/design?id=${data.id}`,
     };
   },
 
@@ -100,7 +100,7 @@ export const mailchimpAdapter: EspAdapter = {
     return {
       id: campaign.id,
       name: campaign.settings?.title ?? params.name,
-      url: `https://us1.admin.mailchimp.com/campaigns/edit?id=${campaign.id}`,
+      url: `https://${dc}.admin.mailchimp.com/campaigns/edit?id=${campaign.id}`,
     };
   },
 };

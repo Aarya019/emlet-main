@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createHmac } from 'crypto';
 import { encrypt } from '@/lib/crypto/encrypt';
 import { getAdapter } from '@/lib/esp';
+import { OAUTH_NEXT_COOKIE, isSafeOauthNext } from '@/lib/esp/oauth-next';
 import type { EspSlug } from '@/lib/esp/types';
 
 interface TokenResponse {
@@ -147,5 +148,12 @@ export async function GET(
     return NextResponse.redirect(`${dashboardUrl}?tab=user&esp_error=save_failed`);
   }
 
-  return NextResponse.redirect(`${dashboardUrl}?tab=user&esp_connected=${esp}`);
+  // Back to the email they were publishing from, if they started there; otherwise Settings.
+  const next = request.cookies.get(OAUTH_NEXT_COOKIE)?.value;
+  const target = isSafeOauthNext(next)
+    ? `${appUrl}${next}?esp_connected=${esp}`
+    : `${dashboardUrl}?tab=user&esp_connected=${esp}`;
+  const response = NextResponse.redirect(target);
+  response.cookies.delete({ name: OAUTH_NEXT_COOKIE, path: '/api/esp/oauth' });
+  return response;
 }
