@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import TocSidebar from './TocSidebar';
-import ThemeToggle from '@/components/ThemeToggle';
 
 export const metadata: Metadata = {
   title: 'How to Connect Your Email Service Provider to Emlet | Emlet Blog',
@@ -149,11 +148,10 @@ export default function ConnectEspGuide() {
             <Link href="/blog" className="transition-colors hover:text-white">Blog</Link>
           </nav>
           <div className="flex items-center justify-end gap-3">
-            <ThemeToggle size="sm" />
             <Link href="/sign-in" className="rounded-full border border-white/20 px-4 py-1.5 text-sm text-white transition-all hover:border-primary hover:text-primary">
               Sign in
             </Link>
-            <Link href="/sign-up" className="hidden sm:block rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px">
+            <Link href="/sign-up" className="hidden sm:block rounded-md bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground transition-all hover:shadow-lg hover:shadow-primary/25 hover:-translate-y-px">
               Get started free
             </Link>
           </div>

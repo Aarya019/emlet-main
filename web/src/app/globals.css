@@ -1,12 +1,35 @@
 @import "tailwindcss";
 
+/*
+ * EMLET COLOUR SYSTEM ("Electric"): read this before touching colours.
+ *
+ * One light theme for the whole site and app. There is no dark mode and no theme switch.
+ *
+ *   NEUTRALS   White page, soft slate greys (#f8fafc, #f1f5f9) for sections and quiet surfaces, slate-200 borders,
+ *              slate-900 ink and slate-600 secondary text.
+ *   ACCENT     One electric blue, #1a5cff: primary buttons, links, focus, selected items. White text on it is
+ *              5.2:1. It deepens to #1447e6 on hover. Lighter blues (#3b82f6, #60a5fa) are for glows, gradients
+ *              and animation only, never for text.
+ *   STATUS     Red, green and amber, deep enough to pass 4.5:1 as text. Only for errors, success and warnings.
+ *   No cyan, purple, lime or neon anywhere.
+ *
+ * TOKENS. The shadcn/ui set (background, foreground, card, primary, secondary, muted, accent, destructive,
+ * border, input, ring, chart-*, sidebar-*) drives the components in components/ui and components/magicui.
+ *
+ * LEGACY CLASSES. Older screens were written for a dark page: `bg-black` is the page, `text-white` the ink,
+ * `border-white/10` a faint line, `bg-white/5` a card. `black` and `white` are mapped to page and ink below, so
+ * those classes still mean the same thing. New code should use the shadcn names (bg-background, text-foreground,
+ * border-border, bg-card, text-muted-foreground) instead. `pure-white` / `pure-black` never change.
+ *   brand-lime / brand-magenta  now shades of the blue (kept so older gradients stay on-brand)
+ *   brand-mint                  now the success green
+ *
+ * A device mock-up that should look like a dark screen (the editor's browser and phone frames) gets
+ * data-theme="dark"; everything inside it uses the slate values in that block.
+ */
 :root {
-  /* Emlet Color Palette - Electric Neon */
-  --color-neon-lime: #00ff00;
-  --color-neon-cyan: #00ffff;
-  --color-neon-magenta: #ff00ff;
+  --radius: 0.5rem; /* 8px; rounded-lg. sm 4px, md 6px, xl 12px follow from it */
 
-  /* Typography Scale */
+  /* Type scale */
   --font-size-xs: 0.75rem;      /* 12px */
   --font-size-sm: 0.875rem;     /* 14px */
   --font-size-base: 1rem;       /* 16px */
@@ -17,120 +40,153 @@
   --font-size-4xl: 2.25rem;     /* 36px */
   --font-size-5xl: 3rem;        /* 48px */
   --font-size-6xl: 3.75rem;     /* 60px */
-  
-  /* Font Weights */
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
-  
-  /* Spacing Scale */
-  --spacing-xs: 0.5rem;   /* 8px */
-  --spacing-sm: 0.75rem;  /* 12px */
-  --spacing-md: 1rem;     /* 16px */
-  --spacing-lg: 1.5rem;   /* 24px */
-  --spacing-xl: 2rem;     /* 32px */
-  --spacing-2xl: 3rem;    /* 48px */
-  
-  /* Border Radius */
-  --radius-sm: 0.5rem;    /* 8px */
-  --radius-md: 0.75rem;   /* 12px */
-  --radius-lg: 1rem;      /* 16px */
-  --radius-full: 9999px;
-}
 
-/*
- * EMLET COLOUR SYSTEM: read this before touching colours.
- *
- * Two themes share one set of tokens. Dark (data-theme="dark") is the original neon-on-black look and must
- * not change. Light is the default and is a designed theme of its own, not an inverted copy:
- *
- *   NEUTRALS    A cool slate scale (hue ~220deg). Blue-grey is the complement of orange, so it makes the accent pop.
- *   PRIMARY     One deep orange. A vivid orange (#ea580c) is only 3.4:1 on white, too weak for text, so light uses
- *               #bd3d0b (a burnt orange): 5.2:1 on the page, 4.75:1 on a tinted chip, 5.5:1 under white text, so it
- *               works for text, fills and focus rings. Dark keeps the original neon cyan.
- *   BRIGHT      A brighter companion of each hue (orange-500, green-500...) used only where contrast is not
- *               needed: tints, soft borders, glows and pastel gradients. This is what keeps light mode "electric".
- *   HEADLINES   Gradient words go golden orange > orange > red-orange (a warm path that stays vivid on white; all
- *               three stops clear 3:1, the large-text minimum) instead of the neon cyan > lime > magenta, whose
- *               middle turns muddy on white.
- *   STATUS      Red, amber, yellow, green and emerald are remapped to deeper shades (>= 4.5:1 as text).
- *   ELEVATION   Cards are white on the tinted page with a faint border and a soft slate shadow, not grey tints.
- *
- * HOW THE EXISTING CLASSES WORK. The site was written for a dark page: `bg-black` is the page, `text-white` the
- * ink, `border-white/10` a faint line, `bg-white/5` a card. `black` and `white` are theme variables:
- *   dark:  black = #000      white = #fff
- *   light: black = #f8fafc   white = #0b1220 (ink)
- * so those classes mean the same thing in both themes. The theme is set before first paint by the script in
- * app/layout.tsx and toggled by components/ThemeToggle.tsx (remembered in localStorage as "emlet_theme").
- *
- * TOKENS (all are Tailwind colours, so opacity works: bg-primary/10, border-brand-lime/25 ...)
- *   page / ink         bg-black, text-white (+ /NN for hierarchy)         surfaces   bg-surface, bg-surface-raised
- *   primary            text-primary, bg-primary, border-primary, ring-primary   text on a primary fill: text-on-primary
- *   primary-bright     tints, glows, soft borders: bg-primary-bright/10, shadow-primary-bright/30
- *   brand-lime / brand-mint / brand-magenta, and their -bright companions: same rules as primary
- *   grad-1 / grad-2 / grad-3   headline gradient stops (from-grad-1 via-grad-2 to-grad-3 on bg-clip-text)
- *   pure-white / pure-black    colours that must never flip (text on a coloured button, a mock inbox, an email preview)
- *
- * A device mock-up that should stay dark on a light page (the editor's browser and phone frames) gets
- * data-theme="dark" and everything inside it uses the dark values.
- */
-:root {
-  /* ── light (default) ── */
-  --color-black: #f8fafc;            /* page */
-  --color-white: #0b1220;            /* ink */
-  --surface: #ffffff;                /* cards, panels, modals */
-  --surface-raised: #f1f5f9;         /* wells and nested panels */
+  /* ── shadcn/ui tokens ── */
+  --background: #ffffff;
+  --foreground: #0f172a;            /* slate-900 */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #1a5cff;               /* electric blue */
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;             /* slate-100 */
+  --secondary-foreground: #0f172a;
+  --muted: #f8fafc;                 /* slate-50 */
+  --muted-foreground: #475569;      /* slate-600 */
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --border: #e2e8f0;                /* slate-200 */
+  --input: #e2e8f0;
+  --ring: #3b82f6;
+  --chart-1: #1a5cff;
+  --chart-2: #0f172a;
+  --chart-3: #15803d;
+  --chart-4: #b45309;
+  --chart-5: #94a3b8;
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #1a5cff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #3b82f6;
 
-  --primary: #bd3d0b;                /* burnt orange, a notch deeper than orange-700 */
-  --primary-bright: #f97316;         /* orange-500 */
-  --on-primary: #ffffff;
-  --brand-lime: #15803d;             /* green-700 */
-  --brand-lime-bright: #22c55e;      /* green-500 */
-  --brand-mint: #047857;             /* emerald-700 */
-  --brand-mint-bright: #10b981;      /* emerald-500 */
-  --brand-magenta: #a21caf;          /* fuchsia-700 */
-  --brand-magenta-bright: #d946ef;   /* fuchsia-500 */
+  /* ── Emlet extras ── */
+  --primary-hover: #1447e6;
+  --brand-tint: #eef4ff;
+  --brand-tint-foreground: #1447e6;
+  --glow: #3b82f6;
+  --glow-soft: #60a5fa;
+  --success: #15803d;
+  --warning: #b45309;
 
-  --grad-1: #d06a05;                 /* golden orange */
-  --grad-2: #e04e0a;                 /* orange */
-  --grad-3: #d9341f;                 /* red-orange */
+  /* ── legacy names, mapped onto the tokens above ── */
+  --color-black: var(--background);  /* page */
+  --color-white: var(--foreground);  /* ink */
+  --surface: #ffffff;
+  --surface-raised: #f8fafc;
+  --primary-bright: var(--glow);
+  --on-primary: var(--primary-foreground);
+  --brand-lime: #1447e6;
+  --brand-lime-bright: #60a5fa;
+  --brand-mint: #15803d;
+  --brand-mint-bright: #22c55e;
+  --brand-magenta: #1e40af;
+  --brand-magenta-bright: #93c5fd;
+  --grad-1: #1447e6;                 /* headline gradient stops, all >= 3:1 on white */
+  --grad-2: #1a5cff;
+  --grad-3: #3b82f6;
 
   color-scheme: light;
 }
 
-/* Any element marked data-theme="dark" (the page itself, or a device mock-up inside a light page) gets the dark colours for everything inside it. */
+/* Dark device mock-ups only (data-theme="dark" on the frame). Slate, not neon. */
 [data-theme='dark'] {
-  --color-black: #000000;
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --card: #1e293b;
+  --card-foreground: #f8fafc;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --border: #334155;
+  --input: #334155;
+  --color-black: #0f172a;
   --color-white: #ffffff;
-  --surface: #0a0a0a;
-  --surface-raised: #1a1a1a;
-
-  --primary: #00ffff;
-  --primary-bright: #00ffff;
-  --on-primary: #000000;
-  --brand-lime: #00ff00;
-  --brand-lime-bright: #00ff00;
-  --brand-mint: #00ff80;
-  --brand-mint-bright: #00ff80;
-  --brand-magenta: #ff00ff;
-  --brand-magenta-bright: #ff00ff;
-
-  --grad-1: #00ffff;
-  --grad-2: #00ff00;
-  --grad-3: #ff00ff;
-
+  --surface: #1e293b;
+  --surface-raised: #334155;
+  --primary: #3b82f6;
+  --primary-bright: #60a5fa;
+  --brand-lime: #60a5fa;
+  --brand-lime-bright: #60a5fa;
+  --brand-mint: #22c55e;
+  --brand-mint-bright: #22c55e;
+  --brand-magenta: #93c5fd;
+  --brand-magenta-bright: #93c5fd;
+  --grad-1: #60a5fa;
+  --grad-2: #3b82f6;
+  --grad-3: #93c5fd;
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--color-black);
-  --color-foreground: var(--color-white);
+  /* shadcn/ui */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Emlet extras */
+  --color-primary-hover: var(--primary-hover);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-tint-foreground: var(--brand-tint-foreground);
+  --color-glow: var(--glow);
+  --color-glow-soft: var(--glow-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  /* legacy */
   --color-pure-white: #ffffff;
   --color-pure-black: #000000;
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
-  --color-primary: var(--primary);
   --color-primary-bright: var(--primary-bright);
   --color-on-primary: var(--on-primary);
   --color-brand-lime: var(--brand-lime);
@@ -142,13 +198,37 @@
   --color-grad-1: var(--grad-1);
   --color-grad-2: var(--grad-2);
   --color-grad-3: var(--grad-3);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Magic UI animations (components/magicui) */
+  --animate-shiny-text: shiny-text 8s infinite;
+  --animate-border-beam: border-beam calc(var(--duration) * 1s) infinite linear;
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+
+  @keyframes shiny-text {
+    0%, 90%, 100% { background-position: calc(-100% - var(--shiny-width)) 0; }
+    30%, 60% { background-position: calc(100% + var(--shiny-width)) 0; }
+  }
+  @keyframes border-beam {
+    100% { offset-distance: 100%; }
+  }
+  @keyframes shimmer-slide {
+    to { transform: translate(calc(100cqw - 100%), 0); }
+  }
+  @keyframes spin-around {
+    0% { transform: translateZ(0) rotate(0); }
+    15%, 35% { transform: translateZ(0) rotate(90deg); }
+    65%, 85% { transform: translateZ(0) rotate(270deg); }
+    100% { transform: translateZ(0) rotate(360deg); }
+  }
 }
 
-/* ═══════════════ Light theme only ═══════════════ */
+/* ═══════════════ Legacy class tuning ═══════════════ */
 
-/* Status colours: deeper shades so they pass 4.5:1 as text on the page, and solid red passes under white text. */
+/* Status colours: deeper shades so they pass 4.5:1 as text, and solid red passes under white text. */
 :root:not([data-theme='dark']) {
   --color-red-200: #fecaca;
   --color-red-300: #991b1b;
@@ -163,7 +243,6 @@
   --color-green-500: #166534;
   --color-emerald-300: #047857;
   --color-emerald-400: #065f46;
-  --color-cyan-400: #bd3d0b;         /* the editor's "working" indicator; follows the primary */
 }
 
 /*
@@ -190,26 +269,11 @@
 /* Primary labels at reduced opacity (eyebrows, captions) would wash out, so they use the full primary. */
 :root:not([data-theme='dark']) :is(.text-primary\/50, .text-primary\/60, .text-primary\/70, .text-primary\/80) { color: var(--color-primary); }
 /* Inline code chips are tinted with ink, which is greyer than the page, so primary text on them needs a deeper step (4.8:1). */
-:root:not([data-theme='dark']) code.text-primary { color: #ad3509; }
+:root:not([data-theme='dark']) code.text-primary { color: #1447e6; }
 :root:not([data-theme='dark']) .placeholder-white\/30::placeholder,
 :root:not([data-theme='dark']) .placeholder\:text-white\/30::placeholder { color: color-mix(in oklab, var(--color-white) 56%, transparent); }
 :root:not([data-theme='dark']) .placeholder-white\/40::placeholder,
 :root:not([data-theme='dark']) .placeholder\:text-white\/40::placeholder { color: color-mix(in oklab, var(--color-white) 58%, transparent); }
-
-/*
- * Button and badge gradients. Primary > green passes through a muddy olive when the primary is orange, so in light
- * mode those gradients end in the headline red-orange instead (white text still clears 4.5:1 on both ends).
- * Dark keeps the original primary > lime / mint.
- */
-:root:not([data-theme='dark']) :is(.from-primary.to-brand-lime, .from-primary.to-brand-mint) {
-  --tw-gradient-to: var(--grad-3);
-}
-/* The round avatar carries a white initial, so every stop must clear 4.5:1: burnt orange > red-orange > fuchsia. */
-:root:not([data-theme='dark']) .from-brand-lime.via-primary.to-brand-magenta {
-  --tw-gradient-from: var(--primary);
-  --tw-gradient-via: var(--grad-3);
-  --tw-gradient-to: var(--brand-magenta);
-}
 
 /*
  * Elevation. On a light page a card is a white surface with a faint border, not a grey tint. A card inside a
@@ -237,9 +301,6 @@
 :root:not([data-theme='dark']) .bg-pure-black\/50 { background-color: rgb(11 18 32 / 0.35); }
 :root:not([data-theme='dark']) .shadow-pure-black\/60 { --tw-shadow-color: rgb(15 23 42 / 0.2); }
 :root:not([data-theme='dark']) .shadow-pure-black\/50 { --tw-shadow-color: rgb(15 23 42 / 0.16); }
-
-/* The twinkling star specks are a dark-sky effect, so they are hidden on the light page. */
-:root:not([data-theme='dark']) .theme-stars { display: none; }
 
 /* Text selection follows the brand. */
 ::selection { background-color: color-mix(in oklab, var(--primary-bright) 30%, transparent); }
@@ -322,11 +383,11 @@ body {
   position: absolute;
   inset: -40%;
   background:
-    radial-gradient(circle at 0% 0%, #ebaeb6 0, transparent 55%),
-    radial-gradient(circle at 100% 10%, #b16d96 0, transparent 55%),
-    radial-gradient(circle at 10% 100%, #745a67 0, transparent 55%),
-    radial-gradient(circle at 90% 90%, #3d3f43 0, transparent 55%);
-  opacity: 0.7;
+    radial-gradient(circle at 0% 0%, #bfdbfe 0, transparent 55%),
+    radial-gradient(circle at 100% 10%, #93c5fd 0, transparent 55%),
+    radial-gradient(circle at 10% 100%, #e2e8f0 0, transparent 55%),
+    radial-gradient(circle at 90% 90%, #dbeafe 0, transparent 55%);
+  opacity: 0.6;
   filter: blur(32px);
   animation: emletGradientDrift 28s ease-in-out infinite alternate;
 }
@@ -497,11 +558,6 @@ body {
   animation: scroll-fade-right 0.8s ease-out forwards;
 }
 
-/* Stars background */
-@keyframes twinkle {
-  0%, 100% { opacity: 0.15; }
-  50% { opacity: 0.85; }
-}
 
 /* Smooth scrolling */
 html {
@@ -560,4 +616,14 @@ html {
 
 .stagger-6 {
   animation-delay: 0.6s;
+}
+
+/* Respect a visitor's "reduce motion" setting: decorative loops stop, transitions become instant. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

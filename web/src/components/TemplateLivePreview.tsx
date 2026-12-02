@@ -41,7 +41,7 @@ export default function TemplateLivePreview({ slug, title, imageSrc, imageWidth,
       onClick={() => choose(value)}
       aria-pressed={mode === value}
       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-        mode === value ? 'bg-white text-black' : 'text-white/60 hover:text-white'
+        mode === value ? 'bg-primary text-primary-foreground' : 'text-white/60 hover:text-white'
       }`}
     >
       {label}

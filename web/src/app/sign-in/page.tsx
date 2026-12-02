@@ -5,7 +5,11 @@ import SubmitButton from '@/components/SubmitButton';
 import PasswordInput from '@/components/PasswordInput';
 import { useState, useEffect, useRef } from 'react';
 import Turnstile, { type TurnstileHandle } from '@/components/Turnstile';
-import ThemeToggle from '@/components/ThemeToggle';
+import AuthBackground from '@/components/AuthBackground';
+import { GoogleButton, AuthDivider } from '@/components/AuthParts';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const TURNSTILE_ENABLED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -61,110 +65,42 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-black flex overflow-hidden">
-      <ThemeToggle className="fixed right-4 top-4 z-30" />
-      {/* Subtle grid overlay */}
-      <div
-        className="pointer-events-none fixed inset-0 z-0 opacity-[0.03]"
-        style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '48px 48px' }}
-      />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12 sm:px-6 lg:px-8">
+      <AuthBackground />
 
-      {/* Twinkling stars */}
-      <div className="pointer-events-none fixed inset-0 z-[1] theme-stars">
-        {[
-          { x: 3,  y: 8,  size: 1.5, delay: 0,   dur: 4 },
-          { x: 8,  y: 72, size: 1,   delay: 1.5, dur: 6 },
-          { x: 14, y: 35, size: 1,   delay: 3,   dur: 5 },
-          { x: 19, y: 18, size: 2,   delay: 0.5, dur: 4 },
-          { x: 24, y: 55, size: 1,   delay: 2,   dur: 7 },
-          { x: 29, y: 82, size: 1.5, delay: 4,   dur: 5 },
-          { x: 33, y: 12, size: 1,   delay: 1,   dur: 6 },
-          { x: 38, y: 43, size: 2,   delay: 2.5, dur: 4 },
-          { x: 42, y: 67, size: 1,   delay: 0,   dur: 5 },
-          { x: 47, y: 28, size: 1.5, delay: 3.5, dur: 6 },
-          { x: 51, y: 90, size: 1,   delay: 1,   dur: 4 },
-          { x: 56, y: 5,  size: 2,   delay: 2,   dur: 7 },
-          { x: 61, y: 48, size: 1,   delay: 0.5, dur: 5 },
-          { x: 65, y: 75, size: 1.5, delay: 3,   dur: 6 },
-          { x: 70, y: 22, size: 1,   delay: 1.5, dur: 4 },
-          { x: 74, y: 60, size: 2,   delay: 4,   dur: 5 },
-          { x: 79, y: 38, size: 1,   delay: 0,   dur: 7 },
-          { x: 83, y: 85, size: 1.5, delay: 2,   dur: 4 },
-          { x: 88, y: 15, size: 1,   delay: 3,   dur: 6 },
-          { x: 92, y: 52, size: 2,   delay: 1,   dur: 5 },
-          { x: 96, y: 30, size: 1.5, delay: 2.5, dur: 4 },
-          { x: 11, y: 45, size: 1,   delay: 4,   dur: 7 },
-          { x: 17, y: 95, size: 1.5, delay: 0.5, dur: 5 },
-          { x: 22, y: 62, size: 1,   delay: 2,   dur: 6 },
-          { x: 36, y: 25, size: 2,   delay: 3,   dur: 4 },
-          { x: 44, y: 78, size: 1,   delay: 1.5, dur: 5 },
-          { x: 49, y: 15, size: 1.5, delay: 0,   dur: 7 },
-          { x: 58, y: 88, size: 1,   delay: 4,   dur: 4 },
-          { x: 63, y: 32, size: 2,   delay: 2,   dur: 6 },
-          { x: 76, y: 58, size: 1,   delay: 0.5, dur: 5 },
-          { x: 85, y: 42, size: 1.5, delay: 3.5, dur: 4 },
-          { x: 90, y: 70, size: 1,   delay: 1,   dur: 7 },
-          { x: 95, y: 10, size: 2,   delay: 2.5, dur: 5 },
-          { x: 7,  y: 50, size: 1,   delay: 0,   dur: 6 },
-          { x: 27, y: 3,  size: 1.5, delay: 2,   dur: 4 },
-          { x: 53, y: 40, size: 1,   delay: 3.5, dur: 5 },
-          { x: 68, y: 92, size: 2,   delay: 1,   dur: 7 },
-          { x: 81, y: 20, size: 1.5, delay: 4,   dur: 4 },
-          { x: 97, y: 80, size: 1,   delay: 0.5, dur: 6 },
-          { x: 2,  y: 65, size: 2,   delay: 2,   dur: 5 },
-        ].map((s, i) => (
-          <div
-            key={i}
-            style={{
-              position: 'absolute',
-              left: `${s.x}%`,
-              top: `${s.y}%`,
-              width: `${s.size}px`,
-              height: `${s.size}px`,
-              borderRadius: '50%',
-              backgroundColor: 'white',
-              animation: `twinkle ${s.dur}s ease-in-out ${s.delay}s infinite`,
-            }}
-          />
-        ))}
-      </div>
+      <div className="relative z-10 w-full max-w-md">
+        <a href="/" className="mb-8 flex items-center justify-center">
+          <img src="/logo.png" alt="Emlet" className="h-10 w-auto" />
+        </a>
 
-      {/* Right side - Sign in form */}
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8">
-        <div className="w-full max-w-md space-y-8">
-          {/* Logo */}
-          <div className="flex items-center gap-2 justify-center mb-8">
-            <img src="/logo.png" alt="Emlet" className="h-10 w-auto" />
-          </div>
-
-          <div>
-            <h2 className="text-3xl font-bold text-white">Sign in to your account</h2>
-            <p className="mt-2 text-sm text-white/60">
+        <Card className="gap-6">
+          <CardHeader>
+            <CardTitle className="text-2xl font-semibold tracking-tight">Sign in to your account</CardTitle>
+            <CardDescription>
               {hasPendingPrompt && (
-                <span className="mb-1 block text-primary">Sign in to generate your email</span>
+                <span className="mb-1 block font-medium text-primary">Sign in to generate your email</span>
               )}
-              Don't have an account?{' '}
-              <a href="/sign-up" className="font-medium text-primary hover:text-primary/80 transition-colors">
+              Don&apos;t have an account?{' '}
+              <a href="/sign-up" className="font-medium text-primary hover:underline underline-offset-4">
                 Sign up
               </a>
-            </p>
-          </div>
+            </CardDescription>
+          </CardHeader>
 
-          <div className="space-y-6">
-            {/* Error message */}
+          <CardContent className="space-y-6">
             {error && (
-              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+              <div role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-red-600">
                 {error}
                 {error.toLowerCase().includes('confirm') && submittedEmail && (
                   <div className="mt-2">
                     {resendState === 'sent' ? (
-                      <span className="text-brand-lime">Confirmation email sent — check your inbox.</span>
+                      <span className="text-success">Confirmation email sent. Check your inbox.</span>
                     ) : (
                       <button
                         type="button"
                         onClick={handleResendConfirmation}
                         disabled={resendState === 'sending' || (TURNSTILE_ENABLED && !turnstileToken)}
-                        className="underline font-medium text-red-300 hover:text-red-200 disabled:opacity-50"
+                        className="font-medium underline underline-offset-4 hover:text-red-700 disabled:opacity-50"
                       >
                         {resendState === 'sending' ? 'Sending...' : 'Resend confirmation email'}
                       </button>
@@ -174,93 +110,36 @@ export default function SignInPage() {
               </div>
             )}
 
-            {/* Google Sign In */}
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-white/20 rounded-lg text-white bg-white/5 hover:bg-white/10 transition-all duration-200 hover:border-white/40 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
-                <path
-                  fill="currentColor"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                />
-              </svg>
-              Continue with Google
-            </button>
+            <GoogleButton onClick={handleGoogleSignIn} disabled={loading} />
 
-            {/* Divider */}
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-white/10"></div>
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-4 bg-black text-white/60">Or continue with email</span>
-              </div>
-            </div>
+            <AuthDivider>Or continue with email</AuthDivider>
 
-            {/* Email/Password Form */}
             <form action={handleSubmit} className="space-y-5">
-              <div>
-                <label htmlFor="email" className="block text-sm font-medium text-white mb-2">
-                  Email address
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
-                  placeholder="you@example.com"
-                />
+              <div className="space-y-2">
+                <Label htmlFor="email">Email address</Label>
+                <Input id="email" name="email" type="email" autoComplete="email" required placeholder="you@example.com" />
               </div>
 
-              <div>
-                <label htmlFor="password" className="block text-sm font-medium text-white mb-2">
-                  Password
-                </label>
-                <PasswordInput
-                  id="password"
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
-                  placeholder="••••••••"
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <input
-                    id="remember-me"
-                    name="remember-me"
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-white/20 bg-white/5 text-primary focus:ring-primary focus:ring-offset-0"
-                  />
-                  <label htmlFor="remember-me" className="ml-2 block text-sm text-white/70">
-                    Remember me
-                  </label>
-                </div>
-
-                <div className="text-sm">
-                  <a href="/forgot-password" className="font-medium text-primary hover:text-primary/80 transition-colors">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <a href="/forgot-password" className="text-sm font-medium text-primary hover:underline underline-offset-4">
                     Forgot password?
                   </a>
                 </div>
+                <PasswordInput id="password" name="password" autoComplete="current-password" required placeholder="••••••••" />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  id="remember-me"
+                  name="remember-me"
+                  type="checkbox"
+                  className="size-4 rounded border-input accent-primary"
+                />
+                <Label htmlFor="remember-me" className="font-normal text-muted-foreground">
+                  Remember me
+                </Label>
               </div>
 
               <input type="hidden" name="turnstileToken" value={turnstileToken ?? ''} />
@@ -271,10 +150,12 @@ export default function SignInPage() {
                 className="flex justify-center"
               />
 
-              <SubmitButton loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Signing in..." className="w-full flex justify-center py-3 px-4 rounded-lg text-black bg-white font-medium hover:shadow-xl hover:shadow-white/20 hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">Sign in</SubmitButton>
+              <SubmitButton loading={loading} disabled={TURNSTILE_ENABLED && !turnstileToken} pendingText="Signing in...">
+                Sign in
+              </SubmitButton>
             </form>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

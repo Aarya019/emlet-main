@@ -137,7 +137,7 @@ export default function ConsentManager() {
             <button
               type="button"
               onClick={() => choose(true)}
-              className="flex-1 rounded-xl border border-white bg-white px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-white/85"
+              className="flex-1 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
             >
               Accept
             </button>

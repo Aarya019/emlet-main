@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import TocSidebar from './TocSidebar';
-import ThemeToggle from '@/components/ThemeToggle';
 import { BLOG_POSTS } from '@/lib/content/posts';
 import { absoluteUrl } from '@/lib/seo';
 
@@ -168,11 +167,10 @@ export default function EmailFontsGuide() {
             <Link href="/blog" className="transition-colors hover:text-white">Blog</Link>
           </nav>
           <div className="flex items-center justify-end gap-3">
-            <ThemeToggle size="sm" />
             <Link href="/sign-in" className="rounded-full border border-white/20 px-4 py-1.5 text-sm text-white transition-all hover:border-primary hover:text-primary">
               Sign in
             </Link>
-            <Link href="/sign-up" className="hidden sm:block rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px">
+            <Link href="/sign-up" className="hidden sm:block rounded-md bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground transition-all hover:shadow-lg hover:shadow-primary/25 hover:-translate-y-px">
               Get started free
             </Link>
           </div>
@@ -825,7 +823,7 @@ export default function EmailFontsGuide() {
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
                 href="/sign-up"
-                className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px"
+                className="rounded-md bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground transition-all hover:shadow-lg hover:shadow-primary/25 hover:-translate-y-px"
               >
                 Generate a free email
               </Link>

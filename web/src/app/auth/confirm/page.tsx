@@ -1,6 +1,6 @@
-import AuthBackground from '@/components/AuthBackground';
+import { AuthShell } from '@/components/AuthParts';
+import { Button } from '@/components/ui/button';
 import ContinueForm from './ContinueForm';
-import ThemeToggle from '@/components/ThemeToggle';
 
 /**
  * Landing page for the password-reset email link
@@ -16,41 +16,15 @@ export default async function ConfirmPage({
 }) {
   const { token_hash } = await searchParams;
 
-  return (
-    <div className="relative min-h-screen bg-black flex items-center justify-center overflow-hidden px-4 sm:px-6 lg:px-8">
-      <ThemeToggle className="fixed right-4 top-4 z-30" />
-      <AuthBackground />
-
-      <div className="relative z-10 w-full max-w-md space-y-8 text-center">
-        <div className="flex items-center justify-center mb-8">
-          <img src="/logo.png" alt="Emlet" className="h-10 w-auto" />
-        </div>
-
-        {token_hash ? (
-          <>
-            <div>
-              <h2 className="text-3xl font-bold text-white">Reset your password</h2>
-              <p className="mt-2 text-sm text-white/60">
-                Continue to choose a new password for your account.
-              </p>
-            </div>
-            <ContinueForm tokenHash={token_hash} />
-          </>
-        ) : (
-          <>
-            <div>
-              <h2 className="text-3xl font-bold text-white">Link invalid</h2>
-              <p className="mt-2 text-sm text-white/60">This reset link is missing or incomplete.</p>
-            </div>
-            <a
-              href="/forgot-password"
-              className="w-full flex justify-center py-3 px-4 rounded-lg text-black bg-white font-medium hover:shadow-xl hover:shadow-white/20 hover:-translate-y-0.5 transition-all duration-200"
-            >
-              Request a new reset link
-            </a>
-          </>
-        )}
-      </div>
-    </div>
+  return token_hash ? (
+    <AuthShell title="Reset your password" description="Continue to choose a new password for your account.">
+      <ContinueForm tokenHash={token_hash} />
+    </AuthShell>
+  ) : (
+    <AuthShell title="Link invalid" description="This reset link is missing or incomplete.">
+      <Button asChild size="lg" className="w-full">
+        <a href="/forgot-password">Request a new reset link</a>
+      </Button>
+    </AuthShell>
   );
 }

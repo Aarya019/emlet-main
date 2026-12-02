@@ -13,14 +13,14 @@ export default function UseTemplateButton({ slug }: { slug: string }) {
       <input type="hidden" name="slug" value={slug} />
       <SubmitButton
         pendingText="Opening in the editor..."
-        className="w-full px-6 py-3.5 rounded-xl bg-primary text-on-primary font-bold text-sm hover:shadow-lg hover:shadow-primary-bright/30 hover:-translate-y-px transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+        className="font-semibold"
       >
         Use this template, free
       </SubmitButton>
       {state?.error && (
-        <p role="alert" className="mt-3 text-sm text-red-400">{state.error}</p>
+        <p role="alert" className="mt-3 text-sm text-red-600">{state.error}</p>
       )}
-      <p className="mt-3 text-xs text-white/40 text-center">
+      <p className="mt-3 text-xs text-muted-foreground text-center">
         Free account. Opens in the editor in your brand colours, no AI credit used.
       </p>
     </form>

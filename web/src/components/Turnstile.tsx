@@ -1,8 +1,7 @@
 'use client';
 
 import Script from 'next/script';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from 'react';
-import { DEFAULT_THEME, readTheme, subscribeToTheme, type Theme } from '@/lib/theme';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 declare global {
   interface Window {
@@ -33,8 +32,8 @@ const Turnstile = forwardRef<TurnstileHandle, {
   const widgetIdRef = useRef<string | null>(null);
   const [scriptReady, setScriptReady] = useState(false);
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-  // The widget has its own colour scheme, so it is drawn in the site's current theme (and redrawn if the visitor switches).
-  const theme = useSyncExternalStore(subscribeToTheme, readTheme, (): Theme => DEFAULT_THEME);
+  // The site has one light theme, so the widget is always drawn light.
+  const theme = 'light';
 
   useImperativeHandle(ref, () => ({
     reset: () => {
@@ -61,7 +60,7 @@ const Turnstile = forwardRef<TurnstileHandle, {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scriptReady, siteKey, theme]);
+  }, [scriptReady, siteKey]);
 
   if (!siteKey) return null;
 
