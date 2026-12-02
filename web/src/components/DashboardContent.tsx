@@ -5,7 +5,10 @@ import { startTemplate } from '@/app/actions/templates';
 import { signOut } from '@/app/actions/auth';
 import type { BrandProfile, BrandVoice, EmailGeneration, DesignStyle, PlanType } from '@/lib/db/types';
 import EmailGeneratingOverlay from '@/components/EmailGeneratingOverlay';
+import StarField from '@/components/StarField';
 import UpgradeModal from '@/components/UpgradeModal';
+import ThemeToggle from '@/components/ThemeToggle';
+import { THEME_SWITCHING_ENABLED } from '@/lib/theme';
 import EspIntegrations from '@/components/esp/EspIntegrations';
 import { useEspConnections } from '@/components/esp/useEspConnections';
 
@@ -746,6 +749,7 @@ export default function DashboardContent() {
 
   return (
     <div className="flex h-screen overflow-hidden overflow-x-hidden">
+      <StarField />
       {generating && <EmailGeneratingOverlay />}
 
       {/* Delete Confirmation Modal */}
@@ -948,7 +952,7 @@ export default function DashboardContent() {
               onClick={() => handleTabChange('new-email')}
               className={`w-full flex items-center gap-3 lg:justify-start lg:group-hover:justify-start justify-start py-3 lg:px-2 lg:group-hover:px-4 px-4 rounded-lg transition-all relative cursor-pointer ${
                 activeTab === 'new-email'
-                  ? 'lg:bg-transparent lg:group-hover:bg-white bg-primary lg:text-primary lg:group-hover:text-black text-primary-foreground font-medium before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-primary before:rounded-r lg:before:block before:hidden lg:group-hover:before:hidden before:shadow-lg before:shadow-primary-bright/50'
+                  ? 'lg:bg-transparent lg:group-hover:bg-white bg-white lg:text-primary lg:group-hover:text-black text-black font-medium before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-primary before:rounded-r lg:before:block before:hidden lg:group-hover:before:hidden before:shadow-lg before:shadow-primary-bright/50'
                   : 'text-white/70 hover:bg-white/5 hover:text-white'
               }`}
               title="New Email"
@@ -964,7 +968,7 @@ export default function DashboardContent() {
               onClick={() => handleTabChange('brand')}
               className={`w-full flex items-center gap-3 lg:justify-start lg:group-hover:justify-start justify-start py-3 lg:px-2 lg:group-hover:px-4 px-4 rounded-lg transition-all relative cursor-pointer ${
                 activeTab === 'brand'
-                  ? 'lg:bg-transparent lg:group-hover:bg-white bg-primary lg:text-primary lg:group-hover:text-black text-primary-foreground font-medium before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-primary before:rounded-r lg:before:block before:hidden lg:group-hover:before:hidden before:shadow-lg before:shadow-primary-bright/50'
+                  ? 'lg:bg-transparent lg:group-hover:bg-white bg-white lg:text-primary lg:group-hover:text-black text-black font-medium before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-primary before:rounded-r lg:before:block before:hidden lg:group-hover:before:hidden before:shadow-lg before:shadow-primary-bright/50'
                   : 'text-white/70 hover:bg-white/5 hover:text-white'
               }`}
               title="Brand"
@@ -980,7 +984,7 @@ export default function DashboardContent() {
               onClick={() => handleTabChange('history')}
               className={`w-full flex items-center gap-3 lg:justify-start lg:group-hover:justify-start justify-start py-3 lg:px-2 lg:group-hover:px-4 px-4 rounded-lg transition-all relative cursor-pointer ${
                 activeTab === 'history'
-                  ? 'lg:bg-transparent lg:group-hover:bg-white bg-primary lg:text-primary lg:group-hover:text-black text-primary-foreground font-medium before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-primary before:rounded-r lg:before:block before:hidden lg:group-hover:before:hidden before:shadow-lg before:shadow-primary-bright/50'
+                  ? 'lg:bg-transparent lg:group-hover:bg-white bg-white lg:text-primary lg:group-hover:text-black text-black font-medium before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-primary before:rounded-r lg:before:block before:hidden lg:group-hover:before:hidden before:shadow-lg before:shadow-primary-bright/50'
                   : 'text-white/70 hover:bg-white/5 hover:text-white'
               }`}
               title="History"
@@ -1010,6 +1014,13 @@ export default function DashboardContent() {
             </div>
           </button>
 
+          {/* Theme switch (hidden while light mode is parked) */}
+          {THEME_SWITCHING_ENABLED && (
+            <div className="flex items-center gap-3 px-4 pb-3 lg:justify-center lg:group-hover:justify-start">
+              <ThemeToggle size="sm" />
+              <span className="text-xs text-white/50 whitespace-nowrap lg:max-w-0 lg:group-hover:max-w-xs overflow-hidden transition-all duration-500 ease-in-out">Light / dark</span>
+            </div>
+          )}
 
           {/* User section at bottom */}
           <div className="border-t border-white/10">
@@ -1056,7 +1067,8 @@ export default function DashboardContent() {
             {activeTab === 'history' && 'History'}
             {activeTab === 'user' && 'Settings'}
           </span>
-          <span className="ml-auto" />
+          {/* The toggle's ml-auto pushes the credits chip to the right; keep that when the toggle is hidden */}
+          {THEME_SWITCHING_ENABLED ? <ThemeToggle size="sm" className="ml-auto mr-2" /> : <span className="ml-auto" />}
           <button
             onClick={() => handleTabChange('user')}
             className="text-xs font-semibold text-primary px-2.5 py-1.5 rounded-full bg-primary-bright/10 border border-primary-bright/30 whitespace-nowrap"
@@ -1336,7 +1348,7 @@ export default function DashboardContent() {
                       <button
                         onClick={handleGenerateEmail}
                         disabled={generating || !emailInput.trim()}
-                        className="w-full sm:w-auto rounded-md bg-primary px-5 sm:px-6 py-2.5 text-sm font-medium text-primary-foreground transition-all duration-300 hover:shadow-2xl hover:shadow-primary/25 hover:-translate-y-1 active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:scale-100"
+                        className="w-full sm:w-auto rounded-full bg-white px-5 sm:px-6 py-2.5 text-sm font-medium text-black transition-all duration-300 hover:shadow-2xl hover:shadow-white/30 hover:-translate-y-1 hover:scale-105 active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:scale-100"
                       >
                         {generating ? 'Generating...' : 'Generate Email'}
                       </button>
@@ -2016,7 +2028,7 @@ export default function DashboardContent() {
                   <button
                     onClick={saveBrandProfile}
                     disabled={brandSaving || !brandForm.brand_name || !brandForm.primary_color || !brandForm.secondary_color || !brandForm.background_color}
-                    className="px-6 py-3 rounded-md bg-primary text-primary-foreground font-medium hover:shadow-xl hover:shadow-primary/25 transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                    className="px-6 py-3 rounded-full bg-white text-black font-medium hover:shadow-xl hover:shadow-white/30 transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
                   >
                     {brandSaving ? 'Saving...' : selectedBrand ? 'Update Brand' : 'Create Brand'}
                   </button>
@@ -2128,7 +2140,7 @@ export default function DashboardContent() {
                   <p className="text-white/60 mb-6">Your generated emails will appear here</p>
                   <button
                     onClick={() => handleTabChange('new-email')}
-                    className="px-6 py-3 rounded-md bg-primary text-primary-foreground font-medium hover:shadow-xl hover:shadow-primary/25 transition-all hover:-translate-y-0.5"
+                    className="px-6 py-3 rounded-full bg-white text-black font-medium hover:shadow-xl hover:shadow-white/30 transition-all hover:-translate-y-0.5"
                   >
                     Create Your First Email
                   </button>

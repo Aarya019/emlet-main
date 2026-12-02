@@ -140,7 +140,7 @@ export default function FooterGenerator() {
                   role="tab"
                   aria-selected={view === v}
                   onClick={() => setView(v)}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${view === v ? 'bg-primary text-primary-foreground' : 'text-white/60 hover:text-white'}`}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${view === v ? 'bg-white text-black' : 'text-white/60 hover:text-white'}`}
                 >
                   {v === 'html' ? 'HTML' : 'Plain text'}
                 </button>

@@ -5,18 +5,13 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import { getPaddle } from '@/lib/paddle/client';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
-import { BorderBeam } from '@/components/magicui/border-beam';
-import { DotPattern } from '@/components/magicui/dot-pattern';
-import { ShimmerButton } from '@/components/magicui/shimmer-button';
+import StarField from '@/components/StarField';
 import StepVideo from '@/components/StepVideo';
 import type { User } from '@supabase/supabase-js';
 import type { PlanType } from '@/lib/db/types';
 import { SHOW_TEMPLATES_IN_NAV } from '@/lib/content/templates';
 import CookieSettingsLink from '@/components/CookieSettingsLink';
+import ThemeToggle from '@/components/ThemeToggle';
 import ToolsMenu, { MobileToolsMenu } from '@/components/ToolsMenu';
 
 // ── How-it-works steps ───────────────────────────────────────────────────────
@@ -200,7 +195,7 @@ export default function Home() {
   }, []);
 
   // Native browser anchor-scroll-on-load is unreliable on this page — the
-  // hero and hero screenshot all mount/settle after first paint,
+  // hero, StarField, and hero screenshot all mount/settle after first paint,
   // shifting page height out from under whatever scroll position the browser
   // picked before that happened. Re-run the scroll ourselves once things have
   // settled, so links to e.g. "/#pricing" from other pages land correctly.
@@ -271,7 +266,7 @@ export default function Home() {
   };
 
   return (
-<div className="landing-page relative min-h-screen bg-background text-foreground font-sans overflow-x-hidden">
+<div className="landing-page relative min-h-screen bg-black text-zinc-50 font-sans overflow-x-hidden">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -292,88 +287,90 @@ export default function Home() {
           }),
         }}
       />
+      <StarField />
       {/* ── Try for free announcement pill ──────────────────────────────────── */}
-      <div className="relative z-50 flex items-center justify-center gap-3 border-b border-border bg-brand-tint px-4 py-2 text-center">
-        <Badge className="uppercase tracking-wide">Free</Badge>
-        <span className="text-xs text-muted-foreground">Try for free, no credit card required.</span>
-        <a href="/sign-up" className="text-xs font-semibold text-primary underline-offset-4 hover:underline whitespace-nowrap">Start free →</a>
+      <div className="relative z-50 flex items-center justify-center gap-3 bg-gradient-to-r from-primary-bright/10 via-brand-lime-bright/10 to-brand-magenta-bright/10 border-b border-white/5 px-4 py-2 text-center">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-bright/10 border border-primary-bright/30 px-3 py-0.5 text-xs font-semibold text-primary tracking-wide uppercase">Free</span>
+        <span className="text-xs text-white/60">Try for free, no credit card required.</span>
+        <a href="/sign-up" className="text-xs font-semibold text-white underline underline-offset-2 hover:text-primary transition-colors whitespace-nowrap">Start free →</a>
       </div>
       {/* Animated gradient blobs with magnetic effect (desktop only — see effect above) */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <DotPattern
-          width={22}
-          height={22}
-          className="h-[110vh] fill-slate-300/70 [mask-image:radial-gradient(760px_circle_at_50%_32%,white,transparent)]"
-        />
         <div
           ref={blob1Ref}
-          className="absolute -top-20 -right-20 w-96 h-96 bg-gradient-to-br from-glow/20 to-glow-soft/10 rounded-full blur-3xl"
+          className="absolute -top-20 -right-20 w-96 h-96 bg-gradient-to-br from-brand-lime-bright/20 via-primary-bright/20 to-brand-magenta-bright/20 rounded-full blur-3xl"
         />
         <div
           ref={blob2Ref}
-          className="absolute top-1/2 -left-32 w-80 h-80 bg-gradient-to-br from-glow-soft/15 to-transparent rounded-full blur-3xl"
+          className="absolute top-1/2 -left-32 w-80 h-80 bg-gradient-to-br from-brand-magenta-bright/20 via-primary-bright/20 to-brand-lime-bright/20 rounded-full blur-3xl"
         />
         <div
           ref={blob3Ref}
-          className="absolute -bottom-32 right-1/3 w-96 h-96 bg-gradient-to-br from-glow/10 to-glow-soft/10 rounded-full blur-3xl"
+          className="absolute -bottom-32 right-1/3 w-96 h-96 bg-gradient-to-br from-primary-bright/20 via-brand-magenta-bright/20 to-brand-lime-bright/20 rounded-full blur-3xl"
         />
       </div>
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 backdrop-blur-xl border-b border-white/5">
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-4 px-4 py-3 md:grid-cols-[auto_1fr_auto] md:px-6 md:py-4">
           <a href="/" className="flex items-center gap-2 group">
             <Image src="/logo.png" alt="Emlet" width={532} height={532} priority className="h-7 w-auto md:h-8" />
           </a>
-          <nav className="hidden items-center justify-center gap-6 whitespace-nowrap text-sm text-muted-foreground md:flex lg:gap-8">
-            <a href="#how-it-works" className="transition-colors hover:text-foreground">How it works</a>
-            <a href="#features" className="transition-colors hover:text-foreground">Features</a>
-            <a href="#pricing" className="transition-colors hover:text-foreground">Pricing</a>
-            <a href="#faq" className="transition-colors hover:text-foreground">FAQ</a>
+          <nav className="hidden items-center justify-center gap-6 whitespace-nowrap text-sm text-white/70 md:flex lg:gap-8">
+            <a href="#how-it-works" className="transition-colors hover:text-white">How it works</a>
+            <a href="#features" className="transition-colors hover:text-white">Features</a>
+            <a href="#pricing" className="transition-colors hover:text-white">Pricing</a>
+            <a href="#faq" className="transition-colors hover:text-white">FAQ</a>
             {/* Templates and Tools are in the mobile menu and the footer; they join this bar from lg up, where it has room. */}
-            {SHOW_TEMPLATES_IN_NAV && <a href="/templates" className="hidden transition-colors hover:text-foreground lg:inline">Templates</a>}
+            {SHOW_TEMPLATES_IN_NAV && <a href="/templates" className="hidden transition-colors hover:text-white lg:inline">Templates</a>}
             <ToolsMenu className="hidden lg:block" />
-            <a href="/blog" className="transition-colors hover:text-foreground">Blog</a>
+            <a href="/blog" className="transition-colors hover:text-white">Blog</a>
           </nav>
           {/* Desktop auth buttons */}
           <div className="hidden items-center justify-end gap-3 whitespace-nowrap md:flex">
+            <ThemeToggle />
             {user ? (
               <>
                 {isPaidUser && (
-                  <Button variant="outline" size="sm" onClick={handleManageBilling} disabled={portalLoading}>
+                  <button
+                    onClick={handleManageBilling}
+                    disabled={portalLoading}
+                    className="rounded-full border border-white/20 px-4 py-1.5 text-sm text-white/70 transition-all hover:border-white/40 hover:text-white disabled:opacity-50"
+                  >
                     {portalLoading ? 'Loading…' : 'Manage billing'}
-                  </Button>
+                  </button>
                 )}
-                <Button asChild size="sm">
-                  <a href="/dashboard">Dashboard</a>
-                </Button>
+                <a href="/dashboard" className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px">
+                  Dashboard
+                </a>
               </>
             ) : (
               <>
-                <Button asChild variant="ghost" size="sm">
-                  <a href="/sign-in">Sign in</a>
-                </Button>
-                <Button asChild size="sm">
-                  <a href="/sign-up">Get started free</a>
-                </Button>
+                <a href="/sign-in" className="rounded-full border border-white/20 px-4 py-1.5 text-sm text-white transition-all hover:border-primary hover:text-primary">
+                  Sign in
+                </a>
+                <a href="/sign-up" className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px">
+                  Get started free
+                </a>
               </>
             )}
           </div>
           {/* Mobile: sign-in/dashboard link + hamburger */}
           <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle size="sm" />
             {user ? (
-              <Button asChild variant="outline" size="sm">
-                <a href="/dashboard">Dashboard</a>
-              </Button>
+              <a href="/dashboard" className="rounded-full border border-white/20 px-3 py-1 text-xs text-white">
+                Dashboard
+              </a>
             ) : (
-              <Button asChild variant="outline" size="sm">
-                <a href="/sign-in">Sign in</a>
-              </Button>
+              <a href="/sign-in" className="rounded-full border border-white/20 px-3 py-1 text-xs text-white">
+                Sign in
+              </a>
             )}
             <button
               onClick={() => setMobileMenuOpen((o) => !o)}
               aria-label="Toggle menu"
-              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-white/70 hover:text-white transition-colors"
             >
               {mobileMenuOpen ? (
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -389,7 +386,7 @@ export default function Home() {
         </div>
         {/* Mobile drawer */}
         {mobileMenuOpen && (
-          <div className="border-t border-border bg-background px-4 py-4 md:hidden">
+          <div className="border-t border-white/8 bg-black/95 px-4 py-4 md:hidden">
             <nav className="flex flex-col gap-1">
               {[
                 { href: '#how-it-works', label: 'How it works' },
@@ -407,27 +404,27 @@ export default function Home() {
                     key={link.href}
                     href={link.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-md px-3 py-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                    className="rounded-lg px-3 py-2.5 text-sm text-white/70 hover:bg-white/5 hover:text-white transition-colors"
                   >
                     {link.label}
                   </a>
                 ),
               )}
             </nav>
-            <div className="mt-4 pt-4 border-t border-border flex flex-col gap-2">
+            <div className="mt-4 pt-4 border-t border-white/8 flex flex-col gap-2">
               {user ? (
-                <Button asChild className="w-full">
-                  <a href="/dashboard">Dashboard</a>
-                </Button>
+                <a href="/dashboard" className="block w-full rounded-full bg-white py-2.5 text-center text-sm font-bold text-black">
+                  Dashboard
+                </a>
               ) : (
-                <Button asChild className="w-full">
-                  <a href="/sign-up">Get started free →</a>
-                </Button>
+                <a href="/sign-up" className="block w-full rounded-full bg-white py-2.5 text-center text-sm font-bold text-black">
+                  Get started free →
+                </a>
               )}
               {isPaidUser && (
-                <Button variant="outline" onClick={handleManageBilling} className="w-full">
+                <button onClick={handleManageBilling} className="block w-full rounded-full border border-white/20 py-2.5 text-center text-sm text-white/70">
                   Manage billing
-                </Button>
+                </button>
               )}
             </div>
           </div>
@@ -438,17 +435,8 @@ export default function Home() {
       {/* ── Hero / Generator ───────────────────────────────────────────────── */}
       <section className="relative z-10 mx-auto flex h-[calc(100vh-var(--hero-offset,88px))] max-w-4xl items-center justify-center px-4 sm:px-6 overflow-hidden">
         <div className="w-full space-y-5 text-center">
-          <div className="space-y-4">
-            <a
-              href="#how-it-works"
-              className="group mx-auto inline-flex items-center rounded-full border border-border bg-background/80 px-4 py-1 text-sm shadow-xs transition-colors hover:bg-muted"
-            >
-              <AnimatedShinyText className="inline-flex items-center justify-center transition ease-out group-hover:text-foreground">
-                ✨ AI that writes and designs your emails
-                <span aria-hidden="true" className="ml-1 transition-transform group-hover:translate-x-0.5">→</span>
-              </AnimatedShinyText>
-            </a>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl md:text-5xl lg:text-6xl leading-[1.05]">
+          <div className="space-y-3">
+            <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl leading-[1.05]">
               Generate high-converting
               <br />
               marketing emails
@@ -457,48 +445,51 @@ export default function Home() {
                 in seconds.
               </span>
             </h1>
-            <p className="mx-auto max-w-2xl text-sm text-muted-foreground sm:text-base md:text-lg leading-relaxed">
+            <p className="mx-auto max-w-2xl text-sm text-white/60 sm:text-base md:text-lg leading-relaxed">
               Describe your campaign. Emlet's AI writes copy that converts, designs the layout, and outputs
               production-ready HTML, faster than writing a single subject line.
             </p>
           </div>
 
           {/* Generator input */}
-          <div className="relative text-left">
-            <div className="relative rounded-xl border border-border bg-card p-1.5 shadow-lg shadow-primary/5 transition-shadow focus-within:shadow-primary/15">
-              <BorderBeam size={140} duration={10} />
+          <div className="relative group text-left">
+            <div className="absolute -inset-0.5 bg-gradient-to-r from-brand-lime-bright via-primary-bright to-brand-magenta-bright rounded-2xl opacity-70 group-hover:opacity-100 blur transition duration-500 animate-gradient bg-[length:200%_auto]" />
+            <div className="relative rounded-2xl border border-white/10 bg-black/90 p-1.5 shadow-2xl backdrop-blur-sm">
               <textarea
                 aria-label="Describe the email you want to create"
                 value={isUserTyping ? userInput : streamingText}
                 placeholder={isUserTyping ? 'Describe the email you want to create...' : ''}
                 onFocus={() => { setIsUserTyping(true); setStreamingText(''); }}
                 onChange={(e) => { setIsUserTyping(true); setUserInput(e.target.value); setStreamingText(e.target.value); }}
-                className="w-full resize-none rounded-lg border-0 bg-transparent px-5 py-3 text-base text-muted-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-ring/50 focus:text-foreground min-h-[100px] max-h-[120px]"
+                className="w-full resize-none rounded-xl border-0 bg-black/60 px-5 py-3 text-base text-white/60 placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-primary focus:text-white min-h-[100px] max-h-[120px]"
               />
               <div className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs text-white/60">
                   <svg className="h-3.5 w-3.5 flex-shrink-0 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
                   <span className="text-primary">AI-powered</span>
-                  <span className="hidden sm:inline">·</span>
+                  <span className="hidden sm:inline text-white/60">·</span>
                   <span className="hidden sm:inline">HTML export</span>
                 </div>
-                <ShimmerButton onClick={handleGenerateEmail} className="w-full px-6 py-2.5 text-sm font-semibold sm:w-auto sm:py-2">
+                <button
+                  onClick={handleGenerateEmail}
+                  className="w-full rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-black transition-all hover:shadow-xl hover:shadow-white/20 hover:-translate-y-px hover:scale-105 active:scale-100 sm:w-auto sm:py-2"
+                >
                   Generate Email →
-                </ShimmerButton>
+                </button>
               </div>
             </div>
           </div>
 
           {/* Quick prompts */}
           <div className="flex flex-wrap items-center gap-2 justify-center">
-            <span className="text-xs text-muted-foreground">Try:</span>
+            <span className="text-xs text-white/60">Try:</span>
             {['Product launch + 40% off', 'Customer win-back', 'Holiday promotion', 'Welcome newsletter'].map((prompt, i) => (
               <button
                 key={prompt}
                 onClick={() => { setIsUserTyping(true); setUserInput(prompt); setStreamingText(prompt); }}
-                className="rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-brand-tint hover:text-brand-tint-foreground"
+                className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/50 transition-all hover:border-primary-bright/50 hover:text-white hover:bg-white/10"
                 style={{ animationDelay: `${i * 80}ms` }}
               >
                 {prompt}
@@ -506,7 +497,7 @@ export default function Home() {
             ))}
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-white/60">
             No credit card required · 5 free AI actions every month · upgrade anytime
           </p>
         </div>
@@ -514,10 +505,10 @@ export default function Home() {
 
       {/* ── Hero image (email editor screenshot) ──────────────────────────── */}
       <section className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pb-24">
-        <div className="relative rounded-2xl border border-border overflow-hidden shadow-2xl shadow-slate-900/10">
+        <div className="relative rounded-2xl border border-white/10 overflow-hidden shadow-2xl shadow-pure-black/60">
           {/* Glow behind the image */}
-          <div className="absolute -inset-1 bg-gradient-to-r from-glow/15 via-transparent to-glow-soft/15 blur-2xl pointer-events-none" />
-          <div className="relative aspect-[16/9] w-full bg-muted flex items-center justify-center">
+          <div className="absolute -inset-1 bg-gradient-to-r from-primary-bright/20 via-brand-lime-bright/10 to-brand-magenta-bright/20 blur-2xl pointer-events-none" />
+          <div className="relative aspect-[16/9] w-full bg-white/5 flex items-center justify-center">
             {/* ↓ Replace src with your actual screenshot/GIF */}
             <Image
               src="/images/editor-screenshot.png"
@@ -530,16 +521,16 @@ export default function Home() {
                 (e.target as HTMLImageElement).parentElement!.querySelector('.placeholder')!.classList.remove('hidden');
               }}
             />
-            <div className="placeholder hidden absolute inset-0 flex flex-col items-center justify-center gap-3 text-foreground/20">
+            <div className="placeholder hidden absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/20">
               <svg className="w-12 h-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <p className="text-sm">Add your editor screenshot to <code className="text-muted-foreground">/public/images/editor-screenshot.png</code></p>
+              <p className="text-sm">Add your editor screenshot to <code className="text-white/40">/public/images/editor-screenshot.png</code></p>
             </div>
           </div>
         </div>
         {/* Caption */}
-        <p className="mt-4 text-center text-xs text-muted-foreground">
+        <p className="mt-4 text-center text-xs text-white/60">
           The Emlet email editor: write once, deploy anywhere
         </p>
       </section>
@@ -547,11 +538,11 @@ export default function Home() {
       {/* ── How it works ───────────────────────────────────────────────────── */}
       <section id="how-it-works" className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 py-20 md:py-28 scroll-mt-24">
         <div className="text-center mb-16">
-          <p className="text-xs font-semibold tracking-widest text-primary uppercase mb-3">How it works</p>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-foreground mb-4">
+          <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">How it works</p>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
             From idea to inbox in 3 steps
           </h2>
-          <p className="text-base text-muted-foreground max-w-xl mx-auto">
+          <p className="text-base text-white/50 max-w-xl mx-auto">
             No design skills needed. No blank-page anxiety. Just describe your campaign and get a high-converting email, ready to send.
           </p>
         </div>
@@ -564,18 +555,18 @@ export default function Home() {
             >
               {/* Text */}
               <div className="flex-1 space-y-4">
-                <span className="text-6xl font-bold text-foreground/5">{step.number}</span>
-                <h3 className="text-2xl sm:text-3xl font-bold text-foreground -mt-4">{step.title}</h3>
-                <p className="text-muted-foreground leading-relaxed">{step.description}</p>
+                <span className="text-6xl font-black text-white/5">{step.number}</span>
+                <h3 className="text-2xl sm:text-3xl font-bold text-white -mt-4">{step.title}</h3>
+                <p className="text-white/55 leading-relaxed">{step.description}</p>
               </div>
 
               {/* Video embed */}
               <div className="flex-1 w-full">
-                <div className="relative rounded-xl overflow-hidden border border-border shadow-xl bg-background aspect-video">
+                <div className="relative rounded-xl overflow-hidden border border-white/10 shadow-xl bg-black aspect-video">
                   {step.video ? (
                     <StepVideo src={step.video} title={step.title} />
                   ) : (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground bg-card">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/60 bg-white/[0.02]">
                       <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -595,21 +586,21 @@ export default function Home() {
       {/* ── Features grid ──────────────────────────────────────────────────── */}
       <section id="features" className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 py-20 md:py-28 scroll-mt-24">
         <div className="text-center mb-14">
-          <p className="text-xs font-semibold tracking-widest text-primary uppercase mb-3">Features</p>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-foreground mb-4">
+          <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Features</p>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
             Everything you need to convert
           </h2>
-          <p className="text-base text-muted-foreground max-w-xl mx-auto">
+          <p className="text-base text-white/50 max-w-xl mx-auto">
             High-converting emails, production-ready designs, and brand consistency, all generated in seconds.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {FEATURES.map((f) => (
-            <div key={f.title} className="group rounded-xl border border-border bg-card p-6 shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+            <div key={f.title} className="rounded-2xl border border-white/8 bg-white/[0.02] p-6 hover:border-white/15 hover:bg-white/[0.04] transition-all group">
 
-              <h3 className="text-base font-bold text-foreground mb-1 group-hover:text-primary transition-colors">{f.title}</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
+              <h3 className="text-base font-bold text-white mb-1 group-hover:text-primary transition-colors">{f.title}</h3>
+              <p className="text-sm text-white/50 leading-relaxed">{f.desc}</p>
             </div>
           ))}
         </div>
@@ -618,12 +609,12 @@ export default function Home() {
       {/* ── Pricing ─────────────────────────────────────────────────────────── */}
       <section id="pricing" className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 py-20 md:py-28 scroll-mt-36">
         <div className="text-center mb-14">
-          <p className="text-xs font-semibold tracking-widest text-primary uppercase mb-3">Pricing</p>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-foreground mb-4">
+          <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Pricing</p>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
             Try it free. Then go{' '}
             <span className="bg-gradient-to-r from-grad-1 via-grad-2 to-grad-3 bg-clip-text text-transparent">unlimited</span>.
           </h2>
-          <p className="text-base text-muted-foreground max-w-xl mx-auto">
+          <p className="text-base text-white/50 max-w-xl mx-auto">
             Start with a real, no-card-required trial. When you're ready for more, Professional removes
             every limit for one flat price.
           </p>
@@ -631,50 +622,55 @@ export default function Home() {
 
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-5 items-stretch">
           {/* Free Trial card */}
-          <Card className="p-7 sm:p-8 gap-6">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-7 sm:p-8 flex flex-col gap-6">
             <div>
-              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-widest mb-2">Free Trial</p>
+              <p className="text-white/50 text-sm font-semibold uppercase tracking-widest mb-2">Free Trial</p>
               <div className="flex items-end gap-1 mb-1">
-                <span className="text-3xl font-bold text-foreground">$0</span>
-                <span className="text-muted-foreground mb-0.5 text-sm">/mo, no card needed</span>
+                <span className="text-3xl font-black text-white">$0</span>
+                <span className="text-white/60 mb-0.5 text-sm">/mo, no card needed</span>
               </div>
-              <p className="text-muted-foreground text-sm">Try the real product before you pay.</p>
+              <p className="text-white/60 text-sm">Try the real product before you pay.</p>
             </div>
 
             <ul className="flex flex-col gap-3.5 flex-1">
               {TRIAL_ITEMS.map((item) => (
                 <li key={item.label} className="flex items-start gap-3">
-                  <CheckIcon className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" />
+                  <CheckIcon className="w-4 h-4 mt-0.5 shrink-0 text-white/40" />
                   <div>
-                    <p className="text-sm text-foreground/80 font-medium leading-tight">{item.label}</p>
-                    <p className="text-xs text-muted-foreground leading-snug mt-0.5">{item.desc}</p>
+                    <p className="text-sm text-white/85 font-medium leading-tight">{item.label}</p>
+                    <p className="text-xs text-white/60 leading-snug mt-0.5">{item.desc}</p>
                   </div>
                 </li>
               ))}
             </ul>
 
-            <Button asChild variant="outline" size="lg" className="w-full font-semibold">
-              {user ? <a href="/dashboard">Go to dashboard</a> : <a href="/sign-up">Start free trial</a>}
-            </Button>
-          </Card>
+            {user ? (
+              <a href="/dashboard" className="w-full py-2.5 rounded-xl border border-white/15 text-white/80 text-sm font-bold text-center transition-all hover:border-white/30 hover:text-white">
+                Go to dashboard
+              </a>
+            ) : (
+              <a href="/sign-up" className="w-full py-2.5 rounded-xl border border-white/15 text-white/80 text-sm font-bold text-center transition-all hover:border-white/30 hover:text-white">
+                Start free trial
+              </a>
+            )}
+          </div>
 
           {/* Professional card — the centerpiece */}
-          <Card className="relative overflow-visible border-primary/40 bg-gradient-to-b from-brand-tint to-card p-7 sm:p-8 gap-6 shadow-lg shadow-primary/10">
-            <BorderBeam size={180} duration={14} />
-            <Badge className="absolute -top-3 left-7 rounded-full px-3 uppercase tracking-wide">
+          <div className="relative rounded-2xl border border-primary-bright/40 bg-gradient-to-b from-primary-bright/[0.07] to-transparent shadow-lg shadow-primary-bright/10 p-7 sm:p-8 flex flex-col gap-6">
+            <div className="absolute -top-3 left-7 px-3 py-0.5 rounded-full bg-gradient-to-r from-primary to-brand-lime text-on-primary text-xs font-black uppercase tracking-wide">
               {isPaidUser ? 'Your plan' : BETA_DISCOUNT_CODE ? 'Beta pricing - locked in forever' : 'Unlock everything'}
-            </Badge>
+            </div>
 
             <div>
-              <p className="text-primary text-sm font-semibold uppercase tracking-widest mb-2">Professional</p>
+              <p className="text-white/50 text-sm font-semibold uppercase tracking-widest mb-2">Professional</p>
               <div className="flex items-end gap-2 mb-1">
                 {BETA_DISCOUNT_CODE && (
-                  <span className="text-xl text-muted-foreground line-through mb-1.5">$29</span>
+                  <span className="text-xl text-white/30 line-through mb-1.5">$29</span>
                 )}
-                <span className="text-4xl font-bold text-foreground">{BETA_DISCOUNT_CODE ? '$19' : '$29'}</span>
-                <span className="text-muted-foreground mb-1">/mo</span>
+                <span className="text-4xl font-black text-white">{BETA_DISCOUNT_CODE ? '$19' : '$29'}</span>
+                <span className="text-white/60 mb-1">/mo</span>
               </div>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-white/60 text-sm">
                 {BETA_DISCOUNT_CODE
                   ? 'Beta price, locked in for as long as you stay subscribed.'
                   : 'No limits, no per-email cost. Cancel anytime.'}
@@ -683,29 +679,33 @@ export default function Home() {
 
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 flex-1">
               {PROFESSIONAL_FEATURES.map((feature) => (
-                <li key={feature} className="flex items-center gap-2.5 text-sm text-foreground/80">
-                  <CheckIcon className="w-4 h-4 shrink-0 text-primary" />
+                <li key={feature} className="flex items-center gap-2.5 text-sm text-white/85">
+                  <CheckIcon className="w-4 h-4 shrink-0 text-brand-lime" />
                   {feature}
                 </li>
               ))}
             </ul>
 
             {isPaidUser ? (
-              <Button variant="secondary" size="lg" disabled className="w-full font-semibold">
+              <div className="w-full py-2.5 rounded-xl border border-white/10 text-white/60 text-sm font-bold text-center">
                 Current plan
-              </Button>
+              </div>
             ) : (
-              <Button size="lg" onClick={handleUpgrade} disabled={checkoutLoading} className="w-full font-semibold">
+              <button
+                onClick={handleUpgrade}
+                disabled={checkoutLoading}
+                className="w-full py-3 rounded-xl text-sm font-bold transition-all bg-gradient-to-r from-primary to-brand-lime text-on-primary hover:shadow-lg hover:shadow-primary-bright/30 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+              >
                 {checkoutLoading ? 'Opening checkout…' : user ? 'Upgrade to Professional' : 'Sign up & upgrade'}
-              </Button>
+              </button>
             )}
-          </Card>
+          </div>
         </div>
 
         {isPaidUser && (
-          <p className="text-center mt-6 text-muted-foreground text-sm">
+          <p className="text-center mt-6 text-white/60 text-sm">
             Need to cancel or update your payment method?{' '}
-            <button onClick={handleManageBilling} disabled={portalLoading} className="text-foreground/80 underline hover:text-foreground transition-colors disabled:opacity-50">
+            <button onClick={handleManageBilling} disabled={portalLoading} className="text-white/70 underline hover:text-white transition-colors disabled:opacity-50">
               {portalLoading ? 'Loading…' : 'Manage billing'}
             </button>
           </p>
@@ -718,35 +718,35 @@ export default function Home() {
 
           {/* About / founder note */}
           <div>
-            <p className="text-xs font-semibold tracking-widest text-primary uppercase mb-6">About</p>
+            <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-6">About</p>
             <div className="flex items-center gap-4 mb-6">
               {/* Photo — replace src with the real headshot at /public/images/founder-aarya.jpg */}
               <div className="relative flex-shrink-0 w-14 h-14">
                 <img
                   src="/images/founder-aarya.jpg"
                   alt="Aarya, founder of Emlet"
-                  className="w-14 h-14 rounded-full object-cover border-2 border-border"
+                  className="w-14 h-14 rounded-full object-cover border-2 border-white/10"
                   onError={(e) => {
                     (e.target as HTMLImageElement).style.display = 'none';
                     (e.target as HTMLImageElement).parentElement!.querySelector('.founder-placeholder')!.classList.remove('hidden');
                   }}
                 />
-                <div className="founder-placeholder hidden absolute inset-0 flex items-center justify-center rounded-full border-2 border-border bg-brand-tint text-lg font-bold text-brand-tint-foreground">
+                <div className="founder-placeholder hidden absolute inset-0 flex items-center justify-center rounded-full border-2 border-white/10 bg-gradient-to-br from-primary-bright/20 via-brand-lime-bright/10 to-brand-magenta-bright/20 text-lg font-black text-white">
                   A
                 </div>
               </div>
-              <p className="text-2xl sm:text-3xl font-bold text-foreground">
+              <p className="text-2xl sm:text-3xl font-bold text-white">
                 Hi, I'm Aarya 👋🏻
               </p>
             </div>
             <div className="space-y-4">
-              <p className="text-base sm:text-lg text-foreground/80 leading-relaxed">
+              <p className="text-base sm:text-lg text-white/70 leading-relaxed">
                 I'm a founder myself, and I know the struggle of putting together a marketing email that actually looks good, fast.
               </p>
-              <p className="text-base sm:text-lg text-foreground/80 leading-relaxed">
+              <p className="text-base sm:text-lg text-white/70 leading-relaxed">
                 Every time I needed one, I was either stuck fighting a clunky template builder for hours, or paying a designer just to change a headline.
               </p>
-              <p className="text-base sm:text-lg text-foreground/80 leading-relaxed">
+              <p className="text-base sm:text-lg text-white/70 leading-relaxed">
                 I wanted a simple, affordable, and time-efficient way to go from an idea to a ready-to-send email, and that's how Emlet started.
               </p>
             </div>
@@ -754,23 +754,23 @@ export default function Home() {
 
           {/* FAQ */}
           <div id="faq" className="scroll-mt-24">
-            <p className="text-xs font-semibold tracking-widest text-primary uppercase mb-6">FAQ</p>
-            <div className="divide-y divide-border">
+            <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-6">FAQ</p>
+            <div className="divide-y divide-white/8">
               {FAQS.map((faq, i) => (
                 <div key={i}>
                   <button
                     onClick={() => setOpenFaq(openFaq === i ? null : i)}
                     className="flex w-full items-center justify-between py-4 text-left gap-6 group"
                   >
-                    <span className="text-sm sm:text-base font-semibold text-foreground group-hover:text-primary transition-colors">{faq.q}</span>
-                    <span className={`flex-shrink-0 text-primary transition-transform duration-200 ${openFaq === i ? 'rotate-45' : ''}`}>
+                    <span className="text-sm sm:text-base font-semibold text-white group-hover:text-primary transition-colors">{faq.q}</span>
+                    <span className={`flex-shrink-0 text-primary/60 transition-transform duration-200 ${openFaq === i ? 'rotate-45' : ''}`}>
                       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                       </svg>
                     </span>
                   </button>
                   {openFaq === i && (
-                    <p className="pb-4 text-sm text-muted-foreground leading-relaxed">{faq.a}</p>
+                    <p className="pb-4 text-sm text-white/55 leading-relaxed">{faq.a}</p>
                   )}
                 </div>
               ))}
@@ -782,23 +782,22 @@ export default function Home() {
 
       {/* ── CTA ────────────────────────────────────────────────────────────── */}
       <section className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 py-20 text-center">
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-card px-8 py-16 shadow-sm">
-          <DotPattern width={18} height={18} className="fill-slate-300/60 [mask-image:radial-gradient(420px_circle_at_50%_0%,white,transparent)]" />
-          <div className="absolute inset-x-0 -top-24 mx-auto h-48 w-2/3 rounded-full bg-glow/15 blur-3xl pointer-events-none" />
-          <h2 className="relative text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-foreground mb-4">
+        <div className="rounded-3xl border border-white/10 bg-white/[0.02] px-8 py-16 relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary-bright/5 via-transparent to-brand-lime-bright/5 pointer-events-none" />
+          <h2 className="relative text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
             Start generating high converting<br />
             <span className="bg-gradient-to-r from-grad-1 to-grad-2 bg-clip-text text-transparent">marketing emails today</span>
           </h2>
-          <p className="relative text-base text-muted-foreground mb-8 max-w-lg mx-auto">
+          <p className="relative text-base text-white/50 mb-8 max-w-lg mx-auto">
             Try it free - 5 AI actions every month, no credit card. Get your first high-converting email in under 60 seconds.
           </p>
           <div className="relative flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button asChild size="lg" className="px-8 font-semibold">
-              <a href="/sign-up">Get started free →</a>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="px-8">
-              <a href="#pricing">See pricing</a>
-            </Button>
+            <a href="/sign-up" className="rounded-full bg-white px-8 py-3 text-base font-bold text-black transition-all hover:shadow-2xl hover:shadow-white/20 hover:-translate-y-0.5">
+              Get started free →
+            </a>
+            <a href="#pricing" className="rounded-full border border-white/20 px-8 py-3 text-base text-white/70 hover:border-white/40 hover:text-white transition-all">
+              See pricing
+            </a>
           </div>
         </div>
       </section>
@@ -806,7 +805,7 @@ export default function Home() {
       </main>
 
       {/* ── Footer ─────────────────────────────────────────────────────────── */}
-      <footer className="relative z-10 border-t border-border bg-muted">
+      <footer className="relative z-10 border-t border-white/8 bg-black/80 backdrop-blur-sm">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-8 mb-10">
             {/* Brand */}
@@ -814,61 +813,61 @@ export default function Home() {
               <a href="/" className="flex items-center gap-2 mb-4 w-fit">
                 <Image src="/logo.png" alt="Emlet" width={532} height={532} className="h-8 w-auto" />
               </a>
-              <p className="text-sm text-muted-foreground leading-relaxed">
+              <p className="text-sm text-white/60 leading-relaxed">
                 Generate high-converting marketing emails in seconds.<br />Idea to inbox, instantly.
               </p>
             </div>
 
             {/* Product */}
             <div>
-              <h3 className="text-xs font-semibold tracking-widest text-muted-foreground uppercase mb-4">Product</h3>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li><a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a></li>
-                <li><a href="#features" className="hover:text-foreground transition-colors">Features</a></li>
-                <li><a href="#pricing" className="hover:text-foreground transition-colors">Pricing</a></li>
-                <li><a href="/dashboard" className="hover:text-foreground transition-colors">Dashboard</a></li>
-                {SHOW_TEMPLATES_IN_NAV && <li><a href="/templates" className="hover:text-foreground transition-colors">Templates</a></li>}
-                <li><a href="/tools" className="hover:text-foreground transition-colors">Tools</a></li>
-                <li><a href="/blog" className="hover:text-foreground transition-colors">Blog</a></li>
-                <li><a href="/alternatives" className="hover:text-foreground transition-colors">Alternatives</a></li>
+              <h3 className="text-xs font-semibold tracking-widest text-white/60 uppercase mb-4">Product</h3>
+              <ul className="space-y-3 text-sm text-white/50">
+                <li><a href="#how-it-works" className="hover:text-white transition-colors">How it works</a></li>
+                <li><a href="#features" className="hover:text-white transition-colors">Features</a></li>
+                <li><a href="#pricing" className="hover:text-white transition-colors">Pricing</a></li>
+                <li><a href="/dashboard" className="hover:text-white transition-colors">Dashboard</a></li>
+                {SHOW_TEMPLATES_IN_NAV && <li><a href="/templates" className="hover:text-white transition-colors">Templates</a></li>}
+                <li><a href="/tools" className="hover:text-white transition-colors">Tools</a></li>
+                <li><a href="/blog" className="hover:text-white transition-colors">Blog</a></li>
+                <li><a href="/alternatives" className="hover:text-white transition-colors">Alternatives</a></li>
               </ul>
             </div>
 
             {/* Account */}
             <div>
-              <h3 className="text-xs font-semibold tracking-widest text-muted-foreground uppercase mb-4">Account</h3>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li><a href="/sign-in" className="hover:text-foreground transition-colors">Sign in</a></li>
-                <li><a href="/sign-up" className="hover:text-foreground transition-colors">Sign up</a></li>
+              <h3 className="text-xs font-semibold tracking-widest text-white/60 uppercase mb-4">Account</h3>
+              <ul className="space-y-3 text-sm text-white/50">
+                <li><a href="/sign-in" className="hover:text-white transition-colors">Sign in</a></li>
+                <li><a href="/sign-up" className="hover:text-white transition-colors">Sign up</a></li>
               </ul>
             </div>
 
             {/* Support */}
             <div>
-              <h3 className="text-xs font-semibold tracking-widest text-muted-foreground uppercase mb-4">Support</h3>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li><a href="mailto:support@emlet.app" className="hover:text-foreground transition-colors">support@emlet.app</a></li>
+              <h3 className="text-xs font-semibold tracking-widest text-white/60 uppercase mb-4">Support</h3>
+              <ul className="space-y-3 text-sm text-white/50">
+                <li><a href="mailto:support@emlet.app" className="hover:text-white transition-colors">support@emlet.app</a></li>
               </ul>
             </div>
 
             {/* Legal */}
             <div>
-              <h3 className="text-xs font-semibold tracking-widest text-muted-foreground uppercase mb-4">Legal</h3>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li><a href="/terms" className="hover:text-foreground transition-colors">Terms of Service</a></li>
-                <li><a href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</a></li>
-                <li><a href="/refunds" className="hover:text-foreground transition-colors">Refund Policy</a></li>
-                <li><CookieSettingsLink className="hover:text-foreground transition-colors" /></li>
+              <h3 className="text-xs font-semibold tracking-widest text-white/60 uppercase mb-4">Legal</h3>
+              <ul className="space-y-3 text-sm text-white/50">
+                <li><a href="/terms" className="hover:text-white transition-colors">Terms of Service</a></li>
+                <li><a href="/privacy" className="hover:text-white transition-colors">Privacy Policy</a></li>
+                <li><a href="/refunds" className="hover:text-white transition-colors">Refund Policy</a></li>
+                <li><CookieSettingsLink className="hover:text-white transition-colors" /></li>
               </ul>
             </div>
           </div>
 
-          <div className="border-t border-border pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <p className="text-xs text-muted-foreground">
+          <div className="border-t border-white/8 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <p className="text-xs text-white/60">
               © {new Date().getFullYear()} Emlet. All rights reserved.
             </p>
             <div className="flex items-center gap-4">
-              <a href="https://x.com" aria-label="X / Twitter" className="text-muted-foreground hover:text-foreground transition-colors">
+              <a href="https://x.com" aria-label="X / Twitter" className="text-white/30 hover:text-white transition-colors">
                 <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
                 </svg>

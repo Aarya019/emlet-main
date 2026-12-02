@@ -74,7 +74,7 @@ export default function ToolsMenu({ className = '' }: { className?: string }) {
           if (lastPointer.current === 'mouse' && e.detail > 0) setOpen(true);
           else setOpen((o) => !o);
         }}
-        className={`inline-flex items-center gap-1 transition-colors hover:text-foreground ${open ? 'text-foreground' : ''}`}
+        className={`inline-flex items-center gap-1 transition-colors hover:text-white ${open ? 'text-white' : ''}`}
       >
         Tools
         <Chevron open={open} />
@@ -83,16 +83,16 @@ export default function ToolsMenu({ className = '' }: { className?: string }) {
       {open && (
         // The top padding bridges the gap between the button and the panel, so moving the mouse down does not close it.
         <div id="tools-menu" className="absolute left-1/2 top-full z-50 w-[22rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 pt-3">
-          <div className="rounded-xl border border-border bg-popover p-2 shadow-lg">
+          <div className="rounded-2xl border border-white/10 bg-surface p-2 shadow-xl">
             {TOOLS.map((tool) => (
               <Link
                 key={tool.slug}
                 href={toolUrl(tool.slug)}
                 onClick={() => setOpen(false)}
-                className="block whitespace-normal rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-accent focus-visible:bg-accent"
+                className="block whitespace-normal rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/5 focus-visible:bg-white/5"
               >
-                <span className="block text-sm font-semibold text-foreground">{tool.name}</span>
-                <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-muted-foreground">{tool.tagline}</span>
+                <span className="block text-sm font-semibold text-white">{tool.name}</span>
+                <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-white/60">{tool.tagline}</span>
               </Link>
             ))}
           </div>
@@ -112,19 +112,19 @@ export function MobileToolsMenu({ onNavigate }: { onNavigate: () => void }) {
         aria-expanded={open}
         aria-controls="tools-menu-mobile"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm text-white/70 transition-colors hover:bg-white/5 hover:text-white"
       >
         Tools
         <Chevron open={open} />
       </button>
       {open && (
-        <div id="tools-menu-mobile" className="ml-3 flex flex-col border-l border-border pl-2">
+        <div id="tools-menu-mobile" className="ml-3 flex flex-col border-l border-white/10 pl-2">
           {TOOLS.map((tool) => (
             <Link
               key={tool.slug}
               href={toolUrl(tool.slug)}
               onClick={onNavigate}
-              className="rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="rounded-lg px-3 py-2 text-sm text-white/70 transition-colors hover:bg-white/5 hover:text-white"
             >
               {tool.name}
             </Link>

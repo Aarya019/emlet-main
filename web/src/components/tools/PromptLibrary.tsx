@@ -84,8 +84,8 @@ export default function PromptLibrary() {
       type="button"
       onClick={() => setCategory(id)}
       aria-pressed={category === id}
-      className={`rounded-md border px-3.5 py-1.5 text-sm transition-colors ${
-        category === id ? 'border-primary bg-primary text-primary-foreground' : 'border-white/15 text-white/70 hover:border-white/40 hover:text-white'
+      className={`rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
+        category === id ? 'border-white bg-white text-black' : 'border-white/15 text-white/70 hover:border-white/40 hover:text-white'
       }`}
     >
       {label}

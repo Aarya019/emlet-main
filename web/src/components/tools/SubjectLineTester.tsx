@@ -48,7 +48,7 @@ function InboxRows({ sender, subject, preview }: { sender: string; subject: stri
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">Android-style phone</p>
           <div className="mx-auto w-full max-w-[340px] rounded-xl bg-pure-white p-3 text-gray-900">
             <div className="flex gap-3">
-              <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{initial}</span>
+              <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-pure-white">{initial}</span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-sm font-bold">{from}</span>

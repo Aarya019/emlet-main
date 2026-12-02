@@ -15,16 +15,16 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body style={{ margin: 0, background: '#f8fafc', color: '#0f172a', fontFamily: 'system-ui, sans-serif' }}>
+      <body style={{ margin: 0, background: '#000', color: '#fff', fontFamily: 'system-ui, sans-serif' }}>
         <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ maxWidth: 420, width: '100%', padding: 32, borderRadius: 12, border: '1px solid #e2e8f0', background: '#ffffff', boxShadow: '0 1px 2px rgb(15 23 42 / 0.06)', textAlign: 'center' }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>Something went wrong</h2>
-            <p style={{ color: '#475569', marginBottom: 24 }}>
+          <div style={{ maxWidth: 420, width: '100%', padding: 32, borderRadius: 12, border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.1)', textAlign: 'center' }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#f87171', marginBottom: 8 }}>Something went wrong</h2>
+            <p style={{ color: '#fca5a5', marginBottom: 24 }}>
               The app hit an unexpected error. Please try again.
             </p>
             <button
               onClick={reset}
-              style={{ padding: '12px 24px', borderRadius: 8, background: '#1a5cff', color: '#ffffff', fontWeight: 600, border: 'none', cursor: 'pointer' }}
+              style={{ padding: '12px 24px', borderRadius: 9999, background: '#00ffff', color: '#000', fontWeight: 600, border: 'none', cursor: 'pointer' }}
             >
               Try again
             </button>
