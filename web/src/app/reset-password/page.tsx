@@ -113,7 +113,7 @@ export default function ResetPasswordPage() {
                 />
               </div>
 
-              <SubmitButton loading={loading} pendingText="Updating...">Update password</SubmitButton>
+              <SubmitButton variant="ink" loading={loading} pendingText="Updating...">Update password</SubmitButton>
             </form>
           )}
         </div>

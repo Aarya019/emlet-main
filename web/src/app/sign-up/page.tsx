@@ -191,7 +191,7 @@ export default function SignUpPage() {
               variant="outline"
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full gap-3"
+              className="w-full"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path
@@ -277,7 +277,7 @@ export default function SignUpPage() {
                 className="flex justify-center"
               />
 
-              <SubmitButton loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Creating account...">Create account</SubmitButton>
+              <SubmitButton variant="ink" loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Creating account...">Create account</SubmitButton>
 
               <p className="text-xs text-white/50 text-center">
                 By signing up, you agree to our{' '}

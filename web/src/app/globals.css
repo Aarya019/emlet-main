@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* shadcn/ui's dark: classes follow Emlet's theme switch (data-theme), not the operating system setting. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 :root {
   /* Emlet Color Palette - Electric Neon */
   --color-neon-lime: #00ff00;

@@ -85,7 +85,7 @@ export default function ForgotPasswordPage() {
                 className="flex justify-center"
               />
 
-              <SubmitButton loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Sending...">Send reset link</SubmitButton>
+              <SubmitButton variant="ink" loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Sending...">Send reset link</SubmitButton>
             </form>
           )}
 

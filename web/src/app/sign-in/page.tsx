@@ -183,7 +183,7 @@ export default function SignInPage() {
               variant="outline"
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full gap-3"
+              className="w-full"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path
@@ -273,7 +273,7 @@ export default function SignInPage() {
                 className="flex justify-center"
               />
 
-              <SubmitButton loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Signing in...">Sign in</SubmitButton>
+              <SubmitButton variant="ink" loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Signing in...">Sign in</SubmitButton>
             </form>
           </div>
         </div>
