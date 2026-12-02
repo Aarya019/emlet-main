@@ -25,6 +25,7 @@ export async function GET(
         primaryColor: sample.meta.brand.primaryColor,
         secondaryColor: sample.meta.brand.secondaryColor || sample.meta.brand.primaryColor,
       },
+      senderName: sample.meta.brand.name,
       trialStatus: {
         planType: stats.plan_type,
         creditsRemaining: stats.credits_remaining,
@@ -67,7 +68,7 @@ export async function GET(
     testSendCreditsRemaining: profile.test_send_credits_remaining,
   } : null;
 
-  return NextResponse.json({ generation, defaultColors, trialStatus });
+  return NextResponse.json({ generation, defaultColors, trialStatus, senderName: brand?.brand_name ?? null });
 }
 
 export async function DELETE(

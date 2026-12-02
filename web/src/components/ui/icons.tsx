@@ -9,3 +9,16 @@ export const ChevronRightIcon = (p: IconProps) => (<svg {...base} {...p}><path d
 export const CheckIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M20 6 9 17l-5-5" /></svg>);
 export const CircleIcon = (p: IconProps) => (<svg {...base} {...p}><circle cx="12" cy="12" r="10" /></svg>);
 export const XIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>);
+export const ArrowUpIcon = (p: IconProps) => (<svg {...base} {...p}><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>);
+export const ArrowDownIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg>);
+export const CopyIcon = (p: IconProps) => (<svg {...base} {...p}><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>);
+export const Trash2Icon = (p: IconProps) => (<svg {...base} {...p}><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>);
+export const SparklesIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /><path d="M20 3v4" /><path d="M22 5h-4" /></svg>);
+export const SlidersHorizontalIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M21 4h-7" /><path d="M10 4H3" /><path d="M21 12h-9" /><path d="M8 12H3" /><path d="M21 20h-5" /><path d="M12 20H3" /><path d="M14 2v4" /><path d="M8 10v4" /><path d="M16 18v4" /></svg>);
+export const EllipsisIcon = (p: IconProps) => (<svg {...base} {...p}><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>);
+export const CircleCheckIcon = (p: IconProps) => (<svg {...base} {...p}><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg>);
+export const SendIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></svg>);
+export const DownloadIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>);
+export const UploadIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></svg>);
+export const ArrowLeftIcon = (p: IconProps) => (<svg {...base} {...p}><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>);
+export const RotateCcwIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>);

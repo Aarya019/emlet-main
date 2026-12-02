@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { EmailGeneration } from '@/lib/db/types';
 import type { GeneratedEmail, EmailSection, FrameOverride, BorderOverride, ElementStyle } from '@/lib/ai/claude';
-import { FONT_REGISTRY, fontFamilyCSS, buildAllFontsGoogleUrl } from '@/lib/email/renderer';
+import { FONT_REGISTRY, fontFamilyCSS, buildAllFontsGoogleUrl, fontVariants } from '@/lib/email/renderer';
 import { runEmailChecklist } from '@/lib/email/checklist';
 import ImageUploadInput from '@/components/ImageUploadInput';
 import IconPicker from '@/components/IconPicker';
@@ -40,6 +40,40 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import {
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowUpIcon,
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  RotateCcwIcon,
+  SendIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  Trash2Icon,
+  UploadIcon,
+} from '@/components/ui/icons';
+
+type PreviewWindow = Window & { __emSelect?: (si: number | null, id: string | null) => void };
+
+/** Where the selected block sits inside the desktop preview, for the floating block toolbar. */
+type SelectionRect = { index: number; top: number; left: number; width: number; height: number; frameWidth: number };
+
+/** Blocks the per-block AI rewrite doesn't apply to. */
+const NO_AI_REWRITE: EmailSection['type'][] = ['divider', 'header', 'social-links'];
 
 interface EmailEditorProps {
   emailId: string;
@@ -217,6 +251,15 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  // Autosave bookkeeping: every edit bumps editSeqRef, so a save that finishes after newer
+  // edits leaves the email marked unsaved, and a failed save isn't retried until the next edit.
+  const editSeqRef = useRef(0);
+  const failedSeqRef = useRef<number | null>(null);
+  const savedHtmlRef = useRef<string | null>(null);
+  const [senderName, setSenderName] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [toast, setToast] = useState<{ id: number; message: string; actionLabel?: string; onAction?: () => void } | null>(null);
 
   // Undo/redo — a capped stack of full editedEmail snapshots. Rapid edits
   // (typing) are coalesced into one entry via debounce; structural actions
@@ -243,7 +286,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [sendToEmail, setSendToEmail] = useState('');
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ success: boolean; message: string; isUpgradeError?: boolean } | null>(null);
-  const [previewKey, setPreviewKey] = useState(0);
   const [defaultColors, setDefaultColors] = useState<{ bodyBg: string; bodyColor: string; primaryColor: string; secondaryColor: string } | null>(null);
   const [regeneratingSection, setRegeneratingSection] = useState<number | null>(null);
   const [blockError, setBlockError] = useState<{ index: number; message: string; isUpgradeError?: boolean } | null>(null);
@@ -253,14 +295,25 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [selectedElement, setSelectedElement] = useState<{ sectionIndex: number; id: string; kind: string; computed: ComputedElementStyle | null } | null>(null);
   const selectedElementRef = useRef(selectedElement);
   useEffect(() => { selectedElementRef.current = selectedElement; }, [selectedElement]);
+  const selectedSectionRef = useRef(selectedSection);
+  useEffect(() => { selectedSectionRef.current = selectedSection; }, [selectedSection]);
+  const previewModeRef = useRef(previewMode);
+  useEffect(() => { previewModeRef.current = previewMode; }, [previewMode]);
+  const editedEmailRef = useRef(editedEmail);
+  useEffect(() => { editedEmailRef.current = editedEmail; }, [editedEmail]);
   const [aiOpenSection, setAiOpenSection] = useState<number | null>(null);
   const [headingFontDropdownOpen, setHeadingFontDropdownOpen] = useState(false);
   const [bodyFontDropdownOpen, setBodyFontDropdownOpen] = useState(false);
 
   // Always-current ref so the iframe onLoad handler reads latest sections without stale closure
 
-  // Live preview state
-  const [livePreviewHtml, setLivePreviewHtml] = useState<string | null>(null);
+  // Live preview state. The preview iframe is mounted once per view (desktop or mobile) from
+  // frameDoc; after that every re-render is swapped into the same document in place, so the
+  // scroll position and selection stay put and nothing flashes.
+  const [frameDoc, setFrameDoc] = useState<string | null>(null);
+  const latestHtmlRef = useRef<string | null>(null);
+  const lastHeadRef = useRef<string>('');
+  const [selRect, setSelRect] = useState<SelectionRect | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const previewDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewAbortRef = useRef<AbortController | null>(null);
@@ -437,6 +490,67 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     return () => window.removeEventListener('keydown', handler);
   }, [undo, redo]);
 
+  // Re-outlines the selection, fits the desktop iframe to its content and measures the selected
+  // block for the floating toolbar. Runs after every load, in-place swap, resize and selection change.
+  const syncFrame = useCallback(() => {
+    const iframe = iframeRef.current;
+    const doc = iframe?.contentDocument;
+    const win = iframe?.contentWindow as PreviewWindow | null | undefined;
+    if (!iframe || !doc?.body) return;
+    const el = selectedElementRef.current;
+    const si = el ? el.sectionIndex : selectedSectionRef.current;
+    win?.__emSelect?.(si ?? null, el ? el.id : null);
+    let next: SelectionRect | null = null;
+    if (previewModeRef.current === 'desktop') {
+      const cs = win?.getComputedStyle(doc.body);
+      const h = doc.body.offsetHeight + (cs ? (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) : 0);
+      if (h > 0) iframe.style.height = `${Math.max(480, Math.ceil(h))}px`;
+      if (si !== null && si !== undefined) {
+        const root = doc.querySelector(`[data-em-root="${si}"]`);
+        if (root) {
+          const r = root.getBoundingClientRect();
+          next = { index: si, top: r.top, left: r.left, width: r.width, height: r.height, frameWidth: iframe.clientWidth };
+        }
+      }
+    }
+    setSelRect(prev => {
+      if (prev === next) return prev;
+      if (prev && next && prev.index === next.index && prev.top === next.top && prev.left === next.left
+        && prev.width === next.width && prev.height === next.height && prev.frameWidth === next.frameWidth) return prev;
+      return next;
+    });
+  }, []);
+
+  // Swaps freshly rendered HTML into the mounted preview without reloading it.
+  const applyPreviewHtml = useCallback((html: string) => {
+    latestHtmlRef.current = html;
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc?.body || !doc.head || !doc.getElementById('em-editor-style')) {
+      setFrameDoc(html);
+      return;
+    }
+    try {
+      const next = new DOMParser().parseFromString(html, 'text/html');
+      const copyAttrs = (from: Element, to: Element) => {
+        Array.from(to.attributes).forEach(a => to.removeAttribute(a.name));
+        Array.from(from.attributes).forEach(a => to.setAttribute(a.name, a.value));
+      };
+      copyAttrs(next.documentElement, doc.documentElement);
+      const headHtml = next.head.innerHTML;
+      if (headHtml !== lastHeadRef.current) {
+        lastHeadRef.current = headHtml;
+        const editorStyle = doc.getElementById('em-editor-style');
+        doc.head.innerHTML = headHtml;
+        if (editorStyle) doc.head.appendChild(editorStyle);
+      }
+      copyAttrs(next.body, doc.body);
+      doc.body.innerHTML = next.body.innerHTML;
+      syncFrame();
+    } catch {
+      setFrameDoc(html);
+    }
+  }, [syncFrame]);
+
   // Debounced live preview: re-render on every edit with 700ms debounce
   useEffect(() => {
     if (!editedEmail) return;
@@ -455,8 +569,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         });
         if (res.ok) {
           const data = await res.json();
-          setLivePreviewHtml(data.html);
-          setPreviewKey(k => k + 1);
+          if (typeof data.html === 'string') applyPreviewHtml(data.html);
         }
       } catch (e) {
         if ((e as Error).name !== 'AbortError') console.error('Preview error:', e);
@@ -468,7 +581,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       if (previewDebounceRef.current) clearTimeout(previewDebounceRef.current);
       previewAbortRef.current?.abort();
     };
-  }, [editedEmail, emailId]);
+  }, [editedEmail, emailId, applyPreviewHtml]);
+
+  // Keep the outline and floating toolbar in step with the selection, and with the window size.
+  useEffect(() => { syncFrame(); }, [selectedElement, selectedSection, previewMode, syncFrame]);
+  useEffect(() => {
+    window.addEventListener('resize', syncFrame);
+    return () => window.removeEventListener('resize', syncFrame);
+  }, [syncFrame]);
+
+  // Toasts (block deleted · Undo) dismiss themselves after a few seconds.
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const loadEmail = async () => {
     setLoading(true);
@@ -486,6 +613,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       setEmail(data.generation);
       if (data.defaultColors) setDefaultColors(data.defaultColors);
       if (data.trialStatus) setTrialStatus(data.trialStatus);
+      if (typeof data.senderName === 'string') setSenderName(data.senderName);
+      savedHtmlRef.current = data.generation?.html_code ?? null;
+      // The preview iframe starts from the saved render; later edits are swapped in place.
+      setFrameDoc(data.generation?.html_code ?? null);
     } catch (err) {
       console.error('Error loading email:', err);
       setError('An error occurred while loading the email');
@@ -587,22 +718,27 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     const iframe = iframeRef.current;
     if (!iframe?.contentDocument?.body) return;
     const doc = iframe.contentDocument;
+    if (doc.getElementById('em-editor-style')) return;
+    // The head as the email renders it, so in-place swaps only rewrite it when it changes.
+    lastHeadRef.current = doc.head.innerHTML;
 
     const style = doc.createElement('style');
+    style.id = 'em-editor-style';
     style.textContent = `
       [data-em-root] { cursor: pointer !important; outline: 2px solid transparent !important; outline-offset: 2px !important; transition: outline 0.12s ease !important; }
-      [data-em-root]:hover { outline: 1px dashed rgba(150,150,150,0.5) !important; outline-offset: -1px !important; }
-      [data-em-root].em-selected { outline: 1px dashed rgba(180,180,180,0.8) !important; outline-offset: -1px !important; }
-      [data-em-el]:hover { outline: 1px solid rgba(96,165,250,0.5) !important; outline-offset: 1px !important; cursor: pointer !important; }
+      [data-em-root]:hover { outline: 1px dashed rgba(128,128,128,0.55) !important; outline-offset: -1px !important; }
+      [data-em-root].em-selected, [data-em-root].em-selected:hover { outline: 2px solid #18181b !important; outline-offset: -2px !important; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.9) !important; }
+      [data-em-el]:hover { outline: 1px dashed rgba(128,128,128,0.7) !important; outline-offset: 2px !important; cursor: pointer !important; }
       [data-em-field]:not([contenteditable="true"]):hover { cursor: text !important; }
-      .em-el-selected, .em-el-selected:hover { outline: 2px solid rgba(0,255,255,0.9) !important; outline-offset: 2px !important; }
-      [data-em-field][contenteditable="true"] { outline: 2px solid rgba(0,200,200,0.8) !important; outline-offset: 1px !important; border-radius: 2px !important; cursor: text !important; }
+      .em-el-selected, .em-el-selected:hover { outline: 2px solid #18181b !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px rgba(255,255,255,0.9) !important; }
+      [data-em-field][contenteditable="true"] { outline: 2px solid #18181b !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px rgba(255,255,255,0.9) !important; border-radius: 2px !important; cursor: text !important; }
     `;
     doc.head.appendChild(style);
 
     const script = doc.createElement('script');
     script.textContent = `(function() {
-  var roots = Array.from(document.querySelectorAll('[data-em-root]'));
+  // Blocks are looked up on every call: the editor swaps new HTML into this document in place.
+  function roots() { return Array.from(document.querySelectorAll('[data-em-root]')); }
 
   function toHex(c) {
     var m = (c || '').match(/[\\d.]+/g);
@@ -631,7 +767,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   // Called by the editor (also after every preview reload) to outline the selected element or block.
   window.__emSelect = function(si, id) {
     Array.from(document.querySelectorAll('.em-el-selected')).forEach(function(n) { n.classList.remove('em-el-selected'); });
-    roots.forEach(function(r) { r.classList.remove('em-selected'); });
+    roots().forEach(function(r) { r.classList.remove('em-selected'); });
     if (si === null || si === undefined) return;
     if (id) {
       var el = Array.from(document.querySelectorAll('[data-em-el]')).filter(function(n) {
@@ -639,7 +775,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       })[0];
       if (el) { el.classList.add('em-el-selected'); return; }
     }
-    roots.forEach(function(r) { if (r.getAttribute('data-em-root') === String(si)) r.classList.add('em-selected'); });
+    roots().forEach(function(r) { if (r.getAttribute('data-em-root') === String(si)) r.classList.add('em-selected'); });
   };
 
   // One delegated click handler: the innermost tagged element under the cursor is selected;
@@ -713,17 +849,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }
 })();`;
     doc.body.appendChild(script);
-    // The preview iframe is rebuilt on every edit, so re-outline whatever is selected.
-    const sel = selectedElementRef.current;
-    (iframe.contentWindow as (Window & { __emSelect?: (si: number | null, id: string | null) => void }) | null)
-      ?.__emSelect?.(sel ? sel.sectionIndex : null, sel ? sel.id : null);
-  }, []);
-
-  // Keep the preview's outline in sync when the selection changes without a reload.
-  useEffect(() => {
-    const win = iframeRef.current?.contentWindow as (Window & { __emSelect?: (si: number | null, id: string | null) => void }) | null | undefined;
-    win?.__emSelect?.(selectedElement ? selectedElement.sectionIndex : null, selectedElement ? selectedElement.id : null);
-  }, [selectedElement]);
+    // Refit whenever the email's height changes (images loading, blocks added or removed).
+    const RO = (iframe.contentWindow as (Window & typeof globalThis) | null)?.ResizeObserver;
+    if (RO) new RO(() => syncFrame()).observe(doc.body);
+    // A fresh mount (first load, or switching desktop/mobile): re-outline whatever is selected.
+    syncFrame();
+  }, [syncFrame]);
 
   const deleteSection = useCallback((index: number) => {
     forceImmediateHistoryRef.current = true;
@@ -818,24 +949,45 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setShowAddBlock(false);
   }, []);
 
-  const handleCancelChanges = useCallback(() => {
-    if (!email) return;
-    const reverted = JSON.parse(JSON.stringify(email.content_json)) as GeneratedEmail;
-    applyingHistoryRef.current = true;
-    setEditedEmail(reverted);
-    setIsDirty(false);
-    // Any selection/AI-panel state may reference sections that no longer
-    // exist (or moved) once the array reverts to the last-saved shape.
-    setSelectedSection(null);
-    setAiOpenSection(null);
-    setCollapsedSections(new Set());
-    // Reverting to the saved state discards whatever was undoable before it —
-    // it becomes the new baseline, same as a fresh load.
-    setHistoryState({ stack: [reverted], index: 0 });
-  }, [email]);
+  // Puts a block back where it was (the Undo on the "Block deleted" toast).
+  const insertSectionAt = useCallback((index: number, section: EmailSection) => {
+    forceImmediateHistoryRef.current = true;
+    setSelectedElement(null);
+    setEditedEmail(prev => {
+      if (!prev) return prev;
+      const sections = [...prev.sections];
+      sections.splice(Math.min(index, sections.length), 0, section);
+      return { ...prev, sections };
+    });
+    setCollapsedSections(prev => {
+      const next = new Set<number>();
+      prev.forEach(i => next.add(i >= index ? i + 1 : i));
+      next.add(index);
+      return next;
+    });
+    const shiftForInsert = (i: number | null) => i === null ? null : i >= index ? i + 1 : i;
+    setSelectedSection(shiftForInsert);
+    setAiOpenSection(shiftForInsert);
+    setIsDirty(true);
+  }, []);
+
+  // Deleting is instant; the toast offers an Undo instead of asking first.
+  const deleteSectionWithUndo = useCallback((index: number) => {
+    const removed = editedEmailRef.current?.sections[index];
+    deleteSection(index);
+    if (!removed) return;
+    const label = BLOCK_TYPES.find(b => b.type === removed.type)?.label ?? 'Block';
+    setToast({
+      id: Date.now(),
+      message: `${label} block deleted`,
+      actionLabel: 'Undo',
+      onAction: () => insertSectionAt(index, removed),
+    });
+  }, [deleteSection, insertSectionAt]);
 
   const handleSave = async (): Promise<boolean> => {
     if (!editedEmail) return false;
+    const seq = editSeqRef.current;
     setSaving(true);
     setSaveError(null);
     try {
@@ -845,22 +997,63 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         body: JSON.stringify({ content_json: editedEmail }),
       });
       if (!res.ok) {
-        setSaveError('Failed to save changes');
+        failedSeqRef.current = seq;
+        setSaveError("Couldn't save");
         return false;
       }
       const data = await res.json();
       setEmail(data.generation);
-      setPreviewKey(k => k + 1);
-      setIsDirty(false);
+      savedHtmlRef.current = data.generation?.html_code ?? savedHtmlRef.current;
+      failedSeqRef.current = null;
+      // Edits made while this save was in flight still need saving.
+      if (editSeqRef.current === seq) setIsDirty(false);
       setLastSavedAt(new Date());
       return true;
     } catch (err) {
       console.error('Save error:', err);
-      setSaveError('An error occurred while saving');
+      failedSeqRef.current = seq;
+      setSaveError("Couldn't save");
       return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  // Autosave: a moment after the last edit, save quietly. A failed save waits for the next edit
+  // (or the Retry in the header) instead of retrying in a loop.
+  const handleSaveRef = useRef(handleSave);
+  handleSaveRef.current = handleSave;
+  useEffect(() => { editSeqRef.current += 1; }, [editedEmail]);
+  useEffect(() => {
+    if (!isDirty || saving) return;
+    if (failedSeqRef.current !== null && failedSeqRef.current === editSeqRef.current) return;
+    const t = setTimeout(() => { void handleSaveRef.current(); }, 1500);
+    return () => clearTimeout(t);
+  }, [editedEmail, isDirty, saving]);
+
+  // Export always downloads what's saved, so save any pending edits first.
+  const exportHtml = async () => {
+    if (isDirty || saving) {
+      const ok = await handleSave();
+      if (!ok) return;
+    }
+    const html = savedHtmlRef.current ?? email?.html_code;
+    if (!html) return;
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(editedEmail?.subject || email?.subject_line || 'email').replace(/[^a-z0-9]/gi, '_')}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const leaveEditor = async () => {
+    if (isDirty || saving) {
+      const ok = await handleSave();
+      if (!ok) { setLeaveConfirmOpen(true); return; }
+    }
+    router.push('/dashboard');
   };
 
   const handleAiEdit = async () => {
@@ -891,8 +1084,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       }
 
       setEditedEmail(data.content_json);
-      setLivePreviewHtml(data.html_code);
-      setPreviewKey(k => k + 1);
+      if (typeof data.html_code === 'string') {
+        applyPreviewHtml(data.html_code);
+        savedHtmlRef.current = data.html_code;
+      }
       // The server already persisted this result (built from our current edits,
       // not stale DB content — see currentContent above), so there's nothing
       // left unsaved; showing "Save Changes" here would just be a no-op save.
@@ -1048,20 +1243,29 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const regenerateLocked = isFreePlan && trialStatus!.creditsRemaining < 1;
   const testSendLocked = isFreePlan && trialStatus!.testSendCreditsRemaining < 1;
 
-  // Block type → accent color for left border
-  const BLOCK_COLORS: Record<string, string> = {
-    hero: '#a855f7', content: '#3b82f6', cta: 'var(--primary)', announcement: '#f59e0b',
-    'image-text': '#10b981', 'feature-list': '#6366f1', testimonial: '#ec4899',
-    testimonials: '#ec4899', stats: '#f97316', gallery: '#14b8a6', 'image-block': '#2dd4bf',
-    'pricing-table': '#8b5cf6', coupon: '#ef4444', columns: '#06b6d4',
-    'social-links': '#84cc16', header: '#94a3b8', footer: '#64748b',
-    divider: '#475569', quote: '#d946ef', 'code-block': '#22d3ee',
-  };
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <div className="min-h-screen bg-black" aria-busy="true" aria-label="Loading the editor">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 sm:px-6 py-4">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-8 w-28" />
+            <Skeleton className="h-5 w-56" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-28" />
+            <Skeleton className="size-9" />
+            <Skeleton className="h-8 w-24" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3">
+          <div className="space-y-3 border-r border-white/10 p-6">
+            <Skeleton className="h-6 w-24" />
+            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
+          </div>
+          <div className="lg:col-span-2 p-6">
+            <Skeleton className="mx-auto h-[600px] w-full max-w-[720px] rounded-xl" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -1122,40 +1326,43 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
 
   return (
     <div className="min-h-screen bg-black">
-      {/* Header */}
+      {/* Header: one primary action (Publish, or Export HTML when no email tool is set up);
+          the rest sits in a menu. Edits save themselves, so there is no Save button. */}
       <header className="sticky top-0 z-50 border-b border-white/10 bg-black/95 backdrop-blur-sm">
         <div className="max-w-full mx-auto px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex flex-wrap items-center justify-between gap-y-2">
-            <div className="flex items-center gap-4">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  if (isDirty && !window.confirm('You have unsaved changes. Leave without saving?')) return;
-                  router.push('/dashboard');
-                }}
-                className="group"
-              >
-                <svg className="group-hover:-translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
+            <div className="flex items-center gap-4 min-w-0">
+              <Button variant="ghost" size="sm" onClick={() => { void leaveEditor(); }} className="group">
+                <ArrowLeftIcon className="group-hover:-translate-x-0.5 transition-transform" />
                 Dashboard
               </Button>
               <div className="h-6 w-px bg-white/10"></div>
               <h2 className="text-white font-semibold truncate max-w-[140px] sm:max-w-md">
-                {emailContent?.subject || 'Untitled Email'}
+                {editedEmail?.subject || emailContent?.subject || 'Untitled Email'}
               </h2>
+              <span
+                className="hidden sm:inline text-xs text-muted-foreground whitespace-nowrap"
+                aria-live="polite"
+                title={lastSavedAt ? `Last saved at ${lastSavedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : undefined}
+              >
+                {saveError ? (
+                  <button type="button" onClick={() => { void handleSave(); }} className="text-destructive hover:underline cursor-pointer">
+                    Couldn&apos;t save. Retry
+                  </button>
+                ) : saving ? 'Saving…' : isDirty ? 'Editing…' : 'Saved'}
+              </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <ThemeToggle size="sm" />
-              <div className="flex items-center gap-1 mr-1">
+              <div className="flex items-center gap-1">
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={undo}
                   disabled={historyState.index <= 0}
                   title="Undo (Ctrl+Z)"
+                  aria-label="Undo"
                 >
                   <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L4 10m0 0l5-5m-5 5h11a4 4 0 010 8h-1" />
@@ -1167,129 +1374,69 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   onClick={redo}
                   disabled={historyState.index >= historyState.stack.length - 1}
                   title="Redo (Ctrl+Shift+Z)"
+                  aria-label="Redo"
                 >
                   <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l5-5m0 0l-5-5m5 5H9a4 4 0 000 8h1" />
                   </svg>
                 </Button>
               </div>
-              {!isDirty && lastSavedAt && !saveError && (
-                <span className="text-white/30 text-xs whitespace-nowrap">
-                  Saved at {lastSavedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                </span>
-              )}
-              {saveError && (
-                <span className="text-red-400 text-xs">{saveError}</span>
-              )}
-              <div className="relative">
-                <span className="absolute -top-2 -right-2 z-10 px-2 py-0.5 rounded-full bg-[#fbbf24] text-pure-black text-[10px] font-extrabold tracking-wide shadow-sm">
-                  Beta
-                </span>
-                <Button
-                  size="sm"
-                  onClick={() => { setShowVerifyModal(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setAiChatOpen(true); }}
-                >
-                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
-                              <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2 14h2" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 14h2" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13v2" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13v2" />
-                  </svg>
-                  Edit with AI
-                </Button>
-              </div>
-              {isDirty && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCancelChanges}
-                >
-                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                  Cancel
-                </Button>
-              )}
-              <Button
-                variant={isDirty ? 'default' : 'outline'}
-                size="sm"
-                onClick={handleSave}
-                disabled={!isDirty || saving}
-              >
-                {saving ? (
-                  <>
-                    <div className="size-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-                    Saving…
-                  </>
-                ) : (
-                  <>
-                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    {isDirty ? 'Save Changes' : 'Saved'}
-                  </>
-                )}
-              </Button>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => { if (aiLoading) return; setAiChatOpen(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setShowVerifyModal(true); }}
-                disabled={!editedEmail}
-                className="relative"
+                onClick={() => { setShowVerifyModal(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setAiChatOpen(true); }}
               >
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Verify
-                {verifyIssueCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-pure-white text-[10px] font-bold flex items-center justify-center">
-                    {verifyIssueCount}
-                  </span>
-                )}
+                <SparklesIcon />
+                Edit with AI
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  if (aiLoading) return;
-                  setAiChatOpen(false);
-                  setShowVerifyModal(false);
-                  setShowPublishModal(false);
-                  setSendResult(null);
-                  setSendToEmail('');
-                  setShowSendModal(true);
-                }}
-                disabled={!email.html_code}
-                title={testSendLocked ? "You've used all 3 of your free test sends this month — upgrade to Professional for unlimited use." : undefined}
-              >
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
-                Send Test
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  if (!email.html_code) return;
-                  const blob = new Blob([email.html_code], { type: 'text/html' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `${emailContent.subject?.replace(/[^a-z0-9]/gi, '_') || 'email'}.html`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-                disabled={!email.html_code}
-              >
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                Export HTML
-              </Button>
-              {esp.available && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" aria-label="More actions" title="More actions" className="relative">
+                    <EllipsisIcon />
+                    {verifyIssueCount > 0 && (
+                      <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-destructive" aria-hidden />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-52">
+                  <DropdownMenuItem
+                    disabled={!editedEmail}
+                    onSelect={() => { if (aiLoading) return; setAiChatOpen(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setShowVerifyModal(true); }}
+                  >
+                    <CircleCheckIcon />
+                    Check before sending
+                    {verifyIssueCount > 0 && (
+                      <span className="ml-auto text-xs font-medium text-destructive">{verifyIssueCount} to fix</span>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!email.html_code}
+                    title={testSendLocked ? "You've used all 3 of your free test sends this month. Upgrade to Professional for unlimited use." : undefined}
+                    onSelect={() => {
+                      if (aiLoading) return;
+                      setAiChatOpen(false);
+                      setShowVerifyModal(false);
+                      setShowPublishModal(false);
+                      setSendResult(null);
+                      setSendToEmail('');
+                      setShowSendModal(true);
+                    }}
+                  >
+                    <SendIcon />
+                    Send a test email
+                  </DropdownMenuItem>
+                  {esp.available && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem disabled={!email.html_code} onSelect={() => { void exportHtml(); }}>
+                        <DownloadIcon />
+                        Export HTML
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {esp.available ? (
                 <Button
                   variant="ink"
                   size="sm"
@@ -1304,10 +1451,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   disabled={!email.html_code}
                   title="Push this email into Mailchimp, Klaviyo, Brevo or MailerLite"
                 >
-                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                  </svg>
+                  <UploadIcon />
                   Publish
+                </Button>
+              ) : (
+                <Button variant="ink" size="sm" onClick={() => { void exportHtml(); }} disabled={!email.html_code}>
+                  <DownloadIcon />
+                  Export HTML
                 </Button>
               )}
             </div>
@@ -1322,29 +1472,33 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           {/* Editor Panel - LEFT (1/3 width) */}
           <div className="lg:col-span-1 relative border-r border-white/10">
             <div className="h-[calc(100vh-73px)] overflow-y-auto p-6 space-y-4">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between gap-3 mb-4">
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-bold text-white">Blocks</h2>
                     {editedEmail && (
-                      <span className="px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[10px] font-bold text-white/50 uppercase tracking-wide">
-                        {editedEmail.sections.length} blocks
-                      </span>
+                      <span className="text-xs text-muted-foreground">{editedEmail.sections.length}</span>
                     )}
                   </div>
-                  <p className="text-xs text-white/40 mt-0.5">
-                    {isDirty ? (
-                      <span className="text-yellow-400 flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 inline-block" />
-                        Unsaved changes
-                      </span>
-                    ) : 'Drag to reorder · click to edit'}
-                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Drag to reorder · click to edit</p>
                 </div>
+                <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)} disabled={!editedEmail}>
+                  <SlidersHorizontalIcon />
+                  Email settings
+                </Button>
               </div>
 
               {editedEmail && (
                 <>
+                  {/* Email settings: subject, preview text, type, fonts and frame live in a drawer
+                      so the panel is just the blocks. */}
+                  <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
+                    <SheetContent side="right" className="overflow-y-auto sm:max-w-md">
+                      <SheetHeader>
+                        <SheetTitle>Email settings</SheetTitle>
+                        <SheetDescription>Subject, preview text, fonts and the frame around the email.</SheetDescription>
+                      </SheetHeader>
+                      <div className="space-y-4 px-4 pb-6">
                   {/* Subject Line */}
                   <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
                     <label className="block text-xs font-medium text-white/40 mb-2 uppercase tracking-wider">Subject Line</label>
@@ -1393,6 +1547,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       setIsDirty(true);
                     };
 
+                    const styleFonts = fontVariants[email.design_style] || fontVariants.minimalist;
+                    const styleDefaultName = styleFonts?.[editedEmail.fontVariant ?? 0]?.label ?? styleFonts?.[0]?.label;
+                    const defaultLabel = styleDefaultName ? `Style default (${styleDefaultName})` : 'Style default';
+
                     const FontDropdown = ({
                       label, value, onSelect, isOpen, setIsOpen,
                     }: {
@@ -1411,7 +1569,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             className="w-full flex items-center justify-between bg-black/30 border border-white/10 rounded px-2 py-1.5 text-xs text-white hover:border-white/30 focus:outline-none focus:border-white/30"
                           >
                             <span className="truncate" style={{ fontFamily: value ? fontFamilyCSS(value) : undefined }}>
-                              {value || '— style default —'}
+                              {value || defaultLabel}
                             </span>
                             <svg className={`w-3.5 h-3.5 text-white/40 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -1426,7 +1584,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   onClick={() => { onSelect(''); setIsOpen(false); }}
                                   className={`w-full px-3 py-2 text-left text-xs hover:bg-white/10 transition-colors border-b border-white/5 ${value === '' ? 'text-primary bg-primary-bright/10' : 'text-white/50'}`}
                                 >
-                                  — style default —
+                                  {defaultLabel}
                                 </button>
                                 {fontNames.map(name => (
                                   <button
@@ -1469,9 +1627,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               setEditedEmail(prev => prev ? { ...prev, fontPairing: undefined, fontVariant: 0 } : prev);
                               setIsDirty(true);
                             }}
-                            className="text-[11px] text-white/30 hover:text-white/60 transition-colors"
+                            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-white transition-colors cursor-pointer"
                           >
-                            ✕ reset to style default
+                            <RotateCcwIcon className="size-3" />
+                            Reset to {defaultLabel.charAt(0).toLowerCase() + defaultLabel.slice(1)}
                           </button>
                         )}
                       </div>
@@ -1481,7 +1640,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   {/* Email frame (outer border, corners, shadow, top bar) */}
                   <details className="rounded-lg border border-white/10 bg-white/5 group" open={!!editedEmail.frame}>
                     <summary className="cursor-pointer select-none px-4 py-3 text-xs font-medium text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-                      <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+                      <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
                       Email frame
                       {editedEmail.frame && <span className="normal-case text-primary/60 font-normal">· customised</span>}
                     </summary>
@@ -1511,6 +1670,9 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       <BorderControls value={editedEmail.frame} onChange={updateFrame} allowAccentBar />
                     </div>
                   </details>
+                      </div>
+                    </SheetContent>
+                  </Sheet>
 
                   {/* Sections */}
                   <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -1519,7 +1681,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     {editedEmail.sections.map((section, index) => {
                       const isCollapsed = collapsedSections.has(index);
                       const isSelected = selectedSection === index;
-                      const blockColor = BLOCK_COLORS[section.type] ?? '#94a3b8';
                       const blockMeta = BLOCK_TYPES.find(b => b.type === section.type);
                       return (
                         <SortableSectionItem key={index} id={index}>
@@ -1531,7 +1692,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               ? 'border-white/40 shadow-[0_0_0_1px_rgba(255,255,255,0.1)]'
                               : 'border-white/10 hover:border-white/20'
                           }`}
-                          style={{ borderLeftColor: blockColor, borderLeftWidth: '3px' }}
                         >
                           {/* Section header */}
                           <div
@@ -1552,8 +1712,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               </div>
                               {/* Block type icon */}
                               {blockMeta && (
-                                <div className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${blockColor}20` }}>
-                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{ color: blockColor }}>
+                                <div className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0 bg-white/[0.06] text-white/60">
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={blockMeta.icon} />
                                   </svg>
                                 </div>
@@ -1611,7 +1771,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 </svg>
                               </button>
                               <button
-                                onClick={() => { if (window.confirm('Delete this section?')) deleteSection(index); }}
+                                onClick={() => deleteSectionWithUndo(index)}
                                 className="p-1.5 rounded text-white/20 hover:text-red-400 hover:bg-red-500/10 transition-all opacity-0 group-hover:opacity-100"
                                 title="Delete section"
                               >
@@ -1692,9 +1852,9 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         // reflect that immediately instead of waiting for a second
                                         // attempt to 402.
                                         setTrialStatus(prev => prev ? { ...prev, creditsRemaining: Math.max(0, prev.creditsRemaining - 1) } : prev);
-                                        if (data.html_code) {
-                                          setLivePreviewHtml(data.html_code);
-                                          setPreviewKey(k => k + 1);
+                                        if (typeof data.html_code === 'string') {
+                                          applyPreviewHtml(data.html_code);
+                                          savedHtmlRef.current = data.html_code;
                                         }
                                         setAiOpenSection(null);
                                       } catch (err) {
@@ -2484,7 +2644,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {/* ── Layout, spacing & wording ── */}
                               <details className="pt-3 mt-1 border-t border-white/10 group">
                                 <summary className="cursor-pointer select-none text-xs text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-                                  <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+                                  <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
                                   Layout, spacing &amp; wording
                                 </summary>
                                 <div className="mt-3 grid grid-cols-2 gap-3">
@@ -2584,7 +2744,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {section.type !== 'divider' && (
                                 <details className="pt-3 mt-1 border-t border-white/10 group">
                                   <summary className="cursor-pointer select-none text-xs text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-                                    <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+                                    <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
                                     Block defaults <span className="normal-case text-white/20 font-normal">(background, text, accent)</span>
                                   </summary>
                                   <p className="text-[11px] text-white/30 mt-2 mb-3">
@@ -2694,7 +2854,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {/* ── Borders & effects ── */}
                               <details className="pt-3 mt-1 border-t border-white/10 group" open={!!section.border}>
                                 <summary className="cursor-pointer select-none text-xs text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-                                  <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+                                  <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
                                   Borders &amp; effects
                                   {section.border && <span className="normal-case text-primary/60 font-normal">· customised</span>}
                                 </summary>
@@ -2731,28 +2891,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     Add Block
                   </Button>
 
-                  {/* Save button at bottom for convenience */}
-                  {isDirty && (
-                    <Button
-                      className="w-full"
-                      onClick={handleSave}
-                      disabled={saving}
-                    >
-                      {saving ? (
-                        <>
-                          <div className="size-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-                          Saving & refreshing preview…
-                        </>
-                      ) : (
-                        <>
-                          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                          Save & Refresh Preview
-                        </>
-                      )}
-                    </Button>
-                  )}
                 </>
               )}
             </div>
@@ -3101,20 +3239,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
             <div className="h-[calc(100vh-73px)] overflow-y-auto p-6">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold text-white">Live Preview</h3>
-                    {previewing && (
-                      <span className="flex items-center gap-1 text-xs text-cyan-400 animate-pulse">
-                        <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" />
-                        Updating…
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-white/40 mt-0.5">Click any element to style it, click text to edit it</p>
+                  <h3 className="text-base font-bold text-white">Preview</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Click a block to select it, click text to edit it</p>
                 </div>
 
                 {/* View Mode Toggle */}
-                <Tabs value={previewMode} onValueChange={(v) => setPreviewMode(v as 'desktop' | 'mobile')}>
+                <Tabs
+                  value={previewMode}
+                  onValueChange={(v) => {
+                    // The other view mounts a fresh iframe: start it from the latest render.
+                    setFrameDoc(prev => latestHtmlRef.current ?? prev);
+                    setPreviewMode(v as 'desktop' | 'mobile');
+                  }}
+                >
                   <TabsList>
                     <TabsTrigger value="desktop">
                       <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3161,37 +3298,103 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
               }`}>
                 {email.html_code ? (
                   previewMode === 'desktop' ? (
-                    // Desktop: browser chrome frame
-                    <div data-theme="dark" className="rounded-xl overflow-hidden shadow-2xl border border-white/10 bg-[#1c1c1e]">
-                      {/* Chrome bar */}
-                      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/[0.07] bg-[#2a2a2d]">
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-3 h-3 rounded-full bg-[#ff5f57]" />
-                          <div className="w-3 h-3 rounded-full bg-[#ffbd2e]" />
-                          <div className="w-3 h-3 rounded-full bg-[#28c840]" />
-                        </div>
-                        <div className="flex-1 mx-3">
-                          <div className="flex items-center gap-1.5 px-3 py-1 bg-[#1c1c1e] rounded-md border border-white/[0.07]">
-                            <svg className="w-3 h-3 text-white/30 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                            </svg>
-                            <span className="text-[11px] text-white/30 truncate">Email Preview</span>
+                    // Desktop: the email at its real width on a plain canvas, under an inbox header.
+                    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 sm:px-8 sm:py-8">
+                      {previewing && (
+                        <div className="absolute inset-x-0 top-0 h-0.5 bg-primary/70 animate-pulse" role="progressbar" aria-label="Updating preview" />
+                      )}
+                      <div className="mx-auto max-w-[720px] overflow-hidden rounded-lg border border-white/10 bg-surface shadow-sm">
+                        <button
+                          type="button"
+                          onClick={() => setSettingsOpen(true)}
+                          className="flex w-full items-start gap-3 border-b border-white/10 px-5 py-4 text-left transition-colors hover:bg-white/[0.03] cursor-pointer"
+                          title="Edit the subject line and preview text"
+                        >
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-semibold text-white/80">
+                            {(senderName || 'Y').trim().charAt(0).toUpperCase()}
                           </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-3">
+                              <span className="truncate text-sm font-semibold text-white">{senderName || 'Your brand'}</span>
+                              <span className="shrink-0 text-xs text-muted-foreground">Now</span>
+                            </div>
+                            <p className="truncate text-sm text-white">{editedEmail?.subject || 'No subject line yet'}</p>
+                            <p className="truncate text-xs text-muted-foreground">{editedEmail?.previewText || 'No preview text yet'}</p>
+                          </div>
+                        </button>
+                        <div className="relative">
+                          <iframe
+                            ref={iframeRef}
+                            srcDoc={frameDoc ?? email.html_code}
+                            title="Email Preview"
+                            className="w-full border-0 block"
+                            style={{ height: '700px' }}
+                            sandbox="allow-same-origin allow-scripts"
+                            onLoad={handleIframeLoad}
+                          />
+                          {selRect && editedEmail?.sections[selRect.index] && (() => {
+                            const i = selRect.index;
+                            const section = editedEmail.sections[i];
+                            const label = BLOCK_TYPES.find(b => b.type === section.type)?.label ?? section.type;
+                            const canRewrite = !NO_AI_REWRITE.includes(section.type);
+                            // Beside the block when there's room, otherwise just inside its right edge.
+                            const barWidth = 46;
+                            const right = selRect.left + selRect.width;
+                            const barLeft = right + 6 + barWidth <= selRect.frameWidth ? right + 6 : Math.max(0, right - barWidth - 6);
+                            return (
+                              <>
+                                <div
+                                  className="pointer-events-none absolute z-10 rounded-sm bg-pure-black px-1.5 py-0.5 text-[11px] font-medium text-pure-white"
+                                  style={{ top: Math.max(0, selRect.top - 22), left: Math.max(0, selRect.left) }}
+                                >
+                                  {label}
+                                </div>
+                                <div
+                                  className="absolute z-10 flex flex-col gap-0.5 rounded-md border border-border bg-popover p-1 shadow-md"
+                                  style={{ top: Math.max(0, selRect.top), left: barLeft }}
+                                  role="toolbar"
+                                  aria-label={`${label} block`}
+                                >
+                                  <Button variant="ghost" size="icon" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
+                                    <ArrowUpIcon />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" title="Move down" aria-label="Move block down" disabled={i >= editedEmail.sections.length - 1} onClick={() => reorderSections(i, i + 1)}>
+                                    <ArrowDownIcon />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" title="Duplicate" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
+                                    <CopyIcon />
+                                  </Button>
+                                  {canRewrite && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      title="Rewrite with AI"
+                                      aria-label="Rewrite block with AI"
+                                      onClick={() => {
+                                        setAiOpenSection(i);
+                                        setCollapsedSections(prev => { const next = new Set(prev); next.delete(i); return next; });
+                                        setTimeout(() => sectionRefs.current.get(i)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+                                      }}
+                                    >
+                                      <SparklesIcon />
+                                    </Button>
+                                  )}
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title="Delete"
+                                    aria-label="Delete block"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => { setSelectedSection(null); deleteSectionWithUndo(i); }}
+                                  >
+                                    <Trash2Icon />
+                                  </Button>
+                                </div>
+                              </>
+                            );
+                          })()}
                         </div>
-                        {previewing && (
-                          <div className="w-3 h-3 border-2 border-white/20 border-t-white/60 rounded-full animate-spin flex-shrink-0" />
-                        )}
                       </div>
-                      <iframe
-                        ref={iframeRef}
-                        key={previewKey}
-                        srcDoc={livePreviewHtml ?? email.html_code}
-                        title="Email Preview"
-                        className="w-full border-0 block"
-                        style={{ height: '700px' }}
-                        sandbox="allow-same-origin allow-scripts"
-                        onLoad={handleIframeLoad}
-                      />
                     </div>
                   ) : (
                     // Mobile: iPhone 15 Pro frame
@@ -3250,8 +3453,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           <div className="overflow-hidden" style={{ height: '764px' }}>
                             <iframe
                               ref={iframeRef}
-                              key={previewKey}
-                              srcDoc={livePreviewHtml ?? email.html_code}
+                              srcDoc={frameDoc ?? email.html_code}
                               title="Email Preview"
                               className="w-full border-0 block"
                               style={{ height: '764px' }}
@@ -3317,6 +3519,35 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           </div>
         </div>
       </main>
+
+      <ConfirmDialog
+        open={leaveConfirmOpen}
+        onClose={() => setLeaveConfirmOpen(false)}
+        title="Leave without saving?"
+        description="Your latest changes couldn't be saved. If you leave now, they'll be lost."
+        confirmLabel="Leave anyway"
+        cancelLabel="Stay"
+        onConfirm={() => { setLeaveConfirmOpen(false); router.push('/dashboard'); }}
+      />
+
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-md border border-border bg-popover px-4 py-2.5 text-sm text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
+        >
+          <span>{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { const act = toast.onAction; setToast(null); act?.(); }}
+            >
+              {toast.actionLabel}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
