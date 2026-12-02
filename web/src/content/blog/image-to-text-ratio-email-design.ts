@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Image-to-Text Ratio in Email Design: Does the Old Rule Still Matter?',
   description:
     "The 80/20 rule, mostly text with a little image, got repeated for years as a spam-filter workaround. Filters mostly moved past it, but the ratio still matters for a completely different reason now.",
+  seoTitle: 'Image-to-Text Ratio in Email: Does It Matter?',
+  seoDescription: "Does the 80/20 image-to-text rule still matter in email? Spam filters moved on, but the ratio now matters for a different reason. Here's why.",
   date: '2026-10-13',
   readTime: '6 min read',
   category: 'Design',

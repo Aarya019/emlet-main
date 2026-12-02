@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Marketing Budget Allocation for Small Businesses: A Realistic Starting Split',
   description:
     "Most budget allocation advice is written for a company that already has a proven channel and a sales team to match. Here's a starting split for a business that doesn't have either yet, and the mistake that wastes the most money early on.",
+  seoTitle: 'Small Business Marketing Budget Allocation',
+  seoDescription: 'A realistic marketing budget split for a small business with no proven channel or sales team yet, plus the early mistake that wastes the most money.',
   date: '2026-10-01',
   readTime: '7 min read',
   category: 'Small Business Marketing',

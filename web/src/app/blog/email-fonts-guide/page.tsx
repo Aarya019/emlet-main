@@ -2,18 +2,24 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import TocSidebar from './TocSidebar';
 import ThemeToggle from '@/components/ThemeToggle';
+import { BLOG_POSTS } from '@/lib/content/posts';
+import { absoluteUrl } from '@/lib/seo';
+
+const post = BLOG_POSTS.find((p) => p.slug === 'email-fonts-guide')!;
 
 export const metadata: Metadata = {
   title: 'The Ultimate Guide to Email Fonts | Emlet Blog',
-  description:
-    'Everything you need to know about choosing, embedding, and fallback-stacking fonts in HTML email: client support matrix, recommended stacks, and sizing best practices.',
+  description: post.seoDescription ?? post.description,
   alternates: { canonical: 'https://www.emlet.app/blog/email-fonts-guide' },
   openGraph: {
     title: 'The Ultimate Guide to Email Fonts',
     description:
       'Client support matrix, web-safe stacks, Google Fonts embedding, sizing guidelines, and the most common mistakes, all in one place.',
+    url: 'https://www.emlet.app/blog/email-fonts-guide',
+    siteName: 'Emlet',
     type: 'article',
     publishedTime: '2026-03-24',
+    images: [{ url: absoluteUrl(post.image), alt: post.imageAlt }],
   },
 };
 

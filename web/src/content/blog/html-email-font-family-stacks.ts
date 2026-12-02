@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'The Right Font-Family Stack for HTML Email (and Why the Order Matters)',
   description:
     "Copy-paste font-family stacks for HTML email, plus the actual mechanism that decides which font in your stack shows up in a given recipient's inbox and which ones never get a chance.",
+  seoTitle: 'Font-Family Stacks for HTML Email',
+  seoDescription: 'Copy-paste font-family stacks for HTML email, and how email clients decide which font in your stack actually shows up in the inbox.',
   date: '2026-09-09',
   readTime: '6 min read',
   category: 'Design',

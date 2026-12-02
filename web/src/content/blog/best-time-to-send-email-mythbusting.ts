@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Is There Really a Best Time to Send an Email? The Studies Don\'t Agree',
   description:
     "Every listicle names one magic day and hour with total confidence. Then the next listicle names a different one. Here's why the studies actually contradict each other, and what to do about it instead.",
+  seoTitle: 'Best Time to Send Email? What Studies Say',
+  seoDescription: "Is there a best time to send email? The studies contradict each other. Here's why every \"magic hour\" differs, and how to find the right time for you.",
   date: '2026-09-27',
   readTime: '6 min read',
   category: 'Email Marketing',

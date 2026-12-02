@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Why Open Rate Alone Is a Bad Engagement Metric (and What to Track Instead)',
   description:
     "If your open rate looks suspiciously good, it's probably not you, it's Apple. And the metric everyone recommends instead has a quieter problem of its own worth knowing about.",
+  seoTitle: 'Why Open Rate Is a Bad Email Metric',
+  seoDescription: "Apple inflates open rates, so they can't be trusted alone. What to track instead, and the hidden problem with the metric everyone recommends.",
   date: '2026-09-02',
   readTime: '7 min read',
   category: 'Research',

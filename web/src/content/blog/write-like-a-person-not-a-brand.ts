@@ -6,6 +6,7 @@ export const meta: BlogPostMeta = {
   title: 'How to Write Like a Person, Not a Brand',
   description:
     "A study that fed people two versions of the same memo, one plain, one full of corporate-speak, found the jargon version tanked comprehension and recall. Here's why that matters for email, and what an actually useful voice guide looks like.",
+  seoDescription: 'Plain writing beats corporate-speak. Why sounding like a person matters in email, and what an actually useful brand voice guide looks like.',
   date: '2026-09-28',
   readTime: '6 min read',
   category: 'Copywriting',

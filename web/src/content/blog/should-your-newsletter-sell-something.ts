@@ -6,6 +6,7 @@ export const meta: BlogPostMeta = {
   title: 'Should Your Newsletter Actually Be Selling Something?',
   description:
     "Pure-value content and a straightforward pitch get treated as opposites, pick one. Most newsletters that actually work for a small business live somewhere in between, and the mix is a deliberate choice, not an accident.",
+  seoDescription: "Should your newsletter sell something? Most small-business newsletters that work mix value and pitch on purpose. Here's how to strike the balance.",
   date: '2026-10-15',
   readTime: '7 min read',
   category: 'Small Business',

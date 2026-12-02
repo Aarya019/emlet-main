@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Cart Abandonment Emails: Why Most Underperform, and What Actually Fixes It',
   description:
     "The average abandoned-cart flow still only recovers a fraction of lost sales, and it's usually not the tactic that's broken. It's the timing, the discount you led with, or measuring against shoppers who were never going to buy in the first place.",
+  seoTitle: 'Why Cart Abandonment Emails Underperform',
+  seoDescription: "Most abandoned-cart flows underperform because of timing, the discount you lead with, or how you measure them. Here's what actually fixes it.",
   date: '2026-09-10',
   readTime: '7 min read',
   category: 'Email Marketing',

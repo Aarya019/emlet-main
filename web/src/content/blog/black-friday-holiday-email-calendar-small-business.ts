@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'A Black Friday and Holiday Email Plan for Small Businesses (Without Burning Out Your List)',
   description:
     "The busiest inbox weeks of the year reward a plan, not a panic. Here is a simple calendar of what to send and when, how to stand out when everyone is discounting, and how to protect your list's goodwill.",
+  seoTitle: 'Black Friday Email Plan for Small Businesses',
+  seoDescription: 'A simple Black Friday and holiday email calendar for small businesses: what to send and when, how to stand out, and how to avoid burning out your list.',
   date: '2026-11-01',
   readTime: '8 min read',
   category: 'Small Business',

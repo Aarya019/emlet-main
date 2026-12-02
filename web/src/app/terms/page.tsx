@@ -1,10 +1,20 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import MarketingLayout from '@/components/MarketingLayout';
 
 export const metadata: Metadata = {
   title: 'Terms of Service | Emlet',
   description: 'Terms of Service for Emlet, the AI email design generator.',
+  // Its own openGraph, so og:url is this page and not the homepage (the site-wide one in app/layout.tsx points at the homepage).
+  openGraph: {
+    title: 'Terms of Service | Emlet',
+    description: 'Terms of Service for Emlet, the AI email design generator.',
+    url: 'https://www.emlet.app/terms',
+    siteName: 'Emlet',
+    type: 'website',
+    images: [DEFAULT_OG_IMAGE],
+  },
 };
 
 const LAST_UPDATED = 'September 1, 2026';

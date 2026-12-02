@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Subject Line "Hacks" That Work vs. the Ones That Don\'t (Mythbusting)',
   description:
     "Add an emoji. Keep it under 50 characters. Never write \"free.\" Every one of these gets repeated as settled fact, and every one of them has a study contradicting it. Here's what actually holds up across the research and what doesn't.",
+  seoTitle: "Subject Line Hacks That Work (and Don't)",
+  seoDescription: "Emojis, 50-character limits, never saying \"free\": we checked popular subject line hacks against the research. Here's what holds up and what doesn't.",
   date: '2026-09-11',
   readTime: '7 min read',
   category: 'Copywriting',

@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'One-Click Unsubscribe: Why It Is No Longer Optional and What Setting It Up Involves',
   description:
     "Gmail, Yahoo and Microsoft now expect a real one-click unsubscribe, not just a link in the footer. Here is what the requirement actually means, who it applies to, and how to check that your emails have it.",
+  seoTitle: 'One-Click Unsubscribe: What It Is and Setup',
+  seoDescription: 'Gmail, Yahoo and Microsoft now expect one-click unsubscribe. What the rule means, who it applies to, and how to check that your emails comply.',
   date: '2026-10-26',
   readTime: '7 min read',
   category: 'Deliverability',

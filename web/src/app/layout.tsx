@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.emlet.app'),
   title: "Emlet - Generate High Converting Marketing Emails in Seconds",
-  description: "Generate high converting marketing emails in seconds with AI. Just describe your campaign and get beautiful, brand-matched HTML emails ready to send. No design skills needed.",
+  description: "Describe your campaign and Emlet's AI writes and designs a brand-matched HTML marketing email in seconds. No design or coding skills needed. Try it free.",
   keywords: ["AI email generator", "high converting emails", "email marketing", "marketing email generator", "email template builder", "HTML email", "email campaigns"],
   alternates: {
     // './' resolves to each page's own URL (without the query string), so pages that do not set a canonical

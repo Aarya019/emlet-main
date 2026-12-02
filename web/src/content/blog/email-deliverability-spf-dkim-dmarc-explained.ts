@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Email Deliverability Basics: What SPF, DKIM, and DMARC Actually Do',
   description:
     "Three different acronyms that get treated as interchangeable checkboxes. They're not redundant, each one closes a gap the others leave open, and understanding the gap is the difference between copying a DNS record and actually knowing what it protects.",
+  seoTitle: 'SPF, DKIM and DMARC Explained Simply',
+  seoDescription: "SPF, DKIM and DMARC aren't interchangeable checkboxes. Learn the gap each one closes, so you know what your DNS records actually protect.",
   date: '2026-10-07',
   readTime: '7 min read',
   category: 'Deliverability',

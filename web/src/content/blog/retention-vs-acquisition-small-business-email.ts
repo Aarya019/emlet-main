@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Retention vs Acquisition: Why the List You Already Have Is Your Most Predictable Growth Lever',
   description:
     "Chasing new customers is exciting and expensive. For many small businesses the faster, cheaper gains are sitting in the list they already have. Here is the case for retention, and what to actually send.",
+  seoTitle: 'Retention vs Acquisition for Small Business',
+  seoDescription: 'Your existing email list is your cheapest growth lever. The case for retention over acquisition, and what to send the customers you already have.',
   date: '2026-10-25',
   readTime: '7 min read',
   category: 'Small Business',

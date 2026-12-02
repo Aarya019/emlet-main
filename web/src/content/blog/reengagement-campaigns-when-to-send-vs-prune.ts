@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Re-Engagement Campaigns: When to Send One, and When to Just Prune the List',
   description:
     "Every list-hygiene guide says to win back inactive subscribers before deleting them. That's true for some of them and a waste of a spam complaint for others, and the difference comes down to separating \"gone quiet\" from \"never engaged at all.\"",
+  seoTitle: 'Re-Engagement Emails: When to Send or Prune',
+  seoDescription: 'Should you send a win-back email or just prune your list? Learn to tell "gone quiet" from "never engaged" before it costs you a spam complaint.',
   date: '2026-09-10',
   readTime: '7 min read',
   category: 'Deliverability',

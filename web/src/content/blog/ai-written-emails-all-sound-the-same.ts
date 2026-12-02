@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Why AI-Written Marketing Emails All Sound the Same (and the Edits That Fix It)',
   description:
     "More small businesses are drafting emails with AI, and inboxes are filling up with the same rhythm, the same openers, and the same vague enthusiasm. Here is why it happens and the specific edits that make a draft sound like you.",
+  seoTitle: 'Why AI-Written Emails All Sound the Same',
+  seoDescription: 'Why AI-drafted marketing emails all sound the same, and the specific edits that make your next draft sound like you instead of a template.',
   date: '2026-10-24',
   readTime: '7 min read',
   category: 'Copywriting',

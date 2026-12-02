@@ -1,7 +1,12 @@
 export interface BlogPostMeta {
   slug: string;
   title: string;
+  /** Shown on blog cards and as the share description. Also the meta description unless `seoDescription` is set. */
   description: string;
+  /** Short title for the <title> tag only (60 characters or less with " | Emlet"); the full `title` stays the on-page heading. */
+  seoTitle?: string;
+  /** Meta description for search results (about 115 to 155 characters), when `description` is a hook that runs long. */
+  seoDescription?: string;
   date: string;
   readTime: string;
   category: string;
@@ -24,6 +29,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     slug: 'email-design-without-a-designer',
     title: "How to Design a Marketing Email When You're Not a Designer",
     description: "You don't need Figma skills to make an email look professional. Here's the actual structural stuff that matters, and the stuff you can safely ignore.",
+    seoTitle: 'How to Design a Marketing Email Without a Designer',
     date: '2026-06-02',
     readTime: '7 min read',
     category: 'Design',
@@ -34,6 +40,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     slug: 'why-your-emails-look-broken-in-gmail-outlook',
     title: 'Why Your Marketing Emails Look Broken in Gmail and Outlook',
     description: 'Looks perfect in your inbox, falls apart for half your list. A walkthrough of the specific things that break, and why email HTML is stuck in 2003.',
+    seoTitle: 'Why Emails Look Broken in Gmail and Outlook',
     date: '2026-06-11',
     readTime: '8 min read',
     category: 'Deliverability',
@@ -44,6 +51,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     slug: 'email-marketing-statistics-2026',
     title: '13 Email Marketing Statistics Worth Knowing in 2026',
     description: 'Open rates, ROI, and what actually moves the needle this year, with sources, not vibes.',
+    seoDescription: '13 email marketing statistics worth knowing in 2026: open rates, ROI and what actually moves results, each one with its source. No vibes.',
     date: '2026-06-23',
     readTime: '6 min read',
     category: 'Research',
@@ -54,6 +62,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     slug: 'send-html-emails-from-react-app',
     title: 'How to Send HTML Emails From a React App Without Losing Your Mind',
     description: 'Your app is React. Email HTML is not. A practical guide to the gap between them, and how React Email closes it.',
+    seoTitle: 'How to Send HTML Emails From a React App',
     date: '2026-07-03',
     readTime: '9 min read',
     category: 'Engineering',
@@ -64,6 +73,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     slug: 'email-fonts-guide',
     title: 'The Ultimate Guide to Email Fonts',
     description: 'Everything you need to know about choosing, embedding, and fallback-stacking fonts in HTML email — client support matrix, recommended stacks, and sizing best practices.',
+    seoDescription: 'How to choose, embed and stack fonts in HTML email: which clients support what, safe fallback stacks, and the sizes that read well on every screen.',
     date: '2026-03-24',
     readTime: '8 min read',
     category: 'Design',
@@ -74,6 +84,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     slug: 'avoid-gmail-promotions-tab',
     title: "Why Your Emails Land in Gmail's Promotions Tab (And What Actually Fixes It)",
     description: "Most advice treats this as one problem. It's actually two, one you can fix from inside your email and one you can't, and almost nobody separates them.",
+    seoTitle: "Why Emails Land in Gmail's Promotions Tab",
     date: '2026-08-26',
     readTime: '8 min read',
     category: 'Deliverability',

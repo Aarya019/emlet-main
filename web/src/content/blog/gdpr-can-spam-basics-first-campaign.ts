@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: "GDPR and CAN-SPAM Basics Before You Send Your First Campaign",
   description:
     "The two laws work on opposite logic: one assumes you can email someone until they opt out, the other assumes you can't until they opt in. Mixing them up is the single most common compliance mistake a first-time sender makes.",
+  seoTitle: 'GDPR and CAN-SPAM Basics for Email',
+  seoDescription: 'GDPR is opt-in, CAN-SPAM is opt-out. Learn the basics of both before your first campaign, and avoid the most common mistake new senders make.',
   date: '2026-10-05',
   readTime: '7 min read',
   category: 'Compliance',

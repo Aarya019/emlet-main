@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'White Space in Email Design: Why More Empty Space Usually Converts Better',
   description:
     "Cramming more into an email feels like getting more value out of the send. The data points the other way: whitespace measurably improves comprehension, and one well-known case study saw a 232% conversion lift from removing clutter around a single CTA.",
+  seoTitle: 'White Space in Email Design: Why It Converts',
+  seoDescription: 'More white space usually means more clicks. See why empty space improves comprehension, and the case study with a 232% lift from cutting clutter.',
   date: '2026-09-29',
   readTime: '6 min read',
   category: 'Design',

@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'The P.S. Line: An Old Direct-Mail Trick, Does It Still Work in Email?',
   description:
     "Direct-mail copywriters leaned on the postscript for decades because readers skip straight to it. The mechanism behind that habit is still true in an inbox, it just shows up in a slightly different place.",
+  seoTitle: 'The P.S. Line in Email: Does It Still Work?',
+  seoDescription: "Does the P.S. line still work in email? Why the old direct-mail trick still grabs attention, and where it shows up in today's inbox.",
   date: '2026-10-14',
   readTime: '6 min read',
   category: 'Copywriting',

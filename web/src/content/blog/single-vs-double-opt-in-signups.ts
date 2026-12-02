@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Single vs Double Opt-In: Does the Extra Step Actually Cost You Signups?',
   description:
     "Yes, a confirmation click loses some signups. That's not the whole tradeoff. The people double opt-in filters out are disproportionately the ones who were never going to stay engaged anyway.",
+  seoTitle: 'Single vs Double Opt-In: Which Is Better?',
+  seoDescription: "Double opt-in does lose some signups, but mostly ones that wouldn't stay engaged. Here's the real tradeoff between single and double opt-in.",
   date: '2026-10-10',
   readTime: '6 min read',
   category: 'Email Marketing',

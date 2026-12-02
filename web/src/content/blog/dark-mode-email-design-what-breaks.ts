@@ -6,6 +6,7 @@ export const meta: BlogPostMeta = {
   title: 'Designing for Dark Mode: What Actually Breaks in Email',
   description:
     "About a third of email opens now happen in dark mode, but each client decides what that means on its own, sometimes ignoring your CSS entirely. Here's what actually breaks, and the two legitimate ways to handle it.",
+  seoDescription: 'About a third of email opens happen in dark mode, and every client handles it differently. See what breaks and two reliable ways to design for it.',
   date: '2026-09-29',
   readTime: '7 min read',
   category: 'Design',

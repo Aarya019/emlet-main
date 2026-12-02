@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Email List Hygiene: When and How to Actually Clean a Stale List',
   description:
     "Not every bounce means the same thing, and not every quiet subscriber is actually gone. Here's the actual mechanics of list hygiene: the bounce types that matter, and a cleaning cadence that doesn't rely on guessing.",
+  seoTitle: 'Email List Hygiene: How to Clean a Stale List',
+  seoDescription: 'When and how to clean a stale email list: which bounces matter, which quiet subscribers are really gone, and a cleaning schedule without guesswork.',
   date: '2026-10-08',
   readTime: '6 min read',
   category: 'Deliverability',

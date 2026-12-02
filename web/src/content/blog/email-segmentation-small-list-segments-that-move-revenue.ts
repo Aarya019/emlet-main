@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Email Segmentation for a Small List: The 3 or 4 Segments That Actually Move Revenue',
   description:
     "Most segmentation advice is written for a list of 500,000 with a data team behind it. For a small list, the entire benefit comes from three or four honest splits done well, not fifteen clever ones you'll never keep updated.",
+  seoTitle: 'Email Segmentation for Small Lists',
+  seoDescription: 'Email segmentation for small lists: the three or four segments that actually move revenue, without a data team or fifteen clever splits.',
   date: '2026-09-11',
   readTime: '7 min read',
   category: 'Email Marketing',

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import MarketingLayout from '@/components/MarketingLayout';
 import { ALTERNATIVES } from '@/lib/content/alternatives';
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
     url: 'https://www.emlet.app/alternatives',
     siteName: 'Emlet',
     type: 'website',
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 

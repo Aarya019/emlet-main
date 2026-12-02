@@ -6,6 +6,7 @@ export const meta: BlogPostMeta = {
   title: 'How Long Should a Marketing Email Be? A Practical Answer',
   description:
     "Short emails and long emails both win, depending on what they are for. Here is how to decide the right length for the message in front of you, and how to cut a draft without losing the point.",
+  seoDescription: "How long should a marketing email be? It depends on the job. Here's how to pick the right length and cut a draft without losing the point.",
   date: '2026-11-01',
   readTime: '6 min read',
   category: 'Copywriting',

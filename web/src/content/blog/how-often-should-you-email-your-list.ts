@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'How Often Should You Actually Email Your List? A Genuinely Debated Question',
   description:
     "One camp says email more, revenue follows. Another says email less or you'll burn the list out. Both have real evidence behind them, because they're usually describing different lists with different expectations, not different universal truths.",
+  seoTitle: 'How Often Should You Email Your List?',
+  seoDescription: "How often should you email your list? Both \"more\" and \"less\" have evidence behind them. Here's how to find the right frequency for your audience.",
   date: '2026-10-05',
   readTime: '6 min read',
   category: 'Email Marketing',

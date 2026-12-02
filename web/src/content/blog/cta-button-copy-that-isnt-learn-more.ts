@@ -6,6 +6,7 @@ export const meta: BlogPostMeta = {
   title: 'How to Write a CTA Button That Isn\'t "Learn More"',
   description:
     "\"Learn More\" isn't wrong, it's just doing zero work. A single pronoun swap produced a 90% clickthrough lift in one of the most cited button-copy tests ever run. Here's the mechanism behind it, and what else actually moves the number.",
+  seoDescription: '"Learn More" does zero work. See how one pronoun swap lifted clicks 90% in a famous test, and how to write CTA buttons people actually tap.',
   date: '2026-09-27',
   readTime: '6 min read',
   category: 'Copywriting',

@@ -5,18 +5,20 @@ import BlogCTA from '@/components/BlogCTA';
 import BlogHeroImage from '@/components/BlogHeroImage';
 import BlogSidebar from '@/components/BlogSidebar';
 import { BLOG_POSTS, getAllPostsMeta } from '@/lib/content/posts';
+import { absoluteUrl, titleTag } from '@/lib/seo';
 
 const post = BLOG_POSTS.find((p) => p.slug === 'send-html-emails-from-react-app')!;
 
 export const metadata: Metadata = {
-  title: `${post.title} | Emlet Blog`,
-  description: post.description,
+  title: titleTag(post.title, post.seoTitle, ' | Emlet Blog'),
+  description: post.seoDescription ?? post.description,
   openGraph: {
     title: post.title,
     description: post.description,
     url: `https://www.emlet.app/blog/${post.slug}`,
     siteName: 'Emlet',
     type: 'article',
+    images: [{ url: absoluteUrl(post.image), alt: post.imageAlt }],
   },
 };
 

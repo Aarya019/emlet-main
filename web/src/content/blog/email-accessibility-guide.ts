@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Email Accessibility: Alt Text, Contrast, and What Screen Readers Actually Do With Your HTML',
   description:
     "Accessibility gets treated as a checkbox for a niche audience. It isn't. Here's what alt text, contrast ratios, and heading structure actually do, and why most of it helps every recipient, not just screen reader users.",
+  seoTitle: 'Email Accessibility: Alt Text and Contrast',
+  seoDescription: 'What alt text, color contrast and heading structure actually do in email, and why accessible design helps every reader, not just screen readers.',
   date: '2026-09-01',
   readTime: '7 min read',
   category: 'Design',

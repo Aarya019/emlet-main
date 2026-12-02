@@ -6,6 +6,8 @@ export const meta: BlogPostMeta = {
   title: 'Event Invitation Emails: What to Include, When to Send, and How to Fill the Room',
   description:
     "A good invitation answers five questions in seconds, then a few well-timed reminders do the rest. Here is a practical guide for small businesses and communities running meetups, workshops, launches and festivals.",
+  seoTitle: 'Event Invitation Emails: What to Include',
+  seoDescription: 'What every event invitation email needs, when to send it, and the reminder schedule that fills the room for meetups, workshops and launches.',
   date: '2026-10-28',
   readTime: '7 min read',
   category: 'Small Business',
