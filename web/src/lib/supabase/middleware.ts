@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { previewDevUserEmail, signInPreviewDevUser, SIGN_IN_PATHS } from '@/lib/supabase/preview-dev-login';
 
 export async function updateSession(request: NextRequest) {
   // Intercept Supabase OAuth code landing at root ("/") and redirect instantly
@@ -43,9 +44,26 @@ export async function updateSession(request: NextRequest) {
   // supabase.auth.getUser(). A simple mistake could make it very hard to debug
   // issues with users being randomly logged out.
 
-  const {
+  let {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // Vercel previews only (see preview-dev-login.ts): sign everyone in as the dev test account and skip the
+  // sign-in pages, so a preview can be checked without any auth setup. Never runs in production.
+  const devEmail = previewDevUserEmail();
+  if (devEmail) {
+    if (!user && (await signInPreviewDevUser(supabase, devEmail))) {
+      ({ data: { user } } = await supabase.auth.getUser());
+    }
+    if (user && SIGN_IN_PATHS.some((p) => request.nextUrl.pathname === p)) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/dashboard';
+      url.search = '';
+      const redirect = NextResponse.redirect(url);
+      supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+      return redirect;
+    }
+  }
 
   // Only routes that actually require a session go here. Everything else (marketing
   // pages, blog, legal pages, and any path that doesn't match a real route at all)
