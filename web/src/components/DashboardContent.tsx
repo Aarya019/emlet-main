@@ -7,6 +7,12 @@ import type { BrandProfile, BrandVoice, EmailGeneration, DesignStyle, PlanType }
 import EmailGeneratingOverlay from '@/components/EmailGeneratingOverlay';
 import StarField from '@/components/StarField';
 import UpgradeModal from '@/components/UpgradeModal';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ThemeToggle from '@/components/ThemeToggle';
 import { THEME_SWITCHING_ENABLED } from '@/lib/theme';
 import EspIntegrations from '@/components/esp/EspIntegrations';
@@ -122,13 +128,9 @@ function ManageBillingButton() {
   };
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <button
-        onClick={handleClick}
-        disabled={loading}
-        className="px-6 py-2.5 rounded-full border border-white/20 text-white hover:bg-white/5 transition-all text-sm disabled:opacity-50"
-      >
+      <Button variant="outline" onClick={handleClick} disabled={loading}>
         {loading ? 'Loading…' : 'Manage Billing'}
-      </button>
+      </Button>
       {portalError && <p className="text-xs text-red-400">{portalError}</p>}
     </div>
   );
@@ -752,165 +754,55 @@ export default function DashboardContent() {
       <StarField />
       {generating && <EmailGeneratingOverlay />}
 
-      {/* Delete Confirmation Modal */}
-      {deleteModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <div 
-            className="absolute inset-0 bg-pure-black/80 backdrop-blur-sm"
-            onClick={closeDeleteModal}
-          />
-          
-          {/* Modal */}
-          <div className="relative bg-black border border-red-500/30 rounded-2xl shadow-xl shadow-pure-black/60 max-w-md w-full p-8 transform transition-all">
-            {/* Warning Icon */}
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
+      <ConfirmDialog
+        open={deleteModalOpen}
+        onClose={closeDeleteModal}
+        title="Delete brand?"
+        description={<>Are you sure you want to delete <span className="font-semibold text-foreground">&quot;{brandToDelete?.name}&quot;</span>?</>}
+        warning="This action cannot be undone."
+        confirmLabel="Delete"
+        onConfirm={() => brandToDelete && deleteBrand(brandToDelete.id)}
+      />
 
-            {/* Title */}
-            <h3 className="text-2xl font-black text-white mb-3 text-center">Delete Brand?</h3>
-            
-            {/* Message */}
-            <p className="text-white/70 text-center mb-2 leading-relaxed">
-              Are you sure you want to delete <span className="text-white font-bold">"{brandToDelete?.name}"</span>?
-            </p>
-            <p className="text-red-400 text-sm text-center mb-8 font-semibold">
-              This action cannot be undone!
-            </p>
+      <ConfirmDialog
+        open={!!emailToDelete}
+        onClose={() => setEmailToDelete(null)}
+        title="Delete email?"
+        description={<>Are you sure you want to delete <span className="font-semibold text-foreground">&quot;{emailToDelete?.subject_line || 'this email'}&quot;</span>?</>}
+        warning="This action cannot be undone."
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        busy={!!emailToDelete && deletingEmailId === emailToDelete.id}
+        onConfirm={() => emailToDelete && handleDeleteEmail(emailToDelete)}
+      />
 
-            {/* Buttons */}
-            <div className="flex gap-3">
-              <button
-                onClick={closeDeleteModal}
-                className="flex-1 px-6 py-3 rounded-xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 hover:border-white/30 transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => brandToDelete && deleteBrand(brandToDelete.id)}
-                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-pure-white font-bold hover:bg-red-600 transition-all"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Email Delete Confirmation Modal */}
-      {emailToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-pure-black/80 backdrop-blur-sm" onClick={() => setEmailToDelete(null)} />
-          <div className="relative bg-black border border-red-500/30 rounded-2xl shadow-xl shadow-pure-black/60 max-w-md w-full p-8">
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </div>
-            <h3 className="text-2xl font-black text-white mb-3 text-center">Delete Email?</h3>
-            <p className="text-white/70 text-center mb-2 leading-relaxed">
-              Are you sure you want to delete <span className="text-white font-bold">"{emailToDelete.subject_line || 'this email'}"</span>?
-            </p>
-            <p className="text-red-400 text-sm text-center mb-8 font-semibold">This action cannot be undone!</p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setEmailToDelete(null)}
-                className="flex-1 px-6 py-3 rounded-xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleDeleteEmail(emailToDelete)}
-                disabled={deletingEmailId === emailToDelete.id}
-                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-pure-white font-bold hover:bg-red-600 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {deletingEmailId === emailToDelete.id ? 'Deleting...' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Bulk Email Delete Confirmation Modal */}
-      {bulkDeleteConfirmOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-pure-black/80 backdrop-blur-sm" onClick={() => !bulkDeleting && setBulkDeleteConfirmOpen(false)} />
-          <div className="relative bg-black border border-red-500/30 rounded-2xl shadow-xl shadow-pure-black/60 max-w-md w-full p-8">
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </div>
-            <h3 className="text-2xl font-black text-white mb-3 text-center">
-              Delete {selectedEmailIds.size} {selectedEmailIds.size === 1 ? 'Email' : 'Emails'}?
-            </h3>
-            <p className="text-red-400 text-sm text-center mb-8 font-semibold">This action cannot be undone!</p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setBulkDeleteConfirmOpen(false)}
-                disabled={bulkDeleting}
-                className="flex-1 px-6 py-3 rounded-xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 transition-all disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleBulkDeleteEmails}
-                disabled={bulkDeleting}
-                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-pure-white font-bold hover:bg-red-600 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {bulkDeleting ? 'Deleting...' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={bulkDeleteConfirmOpen}
+        onClose={() => setBulkDeleteConfirmOpen(false)}
+        title={`Delete ${selectedEmailIds.size} ${selectedEmailIds.size === 1 ? 'email' : 'emails'}?`}
+        warning="This action cannot be undone."
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        busy={bulkDeleting}
+        onConfirm={handleBulkDeleteEmails}
+      />
 
       {upgradeModalMessage && (
         <UpgradeModal message={upgradeModalMessage} onClose={() => setUpgradeModalMessage(null)} />
       )}
 
-      {/* Cancel Subscription Confirmation Modal */}
-      {cancelModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-pure-black/80 backdrop-blur-sm"
-            onClick={() => { setCancelModalOpen(false); setCancelError(null); }}
-          />
-          <div className="relative bg-black border border-red-500/30 rounded-2xl shadow-xl shadow-pure-black/60 max-w-md w-full p-8">
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <h3 className="text-2xl font-black text-white mb-3 text-center">Cancel Subscription?</h3>
-            <p className="text-white/70 text-center mb-2 leading-relaxed">
-              You'll keep Professional access until the end of your current billing period. After that, your account reverts to the free trial plan.
-            </p>
-            {cancelError && (
-              <p className="text-red-400 text-sm text-center mb-2 font-semibold">{cancelError}</p>
-            )}
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => { setCancelModalOpen(false); setCancelError(null); }}
-                disabled={cancelingSubscription}
-                className="flex-1 px-6 py-3 rounded-xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 transition-all disabled:opacity-60"
-              >
-                Keep Subscription
-              </button>
-              <button
-                onClick={handleCancelSubscription}
-                disabled={cancelingSubscription}
-                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-pure-white font-bold hover:bg-red-600 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {cancelingSubscription ? 'Canceling...' : 'Cancel Subscription'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={cancelModalOpen}
+        onClose={() => { setCancelModalOpen(false); setCancelError(null); }}
+        title="Cancel subscription?"
+        description="You'll keep Professional access until the end of your current billing period. After that, your account reverts to the free trial plan."
+        warning={cancelError}
+        cancelLabel="Keep subscription"
+        confirmLabel="Cancel subscription"
+        busyLabel="Canceling..."
+        busy={cancelingSubscription}
+        onConfirm={handleCancelSubscription}
+      />
 
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
@@ -1053,14 +945,11 @@ export default function DashboardContent() {
 
         {/* Mobile header */}
         <div className="lg:hidden sticky top-0 z-30 bg-black border-b border-white/10 px-4 py-3 flex items-center justify-between">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 rounded-lg hover:bg-white/5 transition-colors"
-          >
-            <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">
+            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
-          </button>
+          </Button>
           <span className="text-white font-medium">
             {activeTab === 'new-email' && 'New Email'}
             {activeTab === 'brand' && 'Brand'}
@@ -1153,13 +1042,9 @@ export default function DashboardContent() {
                         <p className="text-sm font-semibold text-white">Have a website? Let us match your brand automatically.</p>
                         <p className="text-xs text-white/60 mt-0.5">We&apos;ll pull your colors, logo, and voice from your site so your first email is already on-brand.</p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={createNewBrand}
-                        className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-primary text-on-primary text-sm font-bold hover:shadow-lg hover:shadow-primary-bright/50 transition-all whitespace-nowrap"
-                      >
+                      <Button type="button" onClick={createNewBrand} className="w-full sm:w-auto">
                         Set up my brand
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -1189,169 +1074,114 @@ export default function DashboardContent() {
                         </span>
                         <span className="hidden sm:inline text-white/30">·</span>
                         <div className="flex items-center gap-2">
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setStyleDropdownOpen(!styleDropdownOpen)}
-                            className="flex items-center gap-2 bg-gradient-to-r from-white/10 to-white/5 border-2 border-white/20 rounded-lg pl-2.5 pr-2 py-1.5 text-xs font-medium text-white hover:border-white/40 hover:from-white/15 hover:to-white/10 transition-all min-w-[140px]"
-                          >
-                            <StyleSwatch styleValue={designStyle} size={24} />
-                            <span className="flex-1 text-left">
-                              {designStyle === 'simple' && 'Simple'}
-                              {designStyle === 'minimalist' && 'Minimalist'}
-                              {designStyle === 'editorial' && 'Editorial'}
-                              {designStyle === 'retro' && 'Retro'}
-                              {designStyle === 'brutalist' && 'Brutalist'}
-                              {designStyle === 'cyberpunk' && 'Cyberpunk'}
-                              {designStyle === 'handwritten' && 'Handwritten'}
-                              {designStyle === 'bauhaus' && 'Bauhaus'}
-                            </span>
-                            <svg className={`w-4 h-4 text-white/60 transition-transform ${styleDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                          </button>
-                          
-                          {styleDropdownOpen && (
-                            <>
-                              <div 
-                                className="fixed inset-0 z-10" 
-                                onClick={() => setStyleDropdownOpen(false)}
-                              />
-                              <div className="absolute left-0 top-full mt-2 w-48 max-h-[240px] bg-gradient-to-b from-black via-black to-black/95 border-2 border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 backdrop-blur-xl">
-                                {DESIGN_STYLE_OPTIONS.map((style) => (
-                                  <button
-                                    key={style.value}
-                                    type="button"
-                                    onClick={() => {
-                                      setDesignStyle(style.value);
-                                      setStyleDropdownOpen(false);
-                                    }}
-                                    className={`w-full px-4 py-3 text-left hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0 flex items-center gap-3 ${
-                                      designStyle === style.value ? 'bg-primary-bright/10 text-primary' : 'text-white'
-                                    }`}
-                                  >
-                                    <StyleSwatch styleValue={style.value} size={34} />
-                                    <div className="min-w-0">
-                                      <div className="font-medium text-sm">{style.label}</div>
-                                      <div className="text-xs text-white/50 mt-0.5">{style.desc}</div>
-                                    </div>
-                                  </button>
-                                ))}
-                              </div>
-                            </>
-                          )}
-                        </div>
+                        <DropdownMenu open={styleDropdownOpen} onOpenChange={setStyleDropdownOpen}>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="min-w-[140px] justify-start">
+                              <StyleSwatch styleValue={designStyle} size={20} />
+                              <span className="flex-1 text-left">
+                                {DESIGN_STYLE_OPTIONS.find((o) => o.value === designStyle)?.label ?? designStyle}
+                              </span>
+                              <svg className={`text-muted-foreground transition-transform ${styleDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-56 max-h-[280px]">
+                            {DESIGN_STYLE_OPTIONS.map((style) => (
+                              <DropdownMenuItem
+                                key={style.value}
+                                onSelect={() => setDesignStyle(style.value)}
+                                className={designStyle === style.value ? 'bg-accent' : undefined}
+                              >
+                                <StyleSwatch styleValue={style.value} size={30} />
+                                <div className="min-w-0">
+                                  <div className="font-medium">{style.label}</div>
+                                  <div className="text-xs text-muted-foreground">{style.desc}</div>
+                                </div>
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                         {/* Brand selector */}
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setBrandDropdownOpen(!brandDropdownOpen)}
-                            className="flex items-center gap-2 bg-gradient-to-r from-white/10 to-white/5 border-2 border-white/20 rounded-lg pl-2.5 pr-2 py-1.5 text-xs font-medium text-white hover:border-white/40 hover:from-white/15 hover:to-white/10 transition-all min-w-[130px]"
-                          >
-                            {(() => {
-                              const brand = brandProfiles.find(b => b.id === generateBrandId);
-                              return brand ? (
-                                <>
-                                  <span
-                                    className="w-3 h-3 rounded-full flex-shrink-0 border border-white/20"
-                                    style={{ backgroundColor: brand.primary_color }}
-                                  />
-                                  <span className="flex-1 text-left truncate">{brand.brand_name}</span>
-                                </>
-                              ) : (
-                                <>
-                                  <span className="flex-1 text-left text-white/50">No brand</span>
-                                </>
-                              );
-                            })()}
-                            <svg className={`w-4 h-4 text-white/60 flex-shrink-0 transition-transform ${brandDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                          </button>
-
-                          {brandDropdownOpen && (
-                            <>
-                              <div
-                                className="fixed inset-0 z-10"
-                                onClick={() => setBrandDropdownOpen(false)}
-                              />
-                              <div className="absolute left-0 top-full mt-2 w-52 max-h-[220px] bg-gradient-to-b from-black via-black to-black/95 border-2 border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 backdrop-blur-xl">
-                                {brandProfiles.length === 0 ? (
-                                  <div className="px-4 py-4 text-center">
-                                    <p className="text-xs text-white/40 mb-2">No brand profiles yet</p>
-                                    <button
-                                      type="button"
-                                      onClick={() => { setBrandDropdownOpen(false); createNewBrand(); }}
-                                      className="text-xs text-primary underline"
-                                    >
-                                      Create one →
-                                    </button>
-                                  </div>
-                                ) : (
+                        <DropdownMenu open={brandDropdownOpen} onOpenChange={setBrandDropdownOpen}>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="min-w-[130px] justify-start">
+                              {(() => {
+                                const brand = brandProfiles.find(b => b.id === generateBrandId);
+                                return brand ? (
                                   <>
-                                    <button
-                                      type="button"
-                                      onClick={() => { setGenerateBrandId(null); setBrandIdUserSet(true); setBrandDropdownOpen(false); }}
-                                      className={`w-full px-4 py-3 text-left hover:bg-white/10 transition-colors border-b border-white/5 ${
-                                        generateBrandId === null ? 'bg-primary-bright/10 text-primary' : 'text-white/50'
-                                      }`}
-                                    >
-                                      <div className="text-xs font-medium">No brand</div>
-                                      <div className="text-xs text-white/30 mt-0.5">Generic email</div>
-                                    </button>
-                                    {brandProfiles.map((brand) => (
-                                      <button
-                                        key={brand.id}
-                                        type="button"
-                                        onClick={() => { setGenerateBrandId(brand.id); setBrandIdUserSet(true); setBrandDropdownOpen(false); }}
-                                        className={`w-full px-4 py-3 text-left hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0 ${
-                                          generateBrandId === brand.id ? 'bg-primary-bright/10 text-primary' : 'text-white'
-                                        }`}
-                                      >
-                                        <div className="flex items-center gap-2">
-                                          <span
-                                            className="w-3 h-3 rounded-full flex-shrink-0 border border-white/20"
-                                            style={{ backgroundColor: brand.primary_color }}
-                                          />
-                                          <span className="font-medium text-sm truncate">{brand.brand_name}</span>
-                                          {brand.is_default && (
-                                            <span className="text-[10px] text-primary/70 border border-primary-bright/30 rounded px-1 ml-auto flex-shrink-0">default</span>
-                                          )}
-                                        </div>
-                                        {brand.industry && (
-                                          <div className="text-xs text-white/40 mt-0.5 pl-5">{brand.industry}</div>
-                                        )}
-                                      </button>
-                                    ))}
-                                    <button
-                                      type="button"
-                                      onClick={() => { setBrandDropdownOpen(false); createNewBrand(); }}
-                                      className="w-full px-4 py-3 text-left hover:bg-white/10 transition-colors flex items-center gap-2 text-primary text-xs font-medium"
-                                    >
-                                      <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                      </svg>
-                                      Create new brand
-                                    </button>
+                                    <span
+                                      className="size-3 rounded-full flex-shrink-0 border border-border"
+                                      style={{ backgroundColor: brand.primary_color }}
+                                    />
+                                    <span className="flex-1 text-left truncate">{brand.brand_name}</span>
                                   </>
-                                )}
-                              </div>
-                            </>
-                          )}
-                        </div>
+                                ) : (
+                                  <span className="flex-1 text-left text-muted-foreground">No brand</span>
+                                );
+                              })()}
+                              <svg className={`text-muted-foreground flex-shrink-0 transition-transform ${brandDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-56 max-h-[260px]">
+                            {brandProfiles.length > 0 && (
+                              <>
+                                <DropdownMenuItem
+                                  onSelect={() => { setGenerateBrandId(null); setBrandIdUserSet(true); }}
+                                  className={generateBrandId === null ? 'bg-accent' : undefined}
+                                >
+                                  <div>
+                                    <div className="font-medium">No brand</div>
+                                    <div className="text-xs text-muted-foreground">Generic email</div>
+                                  </div>
+                                </DropdownMenuItem>
+                                {brandProfiles.map((brand) => (
+                                  <DropdownMenuItem
+                                    key={brand.id}
+                                    onSelect={() => { setGenerateBrandId(brand.id); setBrandIdUserSet(true); }}
+                                    className={generateBrandId === brand.id ? 'bg-accent' : undefined}
+                                  >
+                                    <span
+                                      className="size-3 rounded-full flex-shrink-0 border border-border"
+                                      style={{ backgroundColor: brand.primary_color }}
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="font-medium truncate">{brand.brand_name}</div>
+                                      {brand.industry && <div className="text-xs text-muted-foreground">{brand.industry}</div>}
+                                    </div>
+                                    {brand.is_default && <Badge variant="outline">default</Badge>}
+                                  </DropdownMenuItem>
+                                ))}
+                                <DropdownMenuSeparator />
+                              </>
+                            )}
+                            {brandProfiles.length === 0 && (
+                              <p className="px-2 py-1.5 text-xs text-muted-foreground">No brand profiles yet</p>
+                            )}
+                            <DropdownMenuItem onSelect={() => createNewBrand()} className="text-primary">
+                              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className="text-primary">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                              </svg>
+                              Create new brand
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                         </div>
                         <span className="text-white/30 hidden xs:inline">·</span>
                         <span className="hidden xs:inline">
                           {planType === 'pro' ? 'Unlimited credits' : creditsRemaining !== null ? `${creditsRemaining} credits left` : 'Loading...'}
                         </span>
                       </div>
-                      <button
+                      <Button
+                        variant="ink"
                         onClick={handleGenerateEmail}
                         disabled={generating || !emailInput.trim()}
-                        className="w-full sm:w-auto rounded-full bg-white px-5 sm:px-6 py-2.5 text-sm font-medium text-black transition-all duration-300 hover:shadow-2xl hover:shadow-white/30 hover:-translate-y-1 hover:scale-105 active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:scale-100"
+                        className="w-full sm:w-auto"
                       >
                         {generating ? 'Generating...' : 'Generate Email'}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
