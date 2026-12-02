@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import EmailEditor from '@/components/EmailEditor';
+import { isPreviewDeploy } from '@/lib/preview-mode';
 
 export default async function EmailEditorPage({
   params,
@@ -10,7 +11,7 @@ export default async function EmailEditorPage({
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
+  if (!user && !isPreviewDeploy()) {
     redirect('/sign-in');
   }
 
