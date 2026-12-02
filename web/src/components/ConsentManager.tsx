@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Script from 'next/script';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import SourceCapture from '@/components/SourceCapture';
+import { readAttribution } from '@/lib/attribution';
 import {
   GA_MEASUREMENT_ID,
   OPEN_CONSENT_EVENT,
@@ -14,6 +15,16 @@ import {
   storeConsent,
 } from '@/lib/consent';
 
+/** The AI assistant (ChatGPT, Claude, Perplexity…) whose link opened this page, if one did. */
+function landingAiAssistant(): string | null {
+  try {
+    const visit = readAttribution(new URL(window.location.href), document.referrer);
+    return visit?.channel === 'ai_assistant' ? (visit.ai ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Loads Google Analytics and the attribution cookie only when allowed, and shows the consent banner where
  * the law requires asking (EU, UK, Switzerland, or an unknown region). Elsewhere they load as before and
@@ -22,6 +33,9 @@ import {
 export default function ConsentManager() {
   const [allowed, setAllowed] = useState(false);
   const [bannerOpen, setBannerOpen] = useState(false);
+  // Worked out once, for the page the visitor landed on: this component lives in the root layout, so it mounts
+  // once per full page load. Only read inside the analytics scripts, which never render on the server.
+  const [aiAssistant] = useState<string | null>(() => (typeof window === 'undefined' ? null : landingAiAssistant()));
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +100,11 @@ export default function ConsentManager() {
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
-            gtag('config', '${GA_MEASUREMENT_ID}');
+            gtag('config', '${GA_MEASUREMENT_ID}');${
+              // A visit sent by an AI assistant gets its own event, so it can be counted and marked as a key event
+              // in GA. The name comes from our fixed list in lib/attribution, never from the URL, so it is safe here.
+              aiAssistant ? `\n            gtag('event', 'ai_assistant_visit', ${JSON.stringify({ ai_assistant: aiAssistant })});` : ''
+            }
           `}</Script>
           <Suspense fallback={null}>
             <GoogleAnalytics />
