@@ -7,6 +7,9 @@ import { createClient } from '@/lib/supabase/client';
 import { getPaddle } from '@/lib/paddle/client';
 import StarField from '@/components/StarField';
 import StepVideo from '@/components/StepVideo';
+import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
+import { BorderBeam } from '@/components/magicui/border-beam';
+import { BlurFade } from '@/components/magicui/blur-fade';
 import type { User } from '@supabase/supabase-js';
 import type { PlanType } from '@/lib/db/types';
 import { SHOW_TEMPLATES_IN_NAV } from '@/lib/content/templates';
@@ -291,7 +294,7 @@ export default function Home() {
       {/* ── Try for free announcement pill ──────────────────────────────────── */}
       <div className="relative z-50 flex items-center justify-center gap-3 bg-gradient-to-r from-primary-bright/10 via-brand-lime-bright/10 to-brand-magenta-bright/10 border-b border-white/5 px-4 py-2 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-bright/10 border border-primary-bright/30 px-3 py-0.5 text-xs font-semibold text-primary tracking-wide uppercase">Free</span>
-        <span className="text-xs text-white/60">Try for free, no credit card required.</span>
+        <AnimatedShinyText className="text-xs">Try for free, no credit card required.</AnimatedShinyText>
         <a href="/sign-up" className="text-xs font-semibold text-white underline underline-offset-2 hover:text-primary transition-colors whitespace-nowrap">Start free →</a>
       </div>
       {/* Animated gradient blobs with magnetic effect (desktop only — see effect above) */}
@@ -528,6 +531,7 @@ export default function Home() {
               <p className="text-sm">Add your editor screenshot to <code className="text-white/40">/public/images/editor-screenshot.png</code></p>
             </div>
           </div>
+          <BorderBeam size={120} duration={10} borderWidth={1.5} />
         </div>
         {/* Caption */}
         <p className="mt-4 text-center text-xs text-white/60">
@@ -549,8 +553,8 @@ export default function Home() {
 
         <div className="space-y-20 md:space-y-28">
           {STEPS.map((step, i) => (
+            <BlurFade key={step.number} inView offset={12}>
             <div
-              key={step.number}
               className={`flex flex-col ${i % 2 === 1 ? 'md:flex-row-reverse' : 'md:flex-row'} items-center gap-10 md:gap-16`}
             >
               {/* Text */}
@@ -579,6 +583,7 @@ export default function Home() {
                 </div>
               </div>
             </div>
+            </BlurFade>
           ))}
         </div>
       </section>
@@ -596,12 +601,14 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="rounded-2xl border border-white/8 bg-white/[0.02] p-6 hover:border-white/15 hover:bg-white/[0.04] transition-all group">
+          {FEATURES.map((f, i) => (
+            <BlurFade key={f.title} inView delay={0.05 * i} className="h-full">
+            <div className="h-full rounded-2xl border border-white/8 bg-white/[0.02] p-6 hover:border-white/15 hover:bg-white/[0.04] transition-all group">
 
               <h3 className="text-base font-bold text-white mb-1 group-hover:text-primary transition-colors">{f.title}</h3>
               <p className="text-sm text-white/50 leading-relaxed">{f.desc}</p>
             </div>
+            </BlurFade>
           ))}
         </div>
       </section>
@@ -660,6 +667,7 @@ export default function Home() {
             <div className="absolute -top-3 left-7 px-3 py-0.5 rounded-full bg-gradient-to-r from-primary to-brand-lime text-on-primary text-xs font-black uppercase tracking-wide">
               {isPaidUser ? 'Your plan' : BETA_DISCOUNT_CODE ? 'Beta pricing - locked in forever' : 'Unlock everything'}
             </div>
+            <BorderBeam size={90} duration={8} colorFrom="var(--primary-bright)" colorTo="var(--brand-lime-bright)" />
 
             <div>
               <p className="text-white/50 text-sm font-semibold uppercase tracking-widest mb-2">Professional</p>

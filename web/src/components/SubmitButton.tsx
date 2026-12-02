@@ -1,12 +1,16 @@
 'use client';
 
 import { useFormStatus } from 'react-dom';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface SubmitButtonProps {
   children: React.ReactNode;
   /** Label shown while the form action is running. */
   pendingText: string;
-  className: string;
+  className?: string;
+  variant?: React.ComponentProps<typeof Button>['variant'];
+  size?: React.ComponentProps<typeof Button>['size'];
   /** Extra reasons to disable the button (e.g. CAPTCHA not solved yet). */
   disabled?: boolean;
   /** Page-level loading state, kept for flows that set it themselves. */
@@ -20,17 +24,19 @@ interface SubmitButtonProps {
  * that: React holds state updates made in a form action until the action
  * finishes, so the button stayed clickable (and un-dimmed) the whole time.
  */
-export default function SubmitButton({ children, pendingText, className, disabled, loading }: SubmitButtonProps) {
+export default function SubmitButton({ children, pendingText, className, variant, size, disabled, loading }: SubmitButtonProps) {
   const { pending } = useFormStatus();
   const busy = pending || !!loading;
   return (
-    <button
+    <Button
       type="submit"
+      variant={variant}
+      size={size}
       disabled={busy || disabled}
       aria-busy={busy}
-      className={`${className} disabled:hover:translate-y-0 disabled:hover:shadow-none`}
+      className={cn('w-full', className)}
     >
       {busy ? pendingText : children}
-    </button>
+    </Button>
   );
 }

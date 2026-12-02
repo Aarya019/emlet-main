@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 
 type PasswordInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>;
 
@@ -10,7 +12,7 @@ export default function PasswordInput({ className = '', ...props }: PasswordInpu
 
   return (
     <div className="relative">
-      <input {...props} type={visible ? 'text' : 'password'} className={`${className} pr-12`} />
+      <Input {...props} type={visible ? 'text' : 'password'} className={cn(className, 'pr-12')} />
       <button
         type="button"
         onClick={() => setVisible(v => !v)}

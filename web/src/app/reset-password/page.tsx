@@ -6,6 +6,7 @@ import PasswordInput from '@/components/PasswordInput';
 import { useState } from 'react';
 import AuthBackground from '@/components/AuthBackground';
 import ThemeToggle from '@/components/ThemeToggle';
+import { Label } from '@/components/ui/label';
 
 export default function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
@@ -85,36 +86,34 @@ export default function ResetPasswordPage() {
           ) : (
             <form action={handleSubmit} className="space-y-5">
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-white mb-2">
+                <Label htmlFor="password" className="mb-2">
                   New password
-                </label>
+                </Label>
                 <PasswordInput
                   id="password"
                   name="password"
                   autoComplete="new-password"
                   required
                   minLength={8}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
                   placeholder="••••••••"
                 />
               </div>
 
               <div>
-                <label htmlFor="confirm-password" className="block text-sm font-medium text-white mb-2">
+                <Label htmlFor="confirm-password" className="mb-2">
                   Confirm new password
-                </label>
+                </Label>
                 <PasswordInput
                   id="confirm-password"
                   name="confirm-password"
                   autoComplete="new-password"
                   required
                   minLength={8}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
                   placeholder="••••••••"
                 />
               </div>
 
-              <SubmitButton loading={loading} pendingText="Updating..." className="w-full flex justify-center py-3 px-4 rounded-lg text-black bg-white font-medium hover:shadow-xl hover:shadow-white/20 hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">Update password</SubmitButton>
+              <SubmitButton loading={loading} pendingText="Updating...">Update password</SubmitButton>
             </form>
           )}
         </div>

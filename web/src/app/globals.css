@@ -144,6 +144,23 @@
   --color-grad-3: var(--grad-3);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* shadcn/ui's colour names, pointed at Emlet's existing tokens so shadcn components match both themes. */
+  --color-card: var(--surface);
+  --color-card-foreground: var(--color-white);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--color-white);
+  --color-primary-foreground: var(--on-primary);
+  --color-secondary: var(--surface-raised);
+  --color-secondary-foreground: var(--color-white);
+  --color-muted: var(--surface-raised);
+  --color-muted-foreground: color-mix(in oklab, var(--color-white) 65%, transparent);
+  --color-accent: var(--surface-raised);
+  --color-accent-foreground: var(--color-white);
+  --color-destructive: #dc2626;
+  --color-border: color-mix(in oklab, var(--color-white) 10%, transparent);
+  --color-input: color-mix(in oklab, var(--color-white) 20%, transparent);
+  --color-ring: var(--primary);
 }
 
 /* ═══════════════ Light theme only ═══════════════ */
@@ -560,4 +577,16 @@ html {
 
 .stagger-6 {
   animation-delay: 0.6s;
+}
+
+/* Magic UI: Animated Shiny Text (components/magicui/animated-shiny-text.tsx) */
+@theme inline {
+  --animate-shiny-text: shiny-text 8s infinite;
+}
+@keyframes shiny-text {
+  0%, 90%, 100% { background-position: calc(-100% - var(--shiny-width)) 0; }
+  30%, 60% { background-position: calc(100% + var(--shiny-width)) 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-shiny-text { animation: none; }
 }
