@@ -14,7 +14,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { decrypt } from '@/lib/crypto/encrypt';
 import { getAdapter, ESP_SLUGS } from '@/lib/esp';
-import { getEmailGeneration } from '@/lib/db/queries';
+import { getEmailGeneration, getBrandProfile } from '@/lib/db/queries';
+import { generateEmailHtml } from '@/lib/email/renderer';
+import { localizeMergeTags } from '@/lib/esp/merge-tags';
 import type { EspSlug } from '@/lib/esp/types';
 
 export async function POST(request: NextRequest) {
@@ -73,6 +75,22 @@ export async function POST(request: NextRequest) {
   };
 
   const adapter = getAdapter(espSlug as EspSlug);
+
+  // Re-render from the saved blocks so emails saved before a renderer fix (such as
+  // the Outlook additions) go out with the current output. Falls back to the stored HTML.
+  let html: string = emailGen.html_code;
+  if (emailGen.content_json && typeof emailGen.content_json === 'object') {
+    try {
+      const brandProfile = emailGen.brand_profile_id
+        ? await getBrandProfile(emailGen.brand_profile_id, user.id)
+        : null;
+      ({ html } = await generateEmailHtml(emailGen.content_json, emailGen.design_style, brandProfile));
+    } catch (err) {
+      console.error('Re-render before push failed, pushing stored HTML:', err);
+    }
+  }
+  // Swap Emlet's neutral placeholders ({{unsubscribe_url}}, {{first_name}}) for this platform's own tags.
+  html = localizeMergeTags(html, espSlug as EspSlug);
   const emailName = emailGen.subject_line ?? `Emlet Email ${new Date().toLocaleDateString()}`;
 
   try {
@@ -80,7 +98,7 @@ export async function POST(request: NextRequest) {
     if (pushType === 'template') {
       result = await adapter.createTemplate(creds, {
         name: emailName,
-        html: emailGen.html_code,
+        html,
         fromName: fromName,
         fromEmail: fromEmail,
       });
@@ -89,7 +107,7 @@ export async function POST(request: NextRequest) {
         name: emailName,
         subject: emailGen.subject_line ?? emailName,
         previewText: emailGen.preview_text ?? undefined,
-        html: emailGen.html_code,
+        html,
         fromName: fromName,
         fromEmail: fromEmail,
         listId: listId,
