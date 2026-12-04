@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { ContentBlock } from '@/lib/content/blocks';
 import BlogInlineImage from './BlogInlineImage';
+import { Card } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 /** `[anchor text](/blog/some-post)` or `[anchor text](https://example.com)` inside a paragraph, list item or quote. */
 const LINK_PATTERN = /\[([^\]]+)\]\((\/[^)\s]*|https?:\/\/[^)\s]+)\)/g;
@@ -89,33 +91,33 @@ export default function BlogPostBody({ blocks }: { blocks: ContentBlock[] }) {
           case 'table':
             return (
               <figure key={i}>
-                <div className="overflow-x-auto rounded-xl border border-white/10">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="bg-white/5">
+                <Card className="not-prose gap-0 overflow-hidden py-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50 hover:bg-muted/50">
                         {block.headers.map((h, hi) => (
-                          <th
+                          <TableHead
                             key={hi}
-                            className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white/50"
+                            className="px-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                           >
                             {h}
-                          </th>
+                          </TableHead>
                         ))}
-                      </tr>
-                    </thead>
-                    <tbody>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {block.rows.map((row, ri) => (
-                        <tr key={ri} className="border-t border-white/8">
+                        <TableRow key={ri}>
                           {row.map((cell, ci) => (
-                            <td key={ci} className={`px-4 py-3 text-sm ${tableCellTone(cell)}`}>
+                            <TableCell key={ci} className={`whitespace-normal px-4 ${tableCellTone(cell)}`}>
                               {cell}
-                            </td>
+                            </TableCell>
                           ))}
-                        </tr>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
+                    </TableBody>
+                  </Table>
+                </Card>
                 {block.caption && (
                   <figcaption className="mt-2 text-center text-sm text-white/40">{block.caption}</figcaption>
                 )}

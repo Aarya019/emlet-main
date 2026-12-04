@@ -2,7 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import CopyButton from '@/components/tools/CopyButton';
-import { Field, Panel, buttonClass, inputClass, primaryButtonClass } from '@/components/tools/ui';
+import { Textarea } from '@/components/ui/textarea';
+import { Field, Panel, buttonClass, primaryButtonClass } from '@/components/tools/ui';
+import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   DEFAULT_SIGNATURE,
   FONT_STACKS,
@@ -26,7 +30,7 @@ export default function SignatureGenerator() {
 
   const text = (id: string, label: string, key: keyof SignatureInput, placeholder?: string, hint?: string) => (
     <Field label={label} htmlFor={id} hint={hint}>
-      <input id={id} className={inputClass} value={String(input[key])} onChange={(e) => set(key, e.target.value as never)} placeholder={placeholder} />
+      <Input id={id} value={String(input[key])} onChange={(e) => set(key, e.target.value as never)} placeholder={placeholder} />
     </Field>
   );
 
@@ -42,12 +46,12 @@ export default function SignatureGenerator() {
                 role="radio"
                 aria-checked={input.layout === l.id}
                 onClick={() => set('layout', l.id)}
-                className={`rounded-xl border p-3 text-left transition-colors ${
-                  input.layout === l.id ? 'border-primary-bright/70 bg-primary-bright/10' : 'border-white/15 hover:border-white/35'
+                className={`rounded-lg border bg-background p-3 text-left shadow-xs outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+                  input.layout === l.id ? 'border-primary ring-1 ring-primary bg-primary/[0.05]' : 'hover:bg-accent'
                 }`}
               >
                 <span className="block text-sm font-bold text-white">{l.label}</span>
-                <span className="mt-1 block text-xs leading-snug text-white/45">{l.hint}</span>
+                <span className="mt-1 block text-xs leading-snug text-muted-foreground">{l.hint}</span>
               </button>
             ))}
           </div>
@@ -80,13 +84,13 @@ export default function SignatureGenerator() {
             )}
             <div className="grid grid-cols-2 gap-4">
               <Field label="Shape" htmlFor="sg-shape">
-                <select id="sg-shape" className={inputClass} value={input.imageShape} onChange={(e) => set('imageShape', e.target.value as 'round' | 'square')}>
+                <NativeSelect id="sg-shape" value={input.imageShape} onChange={(e) => set('imageShape', e.target.value as 'round' | 'square')}>
                   <option value="round">Round</option>
                   <option value="square">Square</option>
-                </select>
+                </NativeSelect>
               </Field>
               <Field label={`Size: ${input.imageSize}px`} htmlFor="sg-size">
-                <input id="sg-size" type="range" min={48} max={140} step={4} value={input.imageSize} onChange={(e) => set('imageSize', Number(e.target.value))} className="w-full" />
+                <input id="sg-size" type="range" min={48} max={140} step={4} value={input.imageSize} onChange={(e) => set('imageSize', Number(e.target.value))} className="w-full accent-[var(--primary)]" />
               </Field>
             </div>
           </div>
@@ -104,28 +108,28 @@ export default function SignatureGenerator() {
         <Panel title="Style">
           <div className="grid grid-cols-2 gap-4">
             <Field label="Font" htmlFor="sg-font">
-              <select id="sg-font" className={inputClass} value={input.font} onChange={(e) => set('font', e.target.value as SignatureFont)}>
+              <NativeSelect id="sg-font" value={input.font} onChange={(e) => set('font', e.target.value as SignatureFont)}>
                 {(Object.keys(FONT_STACKS) as SignatureFont[]).map((f) => (
                   <option key={f} value={f}>{FONT_STACKS[f].label}</option>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="Text size" htmlFor="sg-fontsize">
-              <select id="sg-fontsize" className={inputClass} value={input.fontSize} onChange={(e) => set('fontSize', Number(e.target.value))}>
+              <NativeSelect id="sg-fontsize" value={input.fontSize} onChange={(e) => set('fontSize', Number(e.target.value))}>
                 {[12, 13, 14, 15, 16].map((n) => (
                   <option key={n} value={n}>{n}px</option>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="Accent colour" htmlFor="sg-accent">
-              <input id="sg-accent" type="color" value={input.accentColor} onChange={(e) => set('accentColor', e.target.value)} className="h-9 w-full cursor-pointer rounded border border-white/15 bg-transparent p-0.5" />
+              <input id="sg-accent" type="color" value={input.accentColor} onChange={(e) => set('accentColor', e.target.value)} className="h-9 w-full cursor-pointer rounded-md border border-input bg-background p-0.5 shadow-xs" />
             </Field>
             <Field label="Text colour" htmlFor="sg-ink">
-              <input id="sg-ink" type="color" value={input.textColor} onChange={(e) => set('textColor', e.target.value)} className="h-9 w-full cursor-pointer rounded border border-white/15 bg-transparent p-0.5" />
+              <input id="sg-ink" type="color" value={input.textColor} onChange={(e) => set('textColor', e.target.value)} className="h-9 w-full cursor-pointer rounded-md border border-input bg-background p-0.5 shadow-xs" />
             </Field>
           </div>
           <label className="mt-5 flex items-start gap-2 text-sm text-white/60">
-            <input type="checkbox" className="mt-1" checked={input.attribution} onChange={(e) => set('attribution', e.target.checked)} />
+            <Checkbox checked={input.attribution} onCheckedChange={(v) => set('attribution', v)} className="mt-0.5" />
             <span>Add a small &ldquo;Made with Emlet&rdquo; link. Untick it any time, it is just a way of saying thanks.</span>
           </label>
         </Panel>
@@ -165,13 +169,13 @@ export default function SignatureGenerator() {
           </ol>
           <details className="mt-4">
             <summary className="cursor-pointer text-sm font-semibold text-white/70 hover:text-white">Show the HTML</summary>
-            <textarea
+            <Textarea
               readOnly
               aria-label="Signature HTML"
               value={output.html}
               rows={10}
               onFocus={(e) => e.currentTarget.select()}
-              className="mt-3 w-full resize-y rounded-lg border border-white/15 bg-black/50 p-3 font-mono text-xs leading-relaxed text-white/75 outline-none focus:border-primary-bright/60"
+              className="mt-3 field-sizing-fixed resize-y font-mono text-xs leading-relaxed md:text-xs"
             />
           </details>
         </Panel>

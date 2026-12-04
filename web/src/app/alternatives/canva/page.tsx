@@ -7,6 +7,9 @@ import ComparisonTable from '@/components/ComparisonTable';
 import WinCards from '@/components/WinCards';
 import { ALTERNATIVES } from '@/lib/content/alternatives';
 import { absoluteUrl, titleTag } from '@/lib/seo';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ArrowLeftIcon } from '@/components/ui/icons';
 
 const alt = ALTERNATIVES.find((a) => a.slug === 'canva')!;
 
@@ -40,12 +43,15 @@ export default function CanvaAlternativePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <Link href="/alternatives" className="text-sm text-white/40 hover:text-white transition-colors mb-8 inline-block">
-        ← Back to comparisons
-      </Link>
+      <Button asChild variant="ghost" size="sm" className="mb-8 -ml-3 text-muted-foreground">
+        <Link href="/alternatives">
+          <ArrowLeftIcon />
+          Back to comparisons
+        </Link>
+      </Button>
 
       <div className="mb-8">
-        <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Emlet vs Canva</p>
+        <Badge variant="outline" className="mb-4 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">Emlet vs Canva</Badge>
         <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-4 leading-tight">{alt.title}</h1>
       </div>
 

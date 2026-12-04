@@ -2,6 +2,9 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import MarketingLayout from '@/components/MarketingLayout';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { ArrowRightIcon } from '@/components/ui/icons';
 import { TOOLS, toolUrl } from '@/lib/content/tools';
 import { SITE_URL } from '@/lib/content/templates';
 
@@ -20,7 +23,7 @@ export default function ToolsHubPage() {
   return (
     <MarketingLayout contentClassName="max-w-5xl">
       <div className="mb-12">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary/60">Tools</p>
+        <Badge variant="outline" className="mb-4 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">Free tools</Badge>
         <h1 className="mb-4 text-4xl font-black tracking-tight sm:text-5xl">Small tools that make email less annoying</h1>
         <p className="max-w-2xl text-lg text-white/50">
           No signup, no limits. Everything runs in your browser, so what you type stays with you.
@@ -29,14 +32,15 @@ export default function ToolsHubPage() {
 
       <div className="grid gap-5 sm:grid-cols-2">
         {TOOLS.map((tool) => (
-          <Link
-            key={tool.slug}
-            href={toolUrl(tool.slug)}
-            className="group rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition-colors hover:border-white/30"
-          >
-            <h2 className="mb-2 text-xl font-black tracking-tight text-white transition-colors group-hover:text-primary">{tool.name}</h2>
-            <p className="leading-relaxed text-white/50">{tool.tagline}</p>
-            <p className="mt-4 text-sm font-semibold text-primary">Open the tool →</p>
+          <Link key={tool.slug} href={toolUrl(tool.slug)} className="group rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <Card className="h-full gap-0 p-6 transition-all group-hover:-translate-y-0.5 group-hover:border-primary-bright/40 group-hover:shadow-md">
+              <h2 className="mb-2 text-xl font-semibold tracking-tight text-white transition-colors group-hover:text-primary">{tool.name}</h2>
+              <p className="leading-relaxed text-muted-foreground">{tool.tagline}</p>
+              <p className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">
+                Open the tool
+                <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
+              </p>
+            </Card>
           </Link>
         ))}
       </div>

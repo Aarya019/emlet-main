@@ -1,3 +1,8 @@
+import { Card } from '@/components/ui/card';
+import { CheckIcon } from '@/components/ui/icons';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+
 export interface ComparisonRow {
   feature: string;
   emlet: string;
@@ -6,38 +11,30 @@ export interface ComparisonRow {
   emletWins?: boolean;
 }
 
-function Check() {
-  return (
-    <svg className="w-4 h-4 text-primary inline-block mr-1.5 -mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-    </svg>
-  );
-}
-
 export default function ComparisonTable({ competitor, rows }: { competitor: string; rows: ComparisonRow[] }) {
   return (
-    <div className="overflow-x-auto -mx-2 sm:mx-0 my-8 rounded-xl border border-white/10">
-      <table className="w-full text-sm border-collapse min-w-[560px]">
-        <thead>
-          <tr className="border-b border-white/10">
-            <th className="text-left py-3 px-4 text-white/40 font-medium bg-white/[0.03]">Feature</th>
-            <th className="text-left py-3 px-4 text-primary font-bold bg-primary-bright/[0.08]">Emlet</th>
-            <th className="text-left py-3 px-4 text-white/60 font-bold bg-white/[0.03]">{competitor}</th>
-          </tr>
-        </thead>
-        <tbody>
+    <Card className="not-prose -mx-2 my-8 gap-0 overflow-hidden py-0 sm:mx-0">
+      <Table className="min-w-[560px]">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="bg-muted/50 px-4 text-muted-foreground">Feature</TableHead>
+            <TableHead className="bg-primary/[0.06] px-4 font-bold text-primary">Emlet</TableHead>
+            <TableHead className="bg-muted/50 px-4 font-bold text-foreground/70">{competitor}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row) => (
-            <tr key={row.feature} className="border-b border-white/5 last:border-0">
-              <td className="py-3 px-4 text-white/50 align-top">{row.feature}</td>
-              <td className={`py-3 px-4 align-top bg-primary-bright/[0.04] ${row.emletWins ? 'text-white font-semibold' : 'text-white'}`}>
-                {row.emletWins && <Check />}
+            <TableRow key={row.feature}>
+              <TableCell className="whitespace-normal px-4 align-top text-muted-foreground">{row.feature}</TableCell>
+              <TableCell className={cn('whitespace-normal bg-primary/[0.03] px-4 align-top text-foreground', row.emletWins && 'font-semibold')}>
+                {row.emletWins && <CheckIcon className="-mt-0.5 mr-1.5 inline-block size-4 text-primary" />}
                 {row.emlet}
-              </td>
-              <td className="py-3 px-4 text-white/60 align-top">{row.competitor}</td>
-            </tr>
+              </TableCell>
+              <TableCell className="whitespace-normal px-4 align-top text-foreground/70">{row.competitor}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </Card>
   );
 }

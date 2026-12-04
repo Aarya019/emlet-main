@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
 import { loadPoll, pollCookieName } from '@/lib/poll/server';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +38,7 @@ export default async function PollPage({
 
   const shell = (children: React.ReactNode) => (
     <main className="flex min-h-screen items-center justify-center bg-black px-4 py-16 text-white">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-7 shadow-sm">{children}</div>
+      <Card className="w-full max-w-md gap-0 p-7">{children}</Card>
     </main>
   );
 
@@ -44,7 +46,7 @@ export default async function PollPage({
     return shell(
       <>
         <h1 className="text-xl font-bold">This poll isn’t open</h1>
-        <p className="mt-2 text-sm text-white/60">The email it came from may have been changed or deleted.</p>
+        <p className="mt-2 text-sm text-muted-foreground">The email it came from may have been changed or deleted.</p>
       </>,
     );
   }
@@ -72,18 +74,18 @@ export default async function PollPage({
           <fieldset className="space-y-2.5">
             <legend className="sr-only">{poll.question}</legend>
             {poll.options.map((label, i) => (
-              <label key={i} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/15 px-4 py-3 text-sm font-medium transition-colors hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary-bright/[0.06]">
+              <label key={i} className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-4 py-3 shadow-xs text-sm font-medium transition-colors hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary-bright/[0.06]">
                 <input type="radio" name="option" value={i} defaultChecked={String(i) === o} required className="accent-[var(--primary)]" />
                 {label}
               </label>
             ))}
           </fieldset>
-          <button type="submit" className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90">
+          <Button type="submit" size="lg" className="mt-3 w-full">
             Send my answer
-          </button>
+          </Button>
         </form>
       )}
-      <p className="mt-6 text-center text-xs text-white/50">
+      <p className="mt-6 text-center text-xs text-muted-foreground">
         Poll by <a href="/" className="underline underline-offset-2 hover:text-white">Emlet</a>
       </p>
     </>,

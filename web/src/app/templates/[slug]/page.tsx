@@ -16,6 +16,9 @@ import {
   type PreviewSize,
 } from '@/lib/content/templates';
 import sizes from '@/lib/content/template-preview-sizes.json';
+import { Button } from '@/components/ui/button';
+import { ArrowLeftIcon } from '@/components/ui/icons';
+import { Card } from '@/components/ui/card';
 
 const previewSizes = sizes as Record<string, PreviewSize>;
 
@@ -84,9 +87,12 @@ export default async function TemplatePage({ params }: { params: Promise<{ slug:
     <MarketingLayout contentClassName="max-w-6xl">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      <Link href="/templates" className="mb-8 inline-block text-sm text-white/40 transition-colors hover:text-white">
-        ← All templates
-      </Link>
+      <Button asChild variant="ghost" size="sm" className="mb-8 -ml-3 text-muted-foreground">
+        <Link href="/templates">
+          <ArrowLeftIcon />
+          All templates
+        </Link>
+      </Button>
 
       <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-14">
         <div className="min-w-0">
@@ -114,14 +120,16 @@ export default async function TemplatePage({ params }: { params: Promise<{ slug:
             <UseTemplateButton slug={slug} />
           </div>
 
-          <dl className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5 text-sm">
+          <Card className="gap-0 p-5 text-sm">
+          <dl className="space-y-3">
             {details.map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4">
-                <dt className="text-white/40">{label}</dt>
+                <dt className="text-muted-foreground">{label}</dt>
                 <dd className="text-right font-medium text-white">{value}</dd>
               </div>
             ))}
           </dl>
+          </Card>
 
           <section>
             <h2 className="mb-2 text-sm font-bold text-white">When to send it</h2>
@@ -141,7 +149,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ slug:
             <h2 className="mb-2 text-sm font-bold text-white">Subject line ideas</h2>
             <ul className="space-y-2 text-sm text-white/60">
               {meta.subjectIdeas.map((s) => (
-                <li key={s} className="rounded-lg border border-white/10 px-3 py-2">{s}</li>
+                <li key={s} className="rounded-lg border bg-card px-3 py-2 shadow-xs">{s}</li>
               ))}
             </ul>
             <p className="mt-3 text-xs text-white/30">Its own subject: {email.subject}</p>

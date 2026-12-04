@@ -4,6 +4,9 @@ import TocSidebar from './TocSidebar';
 import ThemeToggle from '@/components/ThemeToggle';
 import { BLOG_POSTS } from '@/lib/content/posts';
 import { absoluteUrl } from '@/lib/seo';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 const post = BLOG_POSTS.find((p) => p.slug === 'email-fonts-guide')!;
 
@@ -70,9 +73,9 @@ function Code({ children }: { children: string }) {
 
 function CodeBlock({ children, label }: { children: string; label?: string }) {
   return (
-    <div className="my-6 rounded-xl overflow-hidden border border-white/10">
+    <div className="my-6 rounded-xl overflow-hidden border shadow-sm">
       {label && (
-        <div className="bg-white/5 border-b border-white/10 px-4 py-2 text-xs text-white/40 font-mono">
+        <div className="bg-muted border-b px-4 py-2 text-xs text-muted-foreground font-mono">
           {label}
         </div>
       )}
@@ -169,12 +172,12 @@ export default function EmailFontsGuide() {
           </nav>
           <div className="flex items-center justify-end gap-3">
             <ThemeToggle size="sm" />
-            <Link href="/sign-in" className="rounded-full border border-white/20 px-4 py-1.5 text-sm text-white transition-all hover:border-primary hover:text-primary">
-              Sign in
-            </Link>
-            <Link href="/sign-up" className="hidden sm:block rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px">
-              Get started free
-            </Link>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/sign-in">Sign in</Link>
+            </Button>
+            <Button asChild size="sm" className="hidden sm:inline-flex">
+              <Link href="/sign-up">Get started free</Link>
+            </Button>
           </div>
         </div>
       </header>
@@ -197,9 +200,7 @@ export default function EmailFontsGuide() {
 
           {/* Title block */}
           <div className="mb-10">
-            <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-4">
-              Design, 12 min read
-            </p>
+            <Badge variant="outline" className="mb-4 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">Design, 12 min read</Badge>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.05] mb-6">
               The Ultimate Guide to Email Fonts
             </h1>
@@ -274,7 +275,7 @@ export default function EmailFontsGuide() {
           </P>
 
           <H3>Sans-serif</H3>
-          <div className="overflow-x-auto rounded-xl border border-white/10 mb-6">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-sm mb-6">
             <table className="w-full">
               <thead>
                 <TableRow header cells={['Font', 'Best for', 'Notes']} />
@@ -291,7 +292,7 @@ export default function EmailFontsGuide() {
           </div>
 
           <H3>Serif</H3>
-          <div className="overflow-x-auto rounded-xl border border-white/10 mb-6">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-sm mb-6">
             <table className="w-full">
               <thead>
                 <TableRow header cells={['Font', 'Best for', 'Notes']} />
@@ -305,7 +306,7 @@ export default function EmailFontsGuide() {
           </div>
 
           <H3>Monospace</H3>
-          <div className="overflow-x-auto rounded-xl border border-white/10 mb-6">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-sm mb-6">
             <table className="w-full">
               <thead>
                 <TableRow header cells={['Font', 'Best for', 'Notes']} />
@@ -410,7 +411,7 @@ export default function EmailFontsGuide() {
             which silently fall back, determines how much you invest in custom font polish.
           </P>
 
-          <div className="overflow-x-auto rounded-xl border border-white/10 mb-6">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-sm mb-6">
             <table className="w-full">
               <thead>
                 <TableRow header cells={['Email client', 'Market share*', '@font-face', 'Google Fonts <link>', 'Notes']} />
@@ -571,7 +572,7 @@ export default function EmailFontsGuide() {
           </P>
 
           <H3>Recommended sizes</H3>
-          <div className="overflow-x-auto rounded-xl border border-white/10 mb-6">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-sm mb-6">
             <table className="w-full">
               <thead>
                 <TableRow header cells={['Element', 'Minimum', 'Recommended', 'Notes']} />
@@ -600,7 +601,7 @@ export default function EmailFontsGuide() {
             Line height is the single most impactful readability setting and is routinely under-used
             in email. Tight line height feels dense and exhausting; too loose feels disconnected.
           </P>
-          <div className="overflow-x-auto rounded-xl border border-white/10 mb-6">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-sm mb-6">
             <table className="w-full">
               <thead>
                 <TableRow header cells={['Element', 'Value', 'Reasoning']} />
@@ -782,11 +783,11 @@ export default function EmailFontsGuide() {
           {/* ── 10 ── */}
           <H2 id="cheat-sheet">Quick-reference cheat sheet</H2>
 
-          <div className="rounded-2xl border border-white/10 bg-white/3 overflow-hidden mb-10">
-            <div className="bg-white/5 px-5 py-3 border-b border-white/10">
-              <p className="text-xs font-bold uppercase tracking-widest text-white/40">Email Font Cheat Sheet</p>
+          <Card className="gap-0 overflow-hidden py-0 mb-10">
+            <div className="bg-muted/60 px-5 py-3 border-b">
+              <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Email Font Cheat Sheet</p>
             </div>
-            <div className="divide-y divide-white/8">
+            <div className="divide-y">
               {[
                 { label: 'Safest sans-serif font', value: 'Arial / Helvetica' },
                 { label: 'Safest serif font', value: 'Georgia' },
@@ -804,39 +805,33 @@ export default function EmailFontsGuide() {
                 { label: 'Gmail 102 KB clipping limit', value: 'Keep HTML under 96 KB to be safe' },
               ].map(({ label, value }) => (
                 <div key={label} className="flex flex-col sm:flex-row sm:items-start px-5 py-3.5 gap-1.5 sm:gap-4">
-                  <span className="text-xs text-white/40 sm:w-56 flex-shrink-0">{label}</span>
+                  <span className="text-xs text-muted-foreground sm:w-56 flex-shrink-0">{label}</span>
                   <span className="text-sm text-white/80 font-mono">{value}</span>
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
 
           {/* CTA */}
-          <div className="rounded-2xl bg-gradient-to-br from-white/8 to-white/3 border border-white/10 p-8 text-center mt-12">
-            <p className="text-xs font-bold uppercase tracking-widest text-primary/60 mb-3">Put it into practice</p>
+          <Card className="items-center gap-0 border-primary/20 bg-gradient-to-b from-primary/[0.05] to-transparent p-8 text-center mt-12">
+            <Badge variant="outline" className="mb-3 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">Put it into practice</Badge>
             <h2 className="text-2xl sm:text-3xl font-black mb-3">
               Ship better-looking emails. Starting now.
             </h2>
-            <p className="text-white/50 mb-6 max-w-md mx-auto leading-relaxed">
+            <p className="text-muted-foreground mb-6 max-w-md mx-auto leading-relaxed">
               Emlet applies all of these font-stack best practices automatically. Every email it
               generates uses proper fallback stacks, correct sizing, and tested line-heights across
               Gmail, Outlook, and Apple Mail.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Link
-                href="/sign-up"
-                className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px"
-              >
-                Generate a free email
-              </Link>
-              <Link
-                href="/blog"
-                className="rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-white/70 transition-all hover:border-white/40 hover:text-white"
-              >
-                More articles
-              </Link>
+              <Button asChild size="lg">
+                <Link href="/sign-up">Generate a free email</Link>
+              </Button>
+              <Button asChild size="lg" variant="outline">
+                <Link href="/blog">More articles</Link>
+              </Button>
             </div>
-          </div>
+          </Card>
 
         </article>
 
