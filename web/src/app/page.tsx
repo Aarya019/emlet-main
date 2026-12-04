@@ -11,6 +11,9 @@ import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { BlurFade } from '@/components/magicui/blur-fade';
 import { DotField } from '@/components/magicui/dot-field';
+import { Marquee } from '@/components/magicui/marquee';
+import { MagicCard } from '@/components/magicui/magic-card';
+import { DotPattern } from '@/components/magicui/dot-pattern';
 import type { User } from '@supabase/supabase-js';
 import type { PlanType } from '@/lib/db/types';
 import { SHOW_TEMPLATES_IN_NAV } from '@/lib/content/templates';
@@ -50,19 +53,19 @@ const FEATURES = [
   { title: 'Converts, not just looks good', desc: 'AI-written copy engineered to drive clicks, opens, and revenue. Not just pretty words.' },
   { title: '8 design styles', desc: 'Minimalist, editorial, retro, brutalist, cyberpunk and more, all optimised for inboxes.' },
   { title: 'Block-based editor', desc: 'Hero, CTA, testimonial, stats: every block fully editable without touching code.' },
-  { title: 'Inbox-perfect rendering', desc: 'Production HTML that renders perfectly in Gmail, Outlook, and Apple Mail.' },
-  { title: 'Export anywhere', desc: 'One-click HTML export that works with Mailchimp, SendGrid, Resend, or any ESP.' },
+  { title: 'Inbox-ready rendering', desc: 'Production HTML built for Gmail, Outlook, and Apple Mail, with fixes for Outlook’s quirks.' },
+  { title: 'Publish or export', desc: 'Push straight to Klaviyo, Mailchimp, Brevo, or MailerLite, or export HTML for any other email tool.' },
   { title: 'Brand profiles', desc: 'Save your colors, voice & logo. Every email stays on-brand, every time.' },
 ];
 
 const FAQS = [
   { q: 'How does Emlet generate emails?', a: "You describe your campaign in plain English. Emlet's AI writes the copy, selects a layout, applies your brand colors, and outputs production-ready HTML and TSX, all in seconds." },
-  { q: 'What email platforms does Emlet work with?', a: 'Any platform that accepts HTML. Export your email and drop it straight into Mailchimp, SendGrid, Resend, ConvertKit, HubSpot, or any other ESP.' },
+  { q: 'What email platforms does Emlet work with?', a: 'Connect Klaviyo, Mailchimp, Brevo, or MailerLite and publish your email there in one click. For any other platform that accepts HTML, like SendGrid, ConvertKit, or HubSpot, export the HTML and paste it in.' },
   { q: 'Do I need design or coding skills?', a: 'Not at all. Type what you want and Emlet handles the design and code. Every block is also editable in the visual editor. No code required.' },
   { q: 'What do I get for free?', a: "No credit card required: 5 AI actions every month — generate, AI-edit, or regenerate a block, split however you like — plus 3 test sends every month and 1 active brand profile. Upgrade to Professional ($29/mo) any time for unlimited use of all of it." },
   { q: 'Do unused trial actions roll over or reset?', a: "AI actions and test sends reset to their full amount at the start of each month — unused ones don't roll over. Your brand profile slot is a capacity of 1, not a one-time trial: delete your current one and you can immediately create another. Upgrading is what unlocks unlimited use of everything." },
   { q: 'Can I use my own brand colors and logo?', a: 'Yes. Create a Brand Profile with your colors, typography, and logo. Every email you generate automatically stays on-brand.' },
-  { q: 'Will my emails look right in every inbox?', a: 'Yes. Every email Emlet generates is production-ready HTML tested to render correctly in Gmail, Outlook, Apple Mail, and every major inbox.' },
+  { q: 'Will my emails look right in every inbox?', a: 'Every email is production-ready HTML built for Gmail, Outlook, Apple Mail, and other major inboxes, with extra fixes for Outlook’s older rendering engine. Send yourself a test email to check it before your campaign goes out.' },
   { q: 'Can I cancel anytime?', a: 'Yes. Manage or cancel your Professional subscription anytime from the billing portal. No long-term contract, no cancellation fee.' },
 ];
 
@@ -452,6 +455,22 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── Where your email goes (the email tools Emlet really publishes to) ─── */}
+      <section aria-label="Works with your email tool" className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 pb-14">
+        <p className="mb-4 text-center text-xs font-semibold uppercase tracking-widest text-white/50">
+          Publish in one click to
+        </p>
+        <div className="relative [mask-image:linear-gradient(to_right,transparent,black_15%,black_85%,transparent)]">
+          <Marquee pauseOnHover className="[--duration:28s] [--gap:3rem]">
+            {['Klaviyo', 'Mailchimp', 'Brevo', 'MailerLite', 'Any tool, via HTML export'].map((name) => (
+              <span key={name} className="whitespace-nowrap text-lg font-semibold tracking-tight text-white/45 sm:text-xl">
+                {name}
+              </span>
+            ))}
+          </Marquee>
+        </div>
+      </section>
+
       {/* ── Hero image (email editor screenshot) ──────────────────────────── */}
       <section className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pb-24">
         <div className="relative rounded-2xl border border-white/10 overflow-hidden shadow-2xl shadow-pure-black/60">
@@ -549,12 +568,15 @@ export default function Home() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {FEATURES.map((f, i) => (
             <BlurFade key={f.title} inView delay={0.05 * i} className="h-full">
-            <Card className="h-full">
-              <CardHeader>
-                <CardTitle>{f.title}</CardTitle>
-                <CardDescription className="leading-relaxed">{f.desc}</CardDescription>
-              </CardHeader>
-            </Card>
+            {/* Magic Card: a spotlight follows the cursor across the card, like the dots in the hero. */}
+            <MagicCard className="h-full shadow-sm">
+              <Card className="h-full border-0 bg-transparent shadow-none">
+                <CardHeader>
+                  <CardTitle>{f.title}</CardTitle>
+                  <CardDescription className="leading-relaxed">{f.desc}</CardDescription>
+                </CardHeader>
+              </Card>
+            </MagicCard>
             </BlurFade>
           ))}
         </div>
@@ -663,6 +685,36 @@ export default function Home() {
         )}
       </section>
 
+      {/* ── Your data (each point is from the privacy policy; keep them in step) ── */}
+      <section aria-labelledby="your-data" className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 py-16">
+        <div className="text-center mb-10">
+          <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Your data</p>
+          <h2 id="your-data" className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white">
+            Your emails stay yours
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {[
+            { title: 'Never used to train AI', desc: 'Your prompts and emails are not used to train AI models, ours or our providers’.' },
+            { title: 'We never see your card', desc: 'Payments run through Paddle, our merchant of record. Your card details never touch Emlet.' },
+            { title: 'You stay in control', desc: 'Emlet designs your emails; your own email tool sends them. Export your HTML, or delete your account anytime.' },
+          ].map((item, i) => (
+            <BlurFade key={item.title} inView delay={0.05 * i} className="h-full">
+              <Card className="h-full">
+                <CardHeader>
+                  <CardTitle>{item.title}</CardTitle>
+                  <CardDescription className="leading-relaxed">{item.desc}</CardDescription>
+                </CardHeader>
+              </Card>
+            </BlurFade>
+          ))}
+        </div>
+        <p className="mt-6 text-center text-sm text-white/50">
+          Details in our{' '}
+          <a href="/privacy" className="underline underline-offset-2 hover:text-white">privacy policy</a>.
+        </p>
+      </section>
+
       {/* ── About + FAQ ────────────────────────────────────────────────────── */}
       <section className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 py-20 md:py-28">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16">
@@ -723,6 +775,7 @@ export default function Home() {
       <section className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 py-20 text-center">
         <div className="rounded-3xl border border-white/10 bg-white/[0.02] px-8 py-16 relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-br from-primary-bright/5 via-transparent to-brand-lime-bright/5 pointer-events-none" />
+          <DotPattern className="fill-white/15 [mask-image:radial-gradient(320px_circle_at_center,black,transparent)]" />
           <h2 className="relative text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
             Start generating high converting<br />
             <span className="bg-gradient-to-r from-grad-1 to-grad-2 bg-clip-text text-transparent">marketing emails today</span>
