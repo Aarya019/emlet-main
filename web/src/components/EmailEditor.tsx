@@ -180,6 +180,13 @@ type PanelSide = keyof typeof PANEL_LIMITS;
 /** The canvas never gets narrower than this when the panels are widened (the email itself is 600px). */
 const MIN_CANVAS_WIDTH = 520;
 const PANEL_WIDTHS_KEY = 'emlet.editor.panelWidths';
+const ZOOM_KEY = 'emlet.editor.zoom';
+/** Canvas zoom levels for the desktop preview. */
+const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5];
+function stepZoom(z: number, dir: 1 | -1): number {
+  if (dir > 0) return ZOOM_STEPS.find(s => s > z + 0.001) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+  return [...ZOOM_STEPS].reverse().find(s => s < z - 0.001) ?? ZOOM_STEPS[0];
+}
 
 function clampPanel(side: PanelSide, w: number): number {
   const { min, max } = PANEL_LIMITS[side];
@@ -272,6 +279,10 @@ const EDITOR_SHORTCUTS: Array<[string[], string]> = [
   [['Esc'], 'Deselect'],
   [['Ctrl/⌘', 'Z'], 'Undo'],
   [['Ctrl/⌘', 'Shift', 'Z'], 'Redo'],
+  [['Ctrl/⌘', 'S'], 'Save'],
+  [['Ctrl/⌘', '+'], 'Zoom in'],
+  [['Ctrl/⌘', '−'], 'Zoom out'],
+  [['Ctrl/⌘', '0'], 'Zoom to 100%'],
   [['?'], 'Show these shortcuts'],
 ];
 
@@ -508,6 +519,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const panelDragRef = useRef<{ side: PanelSide; startX: number; startWidth: number } | null>(null);
   const panelWidthsLoadedRef = useRef(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const canvasRef = useRef<HTMLElement | null>(null);
   // Set when a selection comes from outside the canvas (Layers, a shortcut, a new block) so the canvas scrolls to it.
   const revealSelectionRef = useRef(false);
@@ -1184,7 +1196,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     var k = e.key;
     var mod = e.metaKey || e.ctrlKey;
     var wanted = k === 'Escape' || k === 'Delete' || k === 'Backspace' || k === 'ArrowUp' || k === 'ArrowDown' || k === '?' ||
-      (mod && (k === 'd' || k === 'D' || k === 'z' || k === 'Z'));
+      (mod && (k === 'd' || k === 'D' || k === 'z' || k === 'Z' || k === 's' || k === 'S' || k === '=' || k === '+' || k === '-' || k === '0'));
     if (!wanted) return;
     e.preventDefault();
     window.parent.postMessage({ type: 'em-key', key: k, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey }, '*');
@@ -1458,8 +1470,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     const iframe = iframeRef.current;
     if (!canvas || !iframe) return;
     const c = canvas.getBoundingClientRect();
-    const top = iframe.getBoundingClientRect().top - c.top + selRect.top;
-    if (top < 48 || top + Math.min(selRect.height, c.height / 2) > c.height - 24) {
+    const top = iframe.getBoundingClientRect().top - c.top + selRect.top * zoomRef.current;
+    if (top < 48 || top + Math.min(selRect.height * zoomRef.current, c.height / 2) > c.height - 24) {
       canvas.scrollTo({ top: Math.max(0, canvas.scrollTop + top - 96), behavior: 'smooth' });
     }
   }, [selRect]);
@@ -1471,6 +1483,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     const key = k.key;
     if (key === '?') { setShortcutsOpen(true); return true; }
     if (fromFrame && mod && key.toLowerCase() === 'z') { if (k.shiftKey) redo(); else undo(); return true; }
+    if (fromFrame && mod && key.toLowerCase() === 's') { void handleSaveRef.current(); return true; }
+    if (mod && !k.altKey && (key === '=' || key === '+')) { setZoom(z => stepZoom(z, 1)); return true; }
+    if (mod && !k.altKey && key === '-') { setZoom(z => stepZoom(z, -1)); return true; }
+    if (mod && !k.altKey && key === '0') { setZoom(1); return true; }
     const sel = selectedSectionRef.current;
     const count = editedEmailRef.current?.sections.length ?? 0;
     if (key === 'Escape') {
@@ -1800,6 +1816,33 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const aiEditLocked = isFreePlan && trialStatus!.creditsRemaining < 1;
   const regenerateLocked = isFreePlan && trialStatus!.creditsRemaining < 1;
   const testSendLocked = isFreePlan && trialStatus!.testSendCreditsRemaining < 1;
+
+  // Remembered canvas zoom.
+  const zoomRef = useRef(zoom);
+  const zoomLoadedRef = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(ZOOM_KEY));
+      if (ZOOM_STEPS.includes(saved)) setZoom(saved);
+    } catch { /* storage unavailable: stay at 100% */ }
+    zoomLoadedRef.current = true;
+  }, []);
+  useEffect(() => {
+    zoomRef.current = zoom;
+    if (!zoomLoadedRef.current) return;
+    try { localStorage.setItem(ZOOM_KEY, String(zoom)); } catch { /* not critical */ }
+  }, [zoom]);
+
+  // Ctrl/Cmd+S saves from anywhere on the page, fields included, instead of the browser's "Save page".
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 's' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      if (!e.repeat) void handleSaveRef.current();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   // Remembered panel widths, and the window width they're fitted to.
   useEffect(() => {
@@ -2437,7 +2480,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   ))}
                 </TabsList>
               </Tabs>
-              <GmailSizeMeter bytes={htmlStats.bytes} onShowClip={() => changeInboxSim('gmail')} />
+              <div className="flex items-center gap-2">
+                {previewMode === 'desktop' && (
+                  <div className="flex h-8 items-center rounded-md border border-white/10 bg-surface text-xs text-white/70" role="group" aria-label="Zoom">
+                    <button type="button" onClick={() => setZoom(z => stepZoom(z, -1))} disabled={zoom <= ZOOM_STEPS[0]}
+                      className="h-full px-2 hover:text-white disabled:opacity-40 cursor-pointer" aria-label="Zoom out" title="Zoom out (Ctrl/⌘ −)">−</button>
+                    <button type="button" onClick={() => setZoom(1)}
+                      className="h-full min-w-[3.25rem] border-x border-white/10 px-1.5 tabular-nums hover:text-white cursor-pointer" title="Zoom to 100% (Ctrl/⌘ 0)">
+                      {Math.round(zoom * 100)}%
+                    </button>
+                    <button type="button" onClick={() => setZoom(z => stepZoom(z, 1))} disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+                      className="h-full px-2 hover:text-white disabled:opacity-40 cursor-pointer" aria-label="Zoom in" title="Zoom in (Ctrl/⌘ +)">+</button>
+                  </div>
+                )}
+                <GmailSizeMeter bytes={htmlStats.bytes} onShowClip={() => changeInboxSim('gmail')} />
+              </div>
             </div>
             {inboxSim !== 'design' && (
               <p data-canvas-bg className="rounded-lg border border-white/10 bg-surface/90 px-3 py-2 text-xs leading-relaxed text-white/65 animate-in fade-in-0 slide-in-from-top-1 duration-200">
@@ -2468,7 +2525,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       {previewing && (
                         <div className="absolute inset-x-0 top-0 h-0.5 bg-primary/70 animate-pulse" role="progressbar" aria-label="Updating preview" />
                       )}
-                      <div className="mx-auto max-w-[720px] overflow-hidden rounded-xl border border-white/10 bg-surface shadow-lg">
+                      <div className="mx-auto max-w-[720px] overflow-hidden rounded-xl border border-white/10 bg-surface shadow-lg" style={zoom !== 1 ? { zoom } : undefined}>
                         <button
                           type="button"
                           onClick={openEmailSettings}
