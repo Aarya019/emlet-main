@@ -10,7 +10,7 @@ import StepVideo from '@/components/StepVideo';
 import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { BlurFade } from '@/components/magicui/blur-fade';
-import { DotField } from '@/components/magicui/dot-field';
+import { InteractiveGrid } from '@/components/magicui/interactive-grid';
 import { MagicCard } from '@/components/magicui/magic-card';
 import { DotPattern } from '@/components/magicui/dot-pattern';
 import { Ripple } from '@/components/magicui/ripple';
@@ -386,8 +386,8 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       <main>
       {/* ── Hero / Generator ───────────────────────────────────────────────── */}
       <section className="relative z-10 overflow-hidden">
-        {/* Dots that move aside as the cursor passes; they fade out toward the bottom so the hero runs into the page. */}
-        <DotField className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]" />
+        {/* A faint grid whose squares light up in orange under the cursor; it fades out toward the bottom so the hero runs into the page. */}
+        <InteractiveGrid className="absolute inset-0 [mask-image:radial-gradient(ellipse_90%_75%_at_50%_40%,black_45%,transparent)]" />
         {/* Soft orange rings breathing out from behind the headline. */}
         <Ripple className="-top-[8%]" />
         <div className="relative mx-auto flex h-[calc(100vh-var(--hero-offset,88px))] max-w-4xl items-center justify-center px-4 sm:px-6">
