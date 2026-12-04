@@ -74,7 +74,9 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: the theme script below sets data-theme on <html> before React hydrates it.
     // The script picks each page's theme before first paint; light is the CSS default, so no attribute is written here.
-    <html lang="en" suppressHydrationWarning>
+    // The font variables live on <html> because globals.css maps --font-sans and --font-heading on :root (which is <html>).
+    // On <body> they were out of reach there, so the browser fell back to a system font.
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${bricolage.variable} ${geistMono.variable}`}>
       <head>
         {/* Applies the saved theme (light by default) before first paint, so there is no flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
@@ -84,7 +86,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${inter.variable} ${bricolage.variable} ${geistMono.variable} antialiased`}
+        className="antialiased"
       >
         {children}
         <AuthErrorRedirect />
