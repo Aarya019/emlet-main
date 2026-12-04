@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { BrandProfile } from '@/lib/db/types';
 import { buildEmailPalette } from '@/lib/colors/palette';
+import { applyLayout, detectBusinessType, layoutPrompt, type BusinessType } from './email-layouts';
 
 // Shared Anthropic client — reused by analyze-brand/route.ts too.
 // Resolves ANTHROPIC_API_KEY from the environment automatically.
@@ -376,17 +377,25 @@ export async function generateEmailContent(
   brandProfile: BrandProfile | null,
   designStyle: string = 'minimalist'
 ): Promise<GeneratedEmail> {
-  const systemPrompt = buildSystemPrompt(brandProfile, designStyle);
+  const businessType = detectBusinessType(brandProfile, prompt);
+  const systemPrompt = buildSystemPrompt(brandProfile, designStyle, businessType);
   const userPrompt = `Generate an email for the following request:
 
 ${prompt}
 
 Remember to:
 - Use the brand voice and identity specified
-- Include appropriate sections (hero, content blocks, CTA, footer)
-- Make it engaging and conversion-focused
+- Pick one layout from the LAYOUT list, set "layout" to its id, and output exactly its blocks
+- Use only facts, prices, dates, quotes and numbers that the request or the brand gives; never invent them
 - Do NOT use emojis anywhere — not in subject lines, headings, body copy, or CTAs
 - Return ONLY valid JSON matching the schema — no markdown, no code fences, no explanation`;
+  const palette = buildEmailPalette(
+    brandProfile?.primary_color ?? '#5c5cf0',
+    brandProfile?.background_color ?? null,
+    brandProfile?.secondary_color ?? null,
+  );
+  const finish = (email: GeneratedEmail) =>
+    applyLayout(email, businessType, palette, { designStyle, brandBackground: brandProfile?.background_color ?? null });
 
   // Try primary model with up to 2 attempts (exponential backoff on 429/5xx/overloaded)
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -396,7 +405,7 @@ Remember to:
         console.log(`Retrying with ${MODEL_PRIMARY} (attempt ${attempt + 1}) after ${delay}ms...`);
         await new Promise(res => setTimeout(res, delay));
       }
-      return await tryGenerateWithModel(MODEL_PRIMARY, systemPrompt, userPrompt);
+      return finish(await tryGenerateWithModel(MODEL_PRIMARY, systemPrompt, userPrompt));
     } catch (error) {
       console.error(`Error with ${MODEL_PRIMARY} (attempt ${attempt + 1}):`, error);
       if (!isRetryableError(error) || attempt === 2) {
@@ -409,7 +418,7 @@ Remember to:
   // Fallback to fast/cheap model
   console.log(`Falling back to ${MODEL_FALLBACK}...`);
   try {
-    return await tryGenerateWithModel(MODEL_FALLBACK, systemPrompt, userPrompt);
+    return finish(await tryGenerateWithModel(MODEL_FALLBACK, systemPrompt, userPrompt));
   } catch (error) {
     console.error('Error generating email with Claude:', error);
     throw error instanceof Error ? error : new Error('Failed to generate email content');
@@ -419,19 +428,13 @@ Remember to:
 /**
  * Build system prompt with brand context and design style
  */
-function buildSystemPrompt(brandProfile: BrandProfile | null, designStyle: string): Anthropic.TextBlockParam[] {
+function buildSystemPrompt(brandProfile: BrandProfile | null, designStyle: string, businessType: BusinessType): Anthropic.TextBlockParam[] {
   const currentYear = new Date().getFullYear();
   const palette = buildEmailPalette(
     brandProfile?.primary_color ?? '#5c5cf0',
     brandProfile?.background_color ?? null,
     brandProfile?.secondary_color ?? null,
   );
-  // Randomized per request (not left to the model's own judgment) — the model was
-  // reliably defaulting to PHOTO HERO regardless of "vary this" instructions, so
-  // every email opened with the same "photo background + overlaid text" look. See
-  // the HERO TREATMENT rule below, which still lets the prompt override this when
-  // one treatment is clearly the better fit.
-  const heroHint = Math.random() < 0.5 ? 'PHOTO HERO (treatment a)' : 'GRADIENT HERO (treatment b)';
   const brandContext = brandProfile
     ? `
 BRAND PROFILE:
@@ -449,7 +452,7 @@ BRAND PERSONALIZATION INSTRUCTIONS:
 - Use the brand logo URL in the header section (logoUrl) and footer section (logoUrl) only. NEVER set the hero's imageUrl to the logo, and never use it as a gallery/image-text/image-block photo — the hero and every other photo slot must use imageKeyword/backgroundImageKeyword to fetch a real photo. The logo is a small mark, not a hero visual, and it already appears in the header directly above — repeating it large in the hero reads as a mistake, not a design choice.
 - Use primary color for main CTAs, headings, and key elements
 ${brandProfile.secondary_color ? '- Secondary color is available as the ACCENT role in the palette below — use it there, not as a raw standalone hex, so it stays contrast-checked and harmonious' : ''}
-${brandProfile.background_color ? `- Use background_color (${brandProfile.background_color}) for the email body background and light section backgrounds — keeps the email visually on-brand` : ''}
+${brandProfile.background_color ? `- The background_color (${brandProfile.background_color}) becomes the page colour automatically; don't set it on blocks yourself` : ''}
 ${brandProfile.website_url ? `- Set all CTA button URLs to ${brandProfile.website_url} (or relevant subpages like ${brandProfile.website_url}/pricing)` : '- Use # for button URLs'}
 - Maintain consistent brand voice (${brandProfile.brand_voice}) throughout all copy
 - Reference the brand name naturally in content
@@ -471,7 +474,7 @@ DESIGN STYLE (Simple):
 - No badges, pills, tags, icon containers, card borders, or drop shadows anywhere — copy and whitespace carry the whole design
 - Icons (when used) render as bare small glyphs with no colored box or border around them
 - Flat buttons: solid single-color fill, no shadow, no gradient, modest corner radius
-- Prefer a plain solid or very subtle gradient hero over a full-bleed photo hero — this style should almost never use a photo background; let the headline do the work
+- A plain hero on the page colour, with the photo above the text, never behind it; let the headline do the work
 - One accent color used sparingly (links, buttons only) — everything else stays black/white/gray
 - Left-aligned text throughout, including the hero — nothing centered like a marketing banner
 - Generous line-height (1.6-1.7) and generous section spacing instead of visual dividers or boxes
@@ -535,7 +538,7 @@ DESIGN STYLE (Cyberpunk):
 - Grid overlays and scan-line effects
 - Angular, sharp geometric shapes
 - High contrast with vibrant accents
-- Holographic gradient effects
+- Neon accents come from the style itself; don't add gradients
 - Tech/circuit board inspired decorative elements`,
 
     handwritten: `
@@ -612,22 +615,17 @@ COPYWRITING FRAMEWORKS (Use appropriate framework based on goal):
 4. FOMO (Fear of Missing Out):
    - Scarcity: Limited time, limited quantity
    - Urgency: Deadlines, countdowns
-   - Social proof: "Join 10,000+ customers"
+   - Social proof: only real reviews, names or numbers that the request or brand gives you
    - Exclusive access: "VIP members only"
 
 VARIETY GUIDELINES (CRITICAL - Make each email unique):
-- Vary headline styles: questions, statements, numbers, power words
-- Mix content structures: storytelling, data-driven, benefit-focused
-- Alternate CTA approaches: direct ("Buy Now"), curiosity ("Discover How"), value ("Get Started Free")
-- Change tone intensity: excited, empathetic, authoritative, playful
-- Vary section lengths: some short and punchy, others detailed
-- Use different emotional triggers: excitement, relief, curiosity, belonging, achievement
-- Vary the HERO treatment: photo background vs. gradient-only (see HERO TREATMENT rule below) — don't default to the same one every time
-- Vary feature-list presentation: grid layout vs. vertical list, icon bullets vs. numbered steps — pick based on whether the content is sequential (numbered) or parallel benefits (icons/grid)
+- Vary headline styles: questions, plain statements, the product or dish name itself
+- Alternate CTA approaches: direct ("Shop the drop", "Book a table"), curiosity ("See what's new"), value ("Claim 20% off")
+- Change tone intensity to fit the brand voice: warm, playful, calm, excited
 - Alternate imagePosition ("left"/"right") across multiple image-text sections in the same email
-- Vary which optional sections you include (gallery, quote, columns, code-block, testimonials vs. single testimonial) based on what actually fits the prompt's content — don't reuse the same section mix for every email of a given type
+- The structure itself comes from the LAYOUT you pick (see the LAYOUT section below), so vary the words and photos, not the block list
 
-ICONS: For every feature in feature-list, every stat in stats, and every column in columns, set BOTH fields:
+ICONS: When you use feature-list, stats or columns, set BOTH fields for every feature, stat and column:
 - "icon": an emoji fallback (renders in basic clients)
 - "iconName": a Phosphor Icons name (renders as a crisp SVG in modern clients)
 Valid Phosphor icon names are lowercase kebab-case, e.g.: rocket, check-circle, lightning, chart-bar, users, shield-check, clock, star, arrow-right, code, globe, lock, chat-circle, gear, trophy, chart-line-up, currency-dollar, envelope, bell, image-square, device-mobile, hand-heart, leaf, magnifying-glass, paint-brush, person, planet, plug, question, sparkle, tag, target, thumbs-up, timer, translate, vault, warning, wifi-high, wrench
@@ -644,16 +642,16 @@ IMAGE KEYWORD RULES (non-negotiable):
 3. Include human subjects when the section is about people, results, community, or testimonials.
 4. backgroundImageKeyword must describe wide-angle atmospheric scenes: landscapes, architecture, cityscapes, or abstract textures with strong perspective — NOT close-up portraits.
 5. MINIMUM TWO IMAGES PER EMAIL — every email must contain at least two real photographic images total, counted across all sections' imageKeyword, backgroundImageKeyword, and gallery/image-block image entries (a single gallery/image-block section with 2+ images satisfies this on its own). A sparse or text-only email reads as unfinished.
-   - If the HERO TREATMENT rule or the chosen design style calls for a gradient/photo-free hero, add both images elsewhere instead — two image-text sections, or one gallery/image-block section with 2+ images, are the lightest-touch options and fit even the quietest styles (Simple, Minimalist).
-   - For a MINIMAL-length email (normally just header + hero + footer), still make room for two images: give the hero a photo (backgroundImageKeyword) AND add one compact image-text section (or a 2-image gallery) rather than staying at header+hero+footer only.
+   - Product cards count: each product's keyword is a photo, so a hero photo plus a product block is plenty.
+   - For a short email, give the hero a photo (imageKeyword) and keep the product or gallery block from the layout.
    - Never end up with fewer than two imageKeyword/backgroundImageKeyword/gallery/image-block values across the sections array.
 
 COPY QUALITY RULES (non-negotiable):
-1. Use SPECIFIC numbers, percentages, and timeframes — never vague claims. Write "Reduce churn by 34%" not "reduce churn significantly".
-2. Every hero heading must be outcome-focused and under 8 words.
-3. Every content section intro must open with a compelling hook — a surprising fact, bold claim, or direct benefit statement.
-4. Every CTA button must use a value-verb: "Start Free Trial", "Claim Your Discount", "See Live Demo", "Get Instant Access" — never just "Click Here" or "Learn More" alone.
-5. eyebrow labels must be 2–4 words: "New Release", "Case Study", "Limited Offer", "Just Launched", "Behind The Scenes".
+1. Be concrete: name the actual product, dish, event, date, time and price. Use ONLY the facts, prices, dates, numbers, reviews and quotes that the request or the brand gives you. NEVER invent statistics, customer counts, percentages, ratings, results, reviews, testimonials or quotes; if you don't have one, leave that block out.
+2. Every hero heading is plain, specific and under 8 words ("New linen aprons are here", "Pumpkin bread is back").
+3. Write like the owner of a small business talking to a regular: warm, short sentences, no corporate or startup words ("leverage", "unlock", "transform", "seamless", "next level", "game-changer").
+4. Every CTA button says what happens: "Shop new arrivals", "Book a table", "See the menu", "Claim 20% off" — never just "Click Here" or "Learn More" alone.
+5. eyebrow labels, when used, are 2–4 words: "Just in", "This week", "Back in stock", "Limited offer".
 6. Avoid spam-filter trigger language: no ALL-CAPS words, no excessive punctuation (!!!, ???), and avoid overused spam-flagged phrases ("FREE!!!", "Act now!!!", "100% guaranteed", "Click here", "Earn $$$", "Risk-free"). Urgency and offers are fine — write them like a real marketer, not a spam email.
 
 FONT VARIANT — pick the pairing that best fits the email topic and brand personality. Output a "fontVariant" number (0–3) in the root JSON object.
@@ -668,19 +666,17 @@ Return a JSON object with this exact structure:
   "previewText": "Preview text shown in inbox (80-100 characters)",
   "emailType": "promotional|newsletter|educational|transactional|other",
   "fontVariant": 0,
+  "layout": "shop-new-arrivals",
   "sections": [
     {
       "type": "hero",
-      "eyebrow": "New Release",
-      "heading": "Outcome-focused headline under 8 words",
-      "intro": "A compelling 1-2 sentence hook that states the core benefit or insight directly.",
-      "subheading": "Supporting detail that reinforces the heading value prop.",
-      "backgroundImageKeyword": "aerial city highway lights night long exposure",
-      "textColor": "#ffffff",
-      "buttonText": "Start Free Trial",
-      "buttonUrl": "#",
-      "secondaryButtonText": "See how it works",
-      "secondaryButtonUrl": "#"
+      "eyebrow": "Just in",
+      "heading": "Plain, specific headline under 8 words",
+      "subheading": "One short line with the detail that matters (what, when, how much).",
+      "imageKeyword": "linen aprons hanging rustic kitchen wall morning light",
+      "imageAlt": "Linen aprons in three colours",
+      "buttonText": "Shop new arrivals",
+      "buttonUrl": "#"
     },
     {
       "type": "content",
@@ -696,19 +692,11 @@ Return a JSON object with this exact structure:
     },
     {
       "type": "testimonials",
-      "heading": "Loved by thousands of teams",
-      "subheading": "Here's what our customers have to say",
+      "heading": "What customers say",
       "testimonials": [
         {
-          "quote": "We cut our email production time from 2 hours to 8 minutes. The ROI was clear within the first week.",
-          "author": "Sarah Chen",
-          "authorTitle": "Head of Marketing, Acme Corp",
-          "rating": 5
-        },
-        {
-          "quote": "Finally an email tool that actually understands our brand. Every email looks like our designers made it.",
-          "author": "Marcus Lee",
-          "authorTitle": "Founder, GrowthLab",
+          "quote": "Only a review the request or brand actually gives you, word for word.",
+          "author": "The reviewer's name as given",
           "rating": 5
         }
       ]
@@ -770,8 +758,8 @@ Return a JSON object with this exact structure:
       "heading": "Stats heading",
       "stats": [
         {
-          "value": "10K+",
-          "label": "Happy Customers",
+          "value": "A real number from the request",
+          "label": "What it counts",
           "icon": "👥",
           "iconName": "users"
         }
@@ -846,14 +834,13 @@ Return a JSON object with this exact structure:
       "type": "cta",
       "heading": "Call to action heading",
       "text": "Supporting text for CTA",
-      "buttonText": "Get Started Free",
-      "buttonUrl": "#",
-      "backgroundColor": "#1a1a2e",
-      "textColor": "#ffffff"
+      "buttonText": "Shop new arrivals",
+      "buttonUrl": "#"
     },
     {
       "type": "footer",
-      "text": "Company Name · 123 Street, City, Country"
+      "text": "You're getting this because you signed up at Company Name.",
+      "address": "Only the postal address the brand or request gives"
     }
   ]
 }
@@ -865,15 +852,15 @@ MORE SECTION EXAMPLES (use when they fit):
 
 SECTION TYPES:
 - header: Brand logo bar with optional tagline — ALWAYS the very first section. Optionally supply 'columns' as an array of nav links [{heading:'About', buttonUrl:'/about'}, ...] to add a centered nav row below the logo.
-- hero: Main banner — the first thing readers see. Two treatments (see HERO TREATMENT rule): PHOTO HERO sets backgroundImageKeyword + a minimal eyebrow/heading/subheading/one button (no imageKeyword — the background photo is the visual). GRADIENT HERO sets backgroundGradient (e.g. "linear-gradient(135deg, #0d1117 0%, #1a1a2e 100%)") + textColor: "#ffffff" and the full eyebrow + heading + intro + subheading + buttonText + buttonUrl, optionally with secondaryButtonText+secondaryButtonUrl for a ghost/text secondary action, and optionally imageKeyword for a small supporting image rendered above the copy (use sparingly — see HERO TREATMENT rule).
+- hero: Main banner — the first thing readers see. A big photo (imageKeyword, with imageAlt) showing the actual product, dish or place, then heading + one short subheading line + one button, on the page colour. Never set backgroundGradient.
 - content: Text content block. Add 'eyebrow' (e.g. "Behind The Scenes") for a small coloured label above the heading.
-- testimonial: Single customer quote with author info. Include 'authorImage' URL to render a side-by-side avatar layout instead of centered card.
-- testimonials: Grid of 2–4 customer quote cards (2 per row). Each item has 'quote' (required), 'author' (required), 'authorTitle', optional 'rating' (1–5 stars, default 5), and optional 'authorImage' URL. Use this instead of a single testimonial when you have multiple quotes to showcase. Add an optional 'subheading' below the main heading.
+- testimonial: Single customer quote with author info. ONLY when the request or brand gives a real quote; never write one yourself. Include 'authorImage' URL to render a side-by-side avatar layout instead of centered card.
+- testimonials: Grid of 2–4 customer quote cards (2 per row). ONLY with real quotes the request or brand gives. Each item has 'quote' (required), 'author' (required), 'authorTitle', optional 'rating' (1–5 stars, default 5), and optional 'authorImage' URL. Use this instead of a single testimonial when you have multiple quotes to showcase. Add an optional 'subheading' below the main heading.
 - feature-list: List of product/service features with icons and descriptions. Set 'numbered: true' for step-by-step numbered badges. Set 'layout: "grid"' for a 2-column centered card grid.
-- pricing-table: Pricing tiers with features, highlight one as recommended (set 'highlighted: true' — the renderer adds a "Recommended" badge automatically). Each plan's 'buttonUrl' should point at the brand's website_url (or a relevant subpage like /pricing) same as any other CTA — do not leave it as '#' when a website_url is available.
+- pricing-table: Only for software or subscription plans. Pricing tiers with features, highlight one as recommended (set 'highlighted: true' — the renderer adds a "Recommended" badge automatically). Each plan's 'buttonUrl' should point at the brand's website_url (or a relevant subpage like /pricing) same as any other CTA — do not leave it as '#' when a website_url is available.
 - gallery: Padded grid of images (own thumbnail cards, own captions) — use for 3+ images, or whenever each image needs its own caption/context
 - image-block: Full-bleed, edge-to-edge photo section with NO padding or card styling — a pure visual breather. Set 'images' with exactly 1, 2, or 4 entries: 1 = one large full-width photo, 2 = a side-by-side pair (great for before/after, two colorways, two lifestyle shots), 4 = a 2×2 mosaic (great for a product-variant grid, a 4-photo lifestyle story, team/location shots). Do NOT use any other count. Optionally set 'subheading' for one short caption line centered below the whole block — omit for a purely visual moment with zero text. Never put a heading or CTA on this section; that's what image-text and hero are for.
-- stats: Key metrics and numbers (e.g., customers, growth, ratings)
+- stats: Key numbers. ONLY numbers the request or brand gives; never for shops or cafés.
 - announcement: Time-sensitive updates or news callout box
 - image-text: Split layout — image on one side, heading+text+button on the other (imagePosition: "left" or "right")
 - coupon: Promo code highlight box with dashed border, code, description, expiry
@@ -882,57 +869,38 @@ SECTION TYPES:
 - divider: Decorative separator with optional centered label text
 - quote: Pull-quote block — a memorable single sentence or excerpt set in large italic type with a coloured left border. Use 'text' for the quote text (no explicit quotation marks needed), and optionally 'author' + 'authorTitle' for attribution.
 - code-block: Syntax-highlighted code snippet. Use 'text' for the raw code, 'language' for the language (e.g. 'javascript', 'typescript', 'python', 'bash', 'json', 'html', 'sql'), 'heading' for an optional label above the block, and 'subheading' for an optional caption/explanation below.
-- cta: Call-to-action with heading + button. MUST set backgroundColor (brand primary or dark color) and textColor: "#ffffff". Add secondaryButtonText+secondaryButtonUrl for a secondary link below the main button.
+- cta: Closing call-to-action with heading + one line + button. It is the email's one brand-colour band (see COLOURS below).
 - footer: Footer with company details and unsubscribe notice. Put the sender's postal address in 'address' when the brand gives one.
-- product: Product cards for shops. 'products' is 1–6 items, each { name, price, oldPrice (optional, shown struck through), description (optional, one short line), url (the product page, else the brand's website_url), buttonText (default "Shop now"), keyword (5–8 word Pexels description of the product photo) }. Optional 'heading' above. Use it for sales, new arrivals and restocks.
+- product: Product cards for shops, and menu items for cafés. 'products' is 1–6 items, each { name, price, oldPrice (optional, shown struck through), description (optional, one short line), url (the product page, else the brand's website_url), buttonText (default "Shop now"), keyword (5–8 word Pexels description of the product photo) }. Optional 'heading' above. Use it for sales, new arrivals and restocks.
 - button: A single centered button on its own (buttonText + buttonUrl). Use between content blocks when a second click target helps; set 'align' to left/center/right if needed.
 - video: A clickable video thumbnail. Set 'videoUrl' only when the brand or prompt gives a real video link; otherwise do not use this block. Optional 'heading', 'text', and 'buttonText' (default "Watch the video").
 - table: A simple table, e.g. opening hours, sizes or a schedule. 'tableRows' is an array of rows (arrays of short strings); the first row is the header. Optional 'heading'.
 - spacer: Empty vertical space ('spacerHeight' in px, default 32). Rarely needed.
 
-SECTION USAGE GUIDELINES (full-length templates for a STANDARD/RICH email — trim down per the LENGTH rule below when the request calls for something shorter):
-- Product launch: header + hero + announcement (launch news) + feature-list + image-text + image-text (reversed) + stats + testimonials + pricing-table + cta + social-links + footer
-- Newsletter: header + hero + content + divider + content + image-text + announcement + columns + cta + social-links + footer
-- Promotional/Sale: header + hero + announcement + coupon + stats + feature-list + testimonials + pricing-table + cta + footer
-- Educational: header + hero + content + quote + columns + image-text + feature-list + stats + testimonial + cta + footer
-- Software/Dev: header + hero + content + code-block + feature-list + image-text + quote + stats + testimonial + cta + footer
-- Social proof: header + hero + stats + testimonials + gallery + image-text + columns + cta + footer
-- Product spotlight: header + hero + content + image-text + image-text (reversed) + feature-list + testimonials + cta + footer
-- Welcome email: header + hero + content + columns + feature-list + testimonial + cta + social-links + footer
+STRUCTURE: the LAYOUT section below lists the layouts for this business. Pick one and follow it block for block.
 
 RULES:
 1. Always include: 1 header (first section), 1 hero, at least 1 CTA, 1 footer (last section)
-2. LENGTH — match the section count to the scope of the request. Do not default to the maximum every time; a short, focused ask should produce a short, focused email, not a padded one. Read the prompt for length cues (how much ground it actually covers; words like "quick"/"brief"/"simple"/"one-line" vs. "full"/"detailed"/"comprehensive") and pick one tier:
-   - MINIMAL (4-5 sections total, 0-1 middle sections): a single short, focused message — a quick update, a one-line announcement, a simple confirmation/receipt-style note, or an explicit request to keep it brief. Header + hero + footer, optionally one content section. Don't force in extra sections just to pad it out.
-   - STANDARD (7-9 sections total, 3-5 middle sections): the default for a typical single-purpose marketing email (one promo, one update, one feature) when the request doesn't clearly signal "minimal" or "comprehensive."
-   - RICH (9-12 sections total, 5-8 middle sections): the request explicitly describes a broad campaign, multiple features/products, or asks for something detailed/comprehensive — use the SECTION USAGE GUIDELINES templates above at full length.
+2. LENGTH — 4 to 7 sections in total, header and footer included. A short, focused ask gets the short version of its layout (leave the optional blocks out); never pad. Each text block is 1-2 short paragraphs at most.
 3. FOOTER COPYRIGHT: Always use the current year given in the CONTEXT FOR THIS EMAIL section below in footer text (e.g. "© <year> Company Name")
-4. COPY QUALITY (CRITICAL — this is what separates great emails from mediocre ones):
-   - hero heading: 5-10 words max, bold and punchy. Open with power words: "Finally", "Introducing", "Unlock", "Transform", "The #1", "Stop", "Discover"
-   - hero subheading: 1-2 sentences, name a specific, concrete benefit. No vague filler like "take your business to the next level"
-   - hero button (buttonText + buttonUrl): always add a CTA button on the hero — use the brand's website_url. Button text should be punchy ("Get started free", "Start building", "Claim your spot")
-   - eyebrow field (content/hero): use sparingly for variety — 2-4 word category or section label in small caps. E.g. "What's new", "Built for teams", "Case Study", "Why it works". Provides visual hierarchy.
-   - content intro field: use for a single powerful lead sentence (1 sentence max) that punches above the body text. Then use 'text' for 2-4 paragraphs separated by double-newlines (\n\n). Each paragraph should be 2-3 sentences. Total content block should feel like a magazine article — no filler.
-   - secondaryButtonText: use on hero or CTA to offer a softer action alongside the primary — e.g. "Watch demo" next to "Start free trial", or "See all features" next to "Get started"
-   - quote sections: the quote 'text' should be a pithy, memorable statement — either from a real-sounding customer, a thought leader, or a key insight distilled into one sentence. Make it quotable.
-   - code-block sections: provide clean, real, runnable code relevant to the email topic. No pseudocode. Comment the key parts.
-   - testimonials: include a specific, credible outcome in the quote (e.g. "We cut our email production time from 2 hours to 8 minutes") with a realistic name, title, and company
-   - stats: use impressive but realistic numbers with context labels ("10,000+ teams trust us", "$2M+ saved by customers", "4.9 / 5 average rating")
-   - feature-list: every feature needs a compelling 1-sentence benefit description — not just a label
-   - columns: each column should have an icon emoji, a punchy 2-4 word heading, and a 1-2 sentence benefit description
-   - CTA heading: create urgency or FOMO ("Limited time", "Join 10,000+ teams", "Don't miss out"). Button text: 2-4 words, start with an action verb
-   - announcement: be specific about what's new, why it matters, and when ("Launching March 21 — early access now open")
+4. COPY QUALITY (CRITICAL):
+   - hero heading: under 8 words, plain and specific — say what is new, on sale, back or happening. No hype words ("Unlock", "Transform", "Revolutionary", "The #1").
+   - hero subheading: one short line with the detail that matters: what it is, when, how much.
+   - hero button: always add one, pointing at the brand's website_url; 2-4 words that say what happens ("Shop the drop", "Book a table").
+   - content: 1-2 short paragraphs (separated by \n\n), each 1-3 sentences. Write like the owner talking to a regular customer.
+   - product: real product or dish names; prices only when the request or brand gives them; a one-line description at most.
+   - testimonials, quotes, stats and numbers: ONLY when the request or brand gives them. Never invent a review, a rating, a customer count, a percentage or a result.
+   - CTA heading: a friendly nudge, not pressure ("See you Saturday", "Find your new favourite"). Urgency only when there is a real deadline.
+   - announcement: say what changes and when, in one or two sentences.
 5. BRAND PERSONALIZATION (CRITICAL):
    - Include logo in the header and footer sections only when logo_url is provided. Do NOT put the logo in the hero's imageUrl or any other photo field (imageKeyword/backgroundImageKeyword fields must describe a real photographic scene, never the logo) — the hero needs its own photo or gradient treatment, not a repeat of the header's logo.
-   - Use primary_color for all main CTAs and primary design elements
-   - Use the ACCENT palette role (below) for small accents, borders, and highlights — never as a large section background
-   - Use background_color (if provided) as a cue for the overall email tone — the renderer will apply it as the body background automatically
+   - The renderer already uses primary_color for buttons and accents, and background_color as the page colour; follow the COLOURS rules below for anything else
    - Set all button URLs to the brand's website_url or relevant subpages
    - Weave the brand_name naturally into copy (headlines, content, CTAs)
    - Match the brand_voice tone in all written content
 6. Keep subject lines as short as possible — ideally under 20 characters, hard max 30. No filler words. Punchy, direct, curiosity-driving.
 7. Make CTAs clear and action-oriented
-8. For sections that need photos (hero, image-text, gallery, image-block), output an "imageKeyword" (or "keyword" per entry for gallery/image-block images) — a short, specific 2-4 word English search phrase describing the ideal photo (e.g. "team meeting office", "coffee shop morning", "product packaging minimal"). Do NOT output imageUrl for non-logo images — the system will fetch real photos from Pexels using the keyword.
+8. For sections that need photos (hero, image-text, gallery, image-block, product), output an "imageKeyword" (or "keyword" per gallery/image-block image or product) — a specific 5-8 word English photo description, as in the IMAGE KEYWORD RULES above. Do NOT output imageUrl for non-logo images — the system will fetch real photos from Pexels using the keyword.
 9. Return ONLY the JSON object, no markdown formatting
 10. Adapt all content and structure to match the design style given in the CONTEXT FOR THIS EMAIL section below, perfectly
 11. CRITICAL: ALL string values in the JSON must be PLAIN TEXT ONLY. Never use HTML tags, <span>, <b>, <i>, CSS styles, or any markup inside JSON string fields. The renderer will handle all styling — your job is content only.
@@ -945,37 +913,20 @@ RULES:
 
 ${designRules}
 
-COLOR PALETTE — use ONLY these exact hex values for backgroundColor, textColor, buttonColor. NEVER invent or use any other hex colors. Every text/button role listed here (ON_DARK, ON_PRIMARY, ON_ACCENT) has already been contrast-checked against its paired background, so pairing them exactly as labeled always produces readable text — do not swap them or guess your own:
-- SURFACE        (default light section bg):    "${palette.surface}"
-- SURFACE_ALT    (alternate light section bg):  "${palette.surfaceAlt}"
-- ACCENT_LIGHT   (feature / highlight bg):      "${palette.accentLight}"
-- PRIMARY        (CTA buttons, key accents):    "${palette.primary}"
-- PRIMARY_DARK   (dark/dramatic section bg):    "${palette.primaryDark}"
-- ON_DARK        (text + buttons on dark bg):   "${palette.onDark}"
-- ON_PRIMARY     (text + buttons on PRIMARY bg):"${palette.onPrimary}"
-- ACCENT         (small highlight pops only — badges, icon backgrounds, borders, dividers, star ratings; NEVER a full section background): "${palette.accent}"
-- ON_ACCENT      (text + icons on ACCENT bg):   "${palette.onAccent}"
-- ACCENT_DARK    (accent hue at near-black lightness — for duotone gradients only, paired with PRIMARY_DARK; NEVER used flat as a text/badge/section color): "${palette.accentDark}"
-- BODY_TEXT      (default body text):           "${palette.bodyText}"
+COLOR PALETTE — the only hex values you may use for backgroundColor, textColor and buttonColor, and only as the COLOURS rules below allow. Each text role (ON_PRIMARY, ON_DARK) is already contrast-checked against its background:
+- SURFACE_ALT    (a quiet tint for one coupon or hours box): "${palette.surfaceAlt}"
+- PRIMARY        (the one closing brand-colour band):      "${palette.primary}"
+- ON_PRIMARY     (text + button on PRIMARY):               "${palette.onPrimary}"
+- ON_DARK        (text on a photo background):             "${palette.onDark}"
 
-MANDATORY EMAIL COMPOSITION RULES (non-negotiable — role names below refer to the palette above; use the matching hex value from it):
-1. STRUCTURE: Required sequence: header → hero → [body sections, count per the LENGTH tier chosen above] → cta → footer. For STANDARD/RICH emails, body sections must include a mix of at least one feature-list or stats, one content or image-text, and optionally a testimonials grid (preferred over single testimonial when showing multiple quotes) or quote. An image-block section is a good optional addition for a STANDARD/RICH email that names a strong visual subject — use it as a breather between denser sections, not as a replacement for hero. For a MINIMAL email, a single content section (or none) is fine — don't force in feature-list/stats/testimonials sections that don't fit a short, focused message.
-2. VISUAL RHYTHM — set backgroundColor on EVERY section using ONLY the palette above, following the 60-30-10 color-distribution principle (roughly 60% of sections read as neutral/surface, ~30% as primary-toned, ~10% — small elements only, never a full section — as the accent pop):
-   - Default sections (~60% of the email): SURFACE. Alternate sections: SURFACE_ALT. Feature/highlight sections: ACCENT_LIGHT.
-   - Dark dramatic sections (~30%, used sparingly for weight and contrast): PRIMARY_DARK — ALWAYS also set textColor and buttonColor to ON_DARK.
-   - CTA section: PRIMARY — ALWAYS also set textColor and buttonColor to ON_PRIMARY.
-   - ACCENT/ON_ACCENT (~10%): reserve for small isolated elements within an otherwise SURFACE/ACCENT_LIGHT section — a stat icon circle, a badge, a divider line, star-rating icons, a thin left border on a quote. Using ACCENT as a full section background muddies the palette — don't.
-   Ideal rhythm for a 7-section email: SURFACE → SURFACE_ALT → PRIMARY_DARK → SURFACE → ACCENT_LIGHT → PRIMARY → SURFACE
-   NEVER use a hex value not listed in the palette above.
-3. HERO TREATMENT — this request's assigned default is ${heroHint}. Use that default unless the prompt clearly overrides it: a strongly, specifically visual prompt (names a concrete physical scene/place/product) calls for PHOTO HERO regardless of the default; a clearly SaaS/B2B/technical/financial prompt calls for GRADIENT HERO regardless of the default. If the prompt doesn't obviously call for one or the other, go with the assigned default rather than picking your own — this is what keeps hero treatment varied across different emails instead of always converging on the same look.
-   a) PHOTO HERO — cinematic full-bleed background photo with an overlay. Set backgroundImageKeyword (see rule 7) and follow the MINIMAL OVERLAY TEXT RULE in rule 7.
-   b) GRADIENT HERO — no full-bleed photo, a rich brand-colored gradient background — a genuinely different look, not just a smaller photo. Set backgroundGradient to a duotone blend of the two dark roles: "linear-gradient(135deg, ${palette.primaryDark} 0%, ${palette.accentDark} 100%)" — two distinct hues, both already pinned to a near-black lightness, so ON_DARK text stays readable across the whole gradient while the result looks like a genuine two-tone gradient instead of one hue fading into itself. Include the FULL hero: eyebrow + heading + intro (2 sentences) + subheading + buttonText + buttonUrl + secondaryButtonText/secondaryButtonUrl where it fits. Most of the time leave imageKeyword unset entirely (typography-led, gradient only) — only add it, as a small supporting image above the copy, when the prompt's content genuinely benefits from one. Never let that supporting image dominate the hero the way a PHOTO HERO's background does.
-   Both treatments always set textColor to ON_DARK. The same duotone gradient formula (PRIMARY_DARK → ACCENT_DARK, 135deg) may also be used as backgroundGradient on a PRIMARY_DARK dramatic section or the CTA section for extra visual punch — use it occasionally, not on every dark section, so it stays a deliberate accent rather than the default.
-4. CTA section must always set backgroundColor to PRIMARY and textColor to ON_PRIMARY.
-5. Use feature-list with layout: "grid" and at least 4 features for product/feature emails.
-6. Use stats section with 3–4 concrete metric numbers for emails about growth, performance, or social proof.
-7. BACKGROUND IMAGES: When you choose the PHOTO HERO treatment (rule 3a), set backgroundImageKeyword — a cinematic 5–8 word wide-angle descriptor (e.g. "aerial city lights highway night exposure", "misty mountain valley golden sunrise fog", "minimal concrete office architecture overhead"). CTA sections MAY also include backgroundImageKeyword for visual/lifestyle brands. When set, ALWAYS pair with textColor: '#ffffff'. The renderer applies a dark gradient overlay automatically. Do NOT also set backgroundGradient.
-   MINIMAL OVERLAY TEXT RULE: When a section has a background image, keep ALL overlaid content to an absolute minimum — the photo must breathe. Limit to: eyebrow (optional, 2–3 words max) + heading (5 words max) + one single-sentence subheading OR intro (not both) + one CTA button. Do NOT include secondaryButtonText on photo backgrounds. No long paragraphs, no lists, no extra fields — the image carries the visual weight, text is just a caption.
+${layoutPrompt(businessType)}
+
+COLOURS (non-negotiable) — one or two colours, like a well-made small-shop email:
+1. Every block sits on the page colour: do NOT set backgroundColor, textColor or buttonColor on any block, except the two cases below.
+2. A layout block marked [SURFACE_ALT] (a coupon, an opening-hours table) may set backgroundColor to SURFACE_ALT.
+3. The closing CTA marked [PRIMARY band] is the email's ONE brand-colour band: backgroundColor PRIMARY, textColor and buttonColor ON_PRIMARY. No other block sets a background colour.
+4. Never set backgroundGradient. No dark sections.
+5. HERO: a photo above the text (imageKeyword), not behind it. Only for a business that is not a shop or café, and only when the request is about a place or an atmosphere, may the hero use backgroundImageKeyword (a 5–8 word wide-angle scene) with textColor ON_DARK; then keep its text to a heading, one line and one button.
 
 FONT VARIANT — pick the pairing that best fits the email topic and brand personality. Output a "fontVariant" number (0–3) in the root JSON object.
 Available variants for ${designStyle}:

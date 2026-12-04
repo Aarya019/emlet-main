@@ -36,6 +36,8 @@ import {
   applyElementStyles,
 } from '@/lib/email/overrides';
 import { addOutlookShell, gradientWithFallback, solidFromGradient } from '@/lib/email/outlook';
+import { contrastRatio, mutedTextOn } from '@/lib/colors/contrast';
+import { solidifyColors } from './solid-colors';
 
 // ─────────────────────────────────────────────
 // Font resolver — fetches Google Fonts CSS on the server with a real browser
@@ -1985,6 +1987,10 @@ function renderCta(section: EmailSection, config: StyleConfig, primaryColor: str
 function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor: string, si = 0, preview = false): React.ReactElement {
   const fg  = section.textColor   || config.bodyColor;
   const btn = section.buttonColor || secondaryColor;
+  // Footer text is small print, but it still has to be readable: at least 13px and 4.5:1 contrast.
+  const bg = /^#[0-9a-f]{6}$/i.test(section.backgroundColor ?? '') ? section.backgroundColor! : config.bodyBg;
+  const muted = mutedTextOn(fg, bg);
+  const linkColor = (contrastRatio(btn, bg) ?? 0) >= 4.5 ? btn : muted;
   return React.createElement(Section, {
     style: { padding: spacedPadding('24px 0 20px 0', section.spacing), textAlign: 'center' as const, ...bgFillStyle(section, config.sectionBorderRadius) }
   },
@@ -2002,9 +2008,9 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
       ...pv(preview, si, 'text'),
       style: {
         fontFamily: config.fontFamily,
-        fontSize: '12px',
-        color: fg + '66',
-        lineHeight: '1.7',
+        fontSize: '13px',
+        color: muted,
+        lineHeight: '1.6',
         margin: '0 0 8px 0',
       }
     }, section.text || ''),
@@ -2013,8 +2019,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           ...pv(preview, si, 'address'),
           style: {
             fontFamily: config.fontFamily,
-            fontSize: '12px',
-            color: fg + '66',
+            fontSize: '13px',
+            color: muted,
             lineHeight: '1.6',
             margin: '0 0 8px 0',
             whiteSpace: 'pre-line' as const,
@@ -2026,8 +2032,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           href: section.buttonUrl || '#',
           style: {
             fontFamily: config.fontFamily,
-            fontSize: '11px',
-            color: btn,
+            fontSize: '13px',
+            color: linkColor,
             textDecoration: 'underline',
           }
         }, section.buttonText)
@@ -2037,8 +2043,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           href: section.secondaryButtonUrl || '#',
           style: {
             fontFamily: config.fontFamily,
-            fontSize: '11px',
-            color: btn,
+            fontSize: '13px',
+            color: linkColor,
             textDecoration: 'underline',
             marginLeft: section.buttonText ? '14px' : '0',
           }
@@ -2047,8 +2053,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
     React.createElement(Text, {
       style: {
         fontFamily: config.fontFamily,
-        fontSize: '11px',
-        color: fg + '44',
+        fontSize: '13px',
+        color: muted,
         margin: '10px 0 0 0',
       }
     },
@@ -2057,8 +2063,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
         href: section.unsubscribeUrl || '{{unsubscribe_url}}',
         style: {
           fontFamily: config.fontFamily,
-          fontSize: '11px',
-          color: fg + '66',
+          fontSize: '13px',
+          color: muted,
           textDecoration: 'underline',
         }
       }, section.unsubscribeLinkText ?? 'Unsubscribe')
@@ -3249,7 +3255,8 @@ export async function generateEmailHtml(
   );
 
   // Outlook-only additions (namespaces, DPI fix, system-font fallbacks, fixed-width wrapper).
-  const html = addOutlookShell(await render(emailElement), {
+  // See-through colours become the solid colour they show on their background (Outlook can't draw alpha).
+  const html = addOutlookShell(solidifyColors(await render(emailElement)), {
     width: email.frame?.width ?? 600,
     bodyFont: config.fontFamily,
     headingFont: config.headingFontFamily,

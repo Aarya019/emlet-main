@@ -82,11 +82,12 @@ function buildComplianceChecks(sections: EmailSection[]): CheckResult[] {
   );
 
   const footerText = footer?.text || '';
-  const hasAddressSignal = /\b\d{5}\b/.test(footerText) || /\b(st|street|ave|avenue|suite|ste|blvd|road|rd|po box)\b/i.test(footerText);
+  // The footer's own address field counts, as does an address written into its text.
+  const hasAddressSignal = Boolean(footer?.address?.trim()) || /\b\d{5}\b/.test(footerText) || /\b(st|street|ave|avenue|suite|ste|blvd|road|rd|lane|ln|po box)\b/i.test(footerText);
   checks.push(
     footer && hasAddressSignal
       ? { id: 'physical-address', label: 'Physical mailing address', status: 'pass', message: 'Footer text appears to include a mailing address.' }
-      : { id: 'physical-address', label: 'Physical mailing address', status: 'warn', message: 'No physical mailing address detected in the footer. CAN-SPAM requires a valid postal address in every commercial email — add yours to the footer text.' }
+      : { id: 'physical-address', label: 'Physical mailing address', status: 'warn', message: 'No physical mailing address detected in the footer. CAN-SPAM requires a valid postal address in every commercial email — add it to the footer block\'s address field.' }
   );
 
   return checks;
