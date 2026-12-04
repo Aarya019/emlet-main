@@ -955,7 +955,7 @@ export default function DashboardContent() {
               }`}
               title="Settings"
             >
-              <div className="w-8 h-8 flex-shrink-0 lg:mx-auto lg:group-hover:mx-0 transition-all duration-500 ease-in-out rounded-full bg-gradient-to-br from-brand-lime via-primary to-brand-magenta flex items-center justify-center text-on-primary font-semibold text-sm">
+              <div className="w-8 h-8 flex-shrink-0 lg:mx-auto lg:group-hover:mx-0 transition-all duration-500 ease-in-out rounded-full bg-primary flex items-center justify-center text-on-primary font-semibold text-sm">
                 {userEmail ? userEmail[0].toUpperCase() : 'U'}
               </div>
               <div className="flex-1 text-left lg:max-w-0 lg:group-hover:max-w-xs overflow-hidden transition-all duration-500 ease-in-out">
@@ -1034,20 +1034,6 @@ export default function DashboardContent() {
           {/* Tab content */}
           {activeTab === 'new-email' && (
             <>
-              {/* Animated gradient blobs — a sibling of (not nested inside) the padded
-                  content wrapper below, so inset-0 covers this tab's full padding box,
-                  including the breathing-room padding on the sides/top, instead of
-                  stopping at the inner content's own edge and leaving a visible seam
-                  where the glow cuts off. Still sized to the tab's full content height
-                  (not main's viewport-clamped box), since this div isn't itself
-                  height-constrained, so it won't cut off to plain black partway down
-                  the page either. */}
-              <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-                <div className="absolute -top-20 -right-20 w-96 h-96 bg-gradient-to-br from-brand-lime-bright/10 via-primary-bright/10 to-brand-magenta-bright/10 rounded-full blur-3xl animate-blob" />
-                <div className="absolute top-1/3 -left-32 w-80 h-80 bg-gradient-to-br from-brand-magenta-bright/10 via-primary-bright/10 to-brand-lime-bright/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
-                <div className="absolute top-2/3 right-1/3 w-96 h-96 bg-gradient-to-br from-primary-bright/10 via-brand-magenta-bright/10 to-brand-lime-bright/10 rounded-full blur-3xl animate-blob animation-delay-4000" />
-                <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-gradient-to-br from-brand-lime-bright/10 via-brand-magenta-bright/10 to-primary-bright/10 rounded-full blur-3xl animate-blob animation-delay-6000" />
-              </div>
               <div className="space-y-6 pt-12 sm:pt-16 lg:pt-24 relative z-10 overflow-x-hidden">
 
               {/* Email Generator - Homepage Style */}
@@ -1063,7 +1049,7 @@ export default function DashboardContent() {
 
                 {!brandLoading && brandProfiles.length === 0 && (
                   <div className="mb-6">
-                    <div className="relative rounded-xl sm:rounded-2xl border border-primary-bright/30 bg-gradient-to-r from-primary-bright/10 to-brand-lime-bright/10 backdrop-blur-sm p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
+                    <div className="relative rounded-xl sm:rounded-2xl border border-primary-bright/30 bg-primary-bright/[0.06] backdrop-blur-sm p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
                       <div className="w-10 h-10 rounded-full bg-primary-bright/20 flex items-center justify-center flex-shrink-0">
                         <svg className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
@@ -1081,8 +1067,7 @@ export default function DashboardContent() {
                 )}
 
                 <div className="relative group">
-                  <div className="absolute -inset-0.5 bg-gradient-to-r from-brand-lime-bright via-primary-bright to-brand-magenta-bright rounded-xl sm:rounded-2xl opacity-80 group-hover:opacity-100 blur transition duration-500 animate-gradient bg-[length:200%_auto]" />
-                  <div className="relative rounded-xl sm:rounded-2xl border border-white/10 bg-black/80 p-1 sm:p-1.5 shadow-2xl backdrop-blur-sm">
+                  <div className="relative rounded-xl sm:rounded-2xl border border-white/10 bg-black/80 p-1 sm:p-1.5 shadow-2xl backdrop-blur-sm transition-[border-color,box-shadow] group-hover:border-primary-bright/50 group-focus-within:border-primary-bright/60 group-focus-within:ring-4 group-focus-within:ring-primary-bright/15">
                     <textarea
                       value={emailInput}
                       onChange={(e) => setEmailInput(e.target.value)}
@@ -1282,7 +1267,7 @@ export default function DashboardContent() {
                         <div key={d.date} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
                           <div className="w-full flex items-end justify-center h-full">
                             <div
-                              className="w-full max-w-[22px] rounded-t-md bg-gradient-to-t from-primary to-brand-lime opacity-60 group-hover:opacity-100 transition-opacity"
+                              className="w-full max-w-[22px] rounded-t-md bg-primary opacity-60 group-hover:opacity-100 transition-opacity"
                               style={{ height: `${Math.max(6, (d.count / activityMax) * 100)}%` }}
                               title={`${d.count} email${d.count === 1 ? '' : 's'}`}
                             />
@@ -1492,7 +1477,7 @@ export default function DashboardContent() {
                   ) : (
                     brandProfiles.length === 0 ? (
                       <div className="p-12 rounded-xl border-2 border-dashed border-white/20 bg-white/5 text-center">
-                      <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-primary-bright/20 to-brand-lime-bright/20 flex items-center justify-center">
+                      <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-primary-bright/10 flex items-center justify-center">
                         <svg className="w-10 h-10 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                         </svg>
@@ -1513,8 +1498,6 @@ export default function DashboardContent() {
                           key={brand.id}
                           className="group relative rounded-xl border border-white/10 bg-white/5 hover:border-primary-bright/50 hover:shadow-xl hover:shadow-primary-bright/20 transition-all overflow-hidden"
                         >
-                          {/* Decorative gradient */}
-                          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-primary-bright/10 to-transparent rounded-full blur-3xl -z-10" />
                           
                           {/* Default Badge */}
                           {brand.is_default && (
@@ -2230,7 +2213,7 @@ export default function DashboardContent() {
                               style={{ width: 600, height: 900 }}
                             />
                           ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-white/10 to-white/5">
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-white/5">
                               <svg className="w-8 h-8 text-white/30 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                               </svg>
@@ -2272,7 +2255,7 @@ export default function DashboardContent() {
 
               {/* ── Profile card ─────────────────────────────────────── */}
               <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-5 flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-brand-lime flex items-center justify-center text-on-primary font-bold text-xl flex-shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-on-primary font-bold text-xl flex-shrink-0">
                   {userEmail ? userEmail[0].toUpperCase() : 'U'}
                 </div>
                 <div className="min-w-0">

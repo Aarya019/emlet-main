@@ -259,7 +259,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       />
       <StarField />
       {/* ── Try for free announcement pill ──────────────────────────────────── */}
-      <div className="relative z-50 flex items-center justify-center gap-3 bg-gradient-to-r from-primary-bright/10 via-brand-lime-bright/10 to-brand-magenta-bright/10 border-b border-white/5 px-4 py-2 text-center">
+      <div className="relative z-50 flex items-center justify-center gap-3 bg-primary-bright/10 border-b border-white/5 px-4 py-2 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-bright/10 border border-primary-bright/30 px-3 py-0.5 text-xs font-semibold text-primary tracking-wide uppercase">Free</span>
         <AnimatedShinyText className="text-xs">Try for free, no credit card required.</AnimatedShinyText>
         <a href="/sign-up" className="text-xs font-semibold text-white underline underline-offset-2 hover:text-primary transition-colors whitespace-nowrap">Start free →</a>
@@ -395,7 +395,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
               <br />
               marketing emails
               <br />
-              <span className="bg-gradient-to-r from-grad-1 via-grad-2 to-grad-3 bg-clip-text text-transparent">
+              <span className="text-primary">
                 in seconds.
               </span>
             </h1>
@@ -407,8 +407,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
 
           {/* Generator input */}
           <div className="relative group text-left">
-            <div className="absolute -inset-0.5 bg-gradient-to-r from-brand-lime-bright via-primary-bright to-brand-magenta-bright rounded-2xl opacity-70 group-hover:opacity-100 blur transition duration-500 animate-gradient bg-[length:200%_auto]" />
-            <div className="relative rounded-2xl border border-white/10 bg-black/90 p-1.5 shadow-2xl backdrop-blur-sm">
+            <div className="relative rounded-2xl border border-white/10 bg-black/90 p-1.5 shadow-2xl backdrop-blur-sm transition-[border-color,box-shadow] group-hover:border-primary-bright/50 group-focus-within:border-primary-bright/60 group-focus-within:ring-4 group-focus-within:ring-primary-bright/15">
               <textarea
                 aria-label="Describe the email you want to create"
                 value={isUserTyping ? userInput : streamingText}
@@ -476,7 +475,6 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       <section className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pb-24">
         <div className="relative rounded-2xl border border-white/10 overflow-hidden shadow-2xl shadow-pure-black/60">
           {/* Glow behind the image */}
-          <div className="absolute -inset-1 bg-gradient-to-r from-primary-bright/20 via-brand-lime-bright/10 to-brand-magenta-bright/20 blur-2xl pointer-events-none" />
           <div className="relative aspect-[16/9] w-full bg-white/5 flex items-center justify-center">
             {/* ↓ Replace src with your actual screenshot/GIF */}
             <Image
@@ -592,7 +590,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
           <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Pricing</p>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
             Try it free. Then go{' '}
-            <span className="bg-gradient-to-r from-grad-1 via-grad-2 to-grad-3 bg-clip-text text-transparent">unlimited</span>.
+            <span className="text-primary">unlimited</span>.
           </h2>
           <p className="text-base text-white/50 max-w-xl mx-auto">
             Start with a real, no-card-required trial. When you're ready for more, Professional removes
@@ -636,11 +634,11 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
           </div>
 
           {/* Professional card — the centerpiece */}
-          <div className="relative rounded-2xl border border-primary-bright/40 bg-gradient-to-b from-primary-bright/[0.07] to-transparent shadow-lg shadow-primary-bright/10 p-7 sm:p-8 flex flex-col gap-6">
-            <div className="absolute -top-3 left-7 px-3 py-0.5 rounded-full bg-gradient-to-r from-primary to-brand-lime text-on-primary text-xs font-black uppercase tracking-wide">
+          <div className="relative rounded-2xl border border-primary-bright/40 bg-primary-bright/[0.04] shadow-lg shadow-primary-bright/10 p-7 sm:p-8 flex flex-col gap-6">
+            <div className="absolute -top-3 left-7 px-3 py-0.5 rounded-full bg-primary text-on-primary text-xs font-black uppercase tracking-wide">
               {isPaidUser ? 'Your plan' : BETA_DISCOUNT_CODE ? 'Beta pricing - locked in forever' : 'Unlock everything'}
             </div>
-            <BorderBeam size={90} duration={8} colorFrom="var(--primary-bright)" colorTo="var(--brand-lime-bright)" />
+            <BorderBeam size={90} duration={8} colorFrom="var(--primary-bright)" colorTo="var(--primary)" />
 
             <div>
               <p className="text-white/50 text-sm font-semibold uppercase tracking-widest mb-2">Professional</p>
@@ -738,7 +736,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
                     (e.target as HTMLImageElement).parentElement!.querySelector('.founder-placeholder')!.classList.remove('hidden');
                   }}
                 />
-                <div className="founder-placeholder hidden absolute inset-0 flex items-center justify-center rounded-full border-2 border-white/10 bg-gradient-to-br from-primary-bright/20 via-brand-lime-bright/10 to-brand-magenta-bright/20 text-lg font-black text-white">
+                <div className="founder-placeholder hidden absolute inset-0 flex items-center justify-center rounded-full border-2 border-white/10 bg-primary-bright/10 text-lg font-black text-white">
                   A
                 </div>
               </div>
@@ -778,11 +776,10 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       {/* ── CTA ────────────────────────────────────────────────────────────── */}
       <section className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 py-20 text-center">
         <div className="rounded-3xl border border-white/10 bg-white/[0.02] px-8 py-16 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary-bright/5 via-transparent to-brand-lime-bright/5 pointer-events-none" />
           <DotPattern className="fill-white/15 [mask-image:radial-gradient(320px_circle_at_center,black,transparent)]" />
           <h2 className="relative text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
             Start generating high converting<br />
-            <span className="bg-gradient-to-r from-grad-1 to-grad-2 bg-clip-text text-transparent">marketing emails today</span>
+            <span className="text-primary">marketing emails today</span>
           </h2>
           <p className="relative text-base text-white/50 mb-8 max-w-lg mx-auto">
             Try it free - 5 AI actions every month, no credit card. Get your first high-converting email in under 60 seconds.

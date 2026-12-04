@@ -3928,7 +3928,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           {isOpen && (
                             <>
                               <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
-                              <div className="absolute left-0 top-full mt-1 w-full max-h-[260px] bg-gradient-to-b from-black via-black to-black/95 border border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 backdrop-blur-xl">
+                              <div className="absolute left-0 top-full mt-1 w-full max-h-[260px] bg-surface border border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 backdrop-blur-xl">
                                 <button
                                   type="button"
                                   onClick={() => { onSelect(''); setIsOpen(false); }}
@@ -4047,7 +4047,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     <div className="p-4 border-b border-white/10">
                       <div className="flex items-center justify-between mb-2">
                         <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-lime flex items-center justify-center">
+                          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                             <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
@@ -4082,7 +4082,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       {aiHistory.length === 0 && (
                         <>
                           <div className="flex gap-3">
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-lime flex items-center justify-center flex-shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
                               <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
@@ -4136,7 +4136,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       {aiHistory.map((msg, i) => (
                         <div key={i} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                           {msg.role === 'ai' && (
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-lime flex items-center justify-center flex-shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
                               <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
@@ -4170,7 +4170,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       {/* Loading indicator */}
                       {aiLoading && (
                         <div className="flex gap-3">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-lime flex items-center justify-center flex-shrink-0 animate-pulse">
+                          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0 animate-pulse">
                             <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
