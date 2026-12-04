@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DM_Sans, Geist_Mono, Space_Grotesk } from "next/font/google";
+import { Bricolage_Grotesque, Geist_Mono, Inter } from "next/font/google";
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import AuthErrorRedirect from '@/components/AuthErrorRedirect';
@@ -8,15 +8,15 @@ import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import RouteTheme from '@/components/RouteTheme';
 import "./globals.css";
 
-// App type: Space Grotesk for headings and titles, DM Sans for everything else (aarya's pick, Dec 4).
+// App type: Bricolage Grotesque for headings and titles, Inter for everything else (aarya's pick, Dec 4).
 // Emails and users' brand fonts are separate and unaffected.
-const dmSans = DM_Sans({
-  variable: "--font-dm-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
 });
 
@@ -84,7 +84,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${dmSans.variable} ${spaceGrotesk.variable} ${geistMono.variable} antialiased`}
+        className={`${inter.variable} ${bricolage.variable} ${geistMono.variable} antialiased`}
       >
         {children}
         <AuthErrorRedirect />
