@@ -17,7 +17,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Skeleton } from '@/components/ui/skeleton';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ThemeToggle from '@/components/ThemeToggle';
 import { THEME_SWITCHING_ENABLED } from '@/lib/theme';
@@ -1434,13 +1437,13 @@ export default function DashboardContent() {
               {!showBrandForm ? (
                 <>
                   {/* Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2 text-white">Brand Profiles</h1>
-                      <p className="text-sm sm:text-base text-white/60">
-                        {brandProfiles.length === 0 
-                          ? 'Create your first brand profile to personalize your email campaigns' 
-                          : `${brandProfiles.length} brand${brandProfiles.length === 1 ? '' : 's'} configured`}
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="space-y-1">
+                      <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Brand profiles</h1>
+                      <p className="text-sm text-muted-foreground">
+                        {brandProfiles.length === 0
+                          ? 'Set up your brand once, and every email uses your logo, colours and voice.'
+                          : `${brandProfiles.length} brand${brandProfiles.length === 1 ? '' : 's'} set up. Your default brand is used for new emails.`}
                       </p>
                     </div>
                     {planType !== 'pro' && brandProfiles.length >= 1 ? (
@@ -1451,196 +1454,156 @@ export default function DashboardContent() {
                       </Button>
                     ) : (
                       <Button onClick={createNewBrand} className="self-start sm:self-auto">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                         </svg>
-                        New Brand
+                        New brand
                       </Button>
                     )}
                   </div>
 
                   {/* Success/Error Message */}
                   {brandMessage && (
-                    <div className={`p-4 rounded-lg border ${
-                      brandMessage.type === 'success' 
-                        ? 'bg-green-500/10 border-green-500/30 text-green-400' 
-                        : 'bg-red-500/10 border-red-500/30 text-red-400'
-                    }`}>
-                      {brandMessage.text}
-                    </div>
+                    <Alert variant={brandMessage.type === 'success' ? 'success' : 'destructive'}>
+                      <AlertDescription className="text-current">{brandMessage.text}</AlertDescription>
+                    </Alert>
                   )}
 
                   {brandLoading ? (
-                    <div className="flex items-center justify-center py-12">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading brands">
+                      {Array.from({ length: 3 }, (_, i) => (
+                        <Card key={i} className="gap-4 p-5">
+                          <div className="flex items-center gap-3">
+                            <Skeleton className="size-12 rounded-lg" />
+                            <div className="flex-1 space-y-2">
+                              <Skeleton className="h-4 w-2/3" />
+                              <Skeleton className="h-3 w-1/3" />
+                            </div>
+                          </div>
+                          <Skeleton className="h-9 w-full" />
+                          <Skeleton className="h-3 w-4/5" />
+                        </Card>
+                      ))}
                     </div>
                   ) : (
                     brandProfiles.length === 0 ? (
-                      <div className="p-12 rounded-xl border-2 border-dashed border-white/20 bg-white/5 text-center">
-                      <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-primary-bright/10 flex items-center justify-center">
-                        <svg className="w-10 h-10 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                        </svg>
-                      </div>
-                      <h3 className="text-2xl font-bold text-white mb-3">Create Your First Brand</h3>
-                      <p className="text-white/60 mb-8 max-w-md mx-auto">
-                        Add your brand profile to generate personalized, on-brand email content with AI. 
-                        You can create multiple brands for different products or businesses.
-                      </p>
-                      <Button size="lg" onClick={createNewBrand}>
-                        Get Started
-                      </Button>
-                    </div>
+                      <Card className="items-center gap-0 border-dashed px-6 py-14 text-center shadow-none">
+                        <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                          </svg>
+                        </div>
+                        <h3 className="text-lg font-semibold tracking-tight text-white">Create your first brand</h3>
+                        <p className="mx-auto mt-1.5 mb-6 max-w-sm text-sm text-muted-foreground">
+                          Add your logo, colours and voice once, and every email Emlet makes will look like yours.
+                        </p>
+                        <Button onClick={createNewBrand}>Get started</Button>
+                      </Card>
                     ) : (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                      {brandProfiles.map((brand) => (
-                        <div
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {brandProfiles.map((brand) => {
+                        const swatches = [
+                          { name: 'Primary', value: brand.primary_color },
+                          { name: 'Secondary', value: brand.secondary_color },
+                          { name: 'Background', value: brand.background_color },
+                        ].filter((s): s is { name: string; value: string } => !!s.value);
+                        return (
+                        <Card
                           key={brand.id}
-                          className="group relative rounded-xl border border-white/10 bg-white/5 hover:border-primary-bright/50 hover:shadow-xl hover:shadow-primary-bright/20 transition-all overflow-hidden"
+                          className="group gap-0 overflow-hidden py-0 transition-[border-color,box-shadow] hover:border-primary-bright/40 hover:shadow-md"
                         >
-                          
-                          {/* Default Badge */}
-                          {brand.is_default && (
-                            <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-primary text-on-primary text-[10px] font-black tracking-wider z-10">
-                              DEFAULT
-                            </div>
-                          )}
-
-                          {/* Logo */}
-                          <div className="p-4 pb-3 flex justify-center">
-                            <div className="w-20 h-20 rounded-xl bg-white/10 border-2 border-white/20 flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform">
-                              {brand.logo_url ? (
-                                <img 
-                                  src={brand.logo_url} 
-                                  alt={brand.brand_name} 
-                                  className="w-full h-full object-contain p-2" 
-                                  onError={(e) => {
-                                    const target = e.currentTarget;
-                                    target.style.display = 'none';
-                                    if (target.parentElement) {
-                                      const span = document.createElement('span');
-                                      span.className = 'text-3xl font-black text-white';
-                                      span.textContent = brand.brand_name.charAt(0).toUpperCase();
-                                      target.parentElement.appendChild(span);
-                                    }
-                                  }} 
-                                />
-                              ) : (
-                                <span className="text-3xl font-black text-white">{brand.brand_name.charAt(0).toUpperCase()}</span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Card Body */}
-                          <div className="px-4 pb-4 space-y-3">
-                            {/* Brand Name */}
-                            <div className="text-center">
-                              <h3 className="text-sm font-black text-white mb-1 truncate">{brand.brand_name}</h3>
-                              {brand.industry && (
-                                <p className="text-[11px] text-white/60 truncate">{brand.industry}</p>
-                              )}
-                            </div>
-
-                            {/* Brand Voice Badge */}
-                            <div className="flex justify-center">
-                              <span className="px-2.5 py-1 rounded-md bg-white/10 border border-white/20 text-[11px] text-white font-semibold capitalize">
-                                {brand.brand_voice}
-                              </span>
-                            </div>
-
-                            {/* Brand Colors */}
-                            <div className="space-y-2">
-                              <div className="flex gap-2">
-                                <div 
-                                  className="flex-1 h-8 rounded-md border-2 border-white/30 shadow-lg" 
-                                  style={{ backgroundColor: brand.primary_color }}
-                                  title={`Primary: ${brand.primary_color}`}
-                                />
-                                {brand.secondary_color && (
-                                  <div 
-                                    className="flex-1 h-8 rounded-md border-2 border-white/30 shadow-lg" 
-                                    style={{ backgroundColor: brand.secondary_color }}
-                                    title={`Secondary: ${brand.secondary_color}`}
+                          <CardContent className="space-y-4 p-5">
+                            {/* Logo, name and industry */}
+                            <div className="flex items-start gap-3">
+                              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-white/5">
+                                {brand.logo_url ? (
+                                  <img
+                                    src={brand.logo_url}
+                                    alt={brand.brand_name}
+                                    className="size-full object-contain p-1.5"
+                                    onError={(e) => {
+                                      const target = e.currentTarget;
+                                      target.style.display = 'none';
+                                      if (target.parentElement) {
+                                        const span = document.createElement('span');
+                                        span.className = 'text-lg font-bold text-white';
+                                        span.textContent = brand.brand_name.charAt(0).toUpperCase();
+                                        target.parentElement.appendChild(span);
+                                      }
+                                    }}
                                   />
-                                )}
-                                {brand.background_color && (
-                                  <div 
-                                    className="flex-1 h-8 rounded-md border-2 border-white/30 shadow-lg" 
-                                    style={{ backgroundColor: brand.background_color }}
-                                    title={`Background: ${brand.background_color}`}
-                                  />
+                                ) : (
+                                  <span className="text-lg font-bold text-white">{brand.brand_name.charAt(0).toUpperCase()}</span>
                                 )}
                               </div>
-                              <div className="flex gap-2 text-[10px] text-white/50 font-mono">
-                                <span className="flex-1 text-center truncate">{brand.primary_color}</span>
-                                {brand.secondary_color && (
-                                  <span className="flex-1 text-center truncate">{brand.secondary_color}</span>
-                                )}
-                                {brand.background_color && (
-                                  <span className="flex-1 text-center truncate">{brand.background_color}</span>
-                                )}
+                              <div className="min-w-0 flex-1 pt-0.5">
+                                <div className="flex items-center gap-2">
+                                  <h3 className="truncate text-sm font-semibold text-white">{brand.brand_name}</h3>
+                                  {brand.is_default && <Badge className="h-5 px-1.5 text-[10px] uppercase tracking-wide">Default</Badge>}
+                                </div>
+                                <p className="mt-0.5 truncate text-xs text-muted-foreground">{brand.industry || 'No industry set'}</p>
                               </div>
                             </div>
 
-                            {/* Website URL */}
-                            {brand.website_url && (
-                              <div className="text-center">
-                                <div className="text-[11px] text-white/50 inline-flex items-center gap-1">
-                                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            {/* Brand colours as one strip */}
+                            <div className="flex h-9 overflow-hidden rounded-md border border-border">
+                              {swatches.map(s => (
+                                <div key={s.name} className="flex-1" style={{ backgroundColor: s.value }} title={`${s.name}: ${s.value}`} />
+                              ))}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="secondary" className="capitalize">{brand.brand_voice}</Badge>
+                              {brand.website_url && (
+                                <Badge variant="outline" className="max-w-[170px] text-muted-foreground">
+                                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                                   </svg>
-                                  <span className="truncate max-w-[120px]">
-                                    {brand.website_url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
-                                  </span>
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Description */}
-                            {brand.brand_description && (
-                              <p className="text-[11px] text-white/50 line-clamp-2 leading-relaxed text-center">
-                                {brand.brand_description}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* Card Footer - Actions */}
-                          <div className="px-4 pb-4 pt-2 border-t border-white/10">
-                            <div className="flex items-center gap-2">
-                              <Button variant="outline" size="sm" className="flex-1" onClick={() => editBrand(brand)}>
-                                Edit
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openDeleteModal(brand);
-                                }}
-                                title="Delete brand"
-                                aria-label="Delete brand"
-                              >
-                                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                              </Button>
+                                  <span className="truncate">{brand.website_url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}</span>
+                                </Badge>
+                              )}
                             </div>
-                          </div>
-                        </div>
-                      ))}
+
+                            {brand.brand_description && (
+                              <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{brand.brand_description}</p>
+                            )}
+                          </CardContent>
+
+                          <CardFooter className="mt-auto gap-2 border-t border-border px-5 py-3">
+                            <Button variant="outline" size="sm" className="flex-1" onClick={() => editBrand(brand)}>
+                              Edit
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDeleteModal(brand);
+                              }}
+                              title="Delete brand"
+                              aria-label={`Delete ${brand.brand_name}`}
+                            >
+                              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </Button>
+                          </CardFooter>
+                        </Card>
+                        );
+                      })}
                     </div>
                     )
                   )}
                 </>
               ) : (
                 /* Brand Form */
-                <div className="max-w-2xl mx-auto space-y-6">
-                  <div className="flex items-center justify-between mb-4 pb-4 border-b border-white/10">
-                    <div>
-                      <h2 className="text-2xl font-bold text-white">{selectedBrand ? 'Edit Brand' : 'Create New Brand'}</h2>
-                      <p className="text-sm text-white/60 mt-1">
-                        {selectedBrand ? 'Update your brand information' : 'Add a new brand profile for your email campaigns'}
+                <Card className="mx-auto max-w-2xl gap-0 py-0">
+                  <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
+                    <div className="space-y-1">
+                      <h2 className="text-xl font-semibold tracking-tight text-white">{selectedBrand ? 'Edit brand' : 'Create a new brand'}</h2>
+                      <p className="text-sm text-muted-foreground">
+                        {selectedBrand ? 'Update your brand details. Changes apply to new emails.' : 'Add your logo, colours and voice, and every email will match your brand.'}
                       </p>
                     </div>
                     <Button
@@ -1654,21 +1617,18 @@ export default function DashboardContent() {
                       title="Close"
                       aria-label="Close"
                     >
-                      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                       </svg>
                     </Button>
                   </div>
 
+                  <CardContent className="space-y-6 px-6 py-6">
                   {/* Success/Error Message */}
                   {brandMessage && (
-                    <div className={`p-4 rounded-lg border ${
-                      brandMessage.type === 'success' 
-                        ? 'bg-green-500/10 border-green-500/30 text-green-400' 
-                        : 'bg-red-500/10 border-red-500/30 text-red-400'
-                    }`}>
-                      {brandMessage.text}
-                    </div>
+                    <Alert variant={brandMessage.type === 'success' ? 'success' : 'destructive'}>
+                      <AlertDescription className="text-current">{brandMessage.text}</AlertDescription>
+                    </Alert>
                   )}
 
                   {/* Website URL with Auto-fill */}
@@ -2017,76 +1977,48 @@ export default function DashboardContent() {
                     />
                   </div>
 
-                  <Button
-                    variant="ink"
-                    onClick={saveBrandProfile}
-                    disabled={brandSaving || !brandForm.brand_name || !brandForm.primary_color || !brandForm.secondary_color || !brandForm.background_color}
-                  >
-                    {brandSaving ? 'Saving...' : selectedBrand ? 'Update Brand' : 'Create Brand'}
-                  </Button>
-                </div>
+                  </CardContent>
+
+                  <CardFooter className="justify-end gap-2 border-t border-border px-6 py-4">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setShowBrandForm(false);
+                        setSelectedBrand(null);
+                        resetBrandForm();
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={saveBrandProfile}
+                      disabled={brandSaving || !brandForm.brand_name || !brandForm.primary_color || !brandForm.secondary_color || !brandForm.background_color}
+                    >
+                      {brandSaving ? 'Saving...' : selectedBrand ? 'Save changes' : 'Create brand'}
+                    </Button>
+                  </CardFooter>
+                </Card>
               )}
             </div>
           )}
 
           {activeTab === 'history' && (
             <div className="space-y-6">
-              <div>
-                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2 text-white">Email History</h1>
-                <p className="text-sm sm:text-base text-white/60">View and manage your generated emails</p>
+              <div className="space-y-1">
+                <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Email history</h1>
+                <p className="text-sm text-muted-foreground">
+                  {!historyLoading && emailHistory.length > 0
+                    ? `${emailHistory.length} email${emailHistory.length === 1 ? '' : 's'}. Open one to keep editing, publish or export it.`
+                    : 'Every email you make is saved here.'}
+                </p>
               </div>
 
               {!historyLoading && emailHistory.length > 0 && (
-                <div className="flex flex-col gap-3">
-                  {/* Selection toolbar */}
-                  <div className="flex items-center justify-between gap-3">
-                    {historySelectionMode ? (
-                      <>
-                        <div className="flex items-center gap-4">
-                          <button
-                            onClick={toggleSelectAllHistory}
-                            className="flex items-center gap-2 text-sm text-white/70 hover:text-white transition-colors"
-                          >
-                            <span className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${allFilteredSelected ? 'bg-primary border-primary' : 'border-white/30'}`}>
-                              {allFilteredSelected && (
-                                <svg className="w-3 h-3 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                </svg>
-                              )}
-                            </span>
-                            Select all
-                          </button>
-                          <span className="text-sm text-white/40">{selectedEmailIds.size} selected</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => setBulkDeleteConfirmOpen(true)}
-                            disabled={selectedEmailIds.size === 0}
-                          >
-                            Delete Selected
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => { setHistorySelectionMode(false); setSelectedEmailIds(new Set()); }}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
-                      <Button variant="outline" size="sm" className="ml-auto" onClick={() => setHistorySelectionMode(true)}>
-                        Select
-                      </Button>
-                    )}
-                  </div>
-
-                  {/* Search + style filter */}
-                  <div className="flex flex-col sm:flex-row gap-3">
+                <div className="space-y-3">
+                  {/* Search, style filter and Select */}
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="relative flex-1">
-                      <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
                       </svg>
                       <Input
@@ -2094,117 +2026,161 @@ export default function DashboardContent() {
                         value={historySearch}
                         onChange={(e) => setHistorySearch(e.target.value)}
                         placeholder="Search by subject..."
-                        className="pl-10"
+                        aria-label="Search emails by subject"
+                        className="pl-9"
                       />
                     </div>
                     <NativeSelect
                       value={historyStyleFilter}
                       onChange={(e) => setHistoryStyleFilter(e.target.value as DesignStyle | 'all')}
-                      className="w-auto"
+                      aria-label="Filter by design style"
+                      className="w-full sm:w-44"
                     >
                       <option value="all">All styles</option>
                       {OFFERED_STYLES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </NativeSelect>
+                    {!historySelectionMode && (
+                      <Button variant="outline" onClick={() => setHistorySelectionMode(true)} className="self-start sm:self-auto">
+                        Select
+                      </Button>
+                    )}
                   </div>
+
+                  {/* Selection bar */}
+                  {historySelectionMode && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5 shadow-xs animate-in fade-in-0 slide-in-from-top-1 duration-200">
+                      <div className="flex items-center gap-3 text-sm">
+                        <Checkbox id="history-select-all" checked={allFilteredSelected} onCheckedChange={() => toggleSelectAllHistory()} />
+                        <label htmlFor="history-select-all" className="cursor-pointer font-medium text-white">Select all</label>
+                        <span className="text-muted-foreground">{selectedEmailIds.size} selected</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => { setHistorySelectionMode(false); setSelectedEmailIds(new Set()); }}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => setBulkDeleteConfirmOpen(true)}
+                          disabled={selectedEmailIds.size === 0}
+                        >
+                          Delete selected
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
               {historyLoading ? (
-                <div className="flex items-center justify-center py-12">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4" aria-busy="true" aria-label="Loading emails">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <Card key={i} className="gap-0 overflow-hidden py-0">
+                      <Skeleton className="h-[220px] rounded-none" />
+                      <div className="space-y-2 p-3">
+                        <Skeleton className="h-4 w-4/5" />
+                        <Skeleton className="h-3 w-1/2" />
+                      </div>
+                    </Card>
+                  ))}
                 </div>
               ) : emailHistory.length === 0 ? (
                 /* Empty state */
-                <div className="p-12 rounded-xl border border-white/10 bg-white/5 text-center">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-white/5 flex items-center justify-center">
-                    <svg className="w-8 h-8 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <Card className="items-center gap-0 border-dashed px-6 py-14 text-center shadow-none">
+                  <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
                   </div>
-                  <h2 className="text-xl font-bold mb-2 text-white">No emails yet</h2>
-                  <p className="text-white/60 mb-6">Your generated emails will appear here</p>
-                  <Button variant="ink" onClick={() => handleTabChange('new-email')}>
-                    Create Your First Email
+                  <h2 className="text-lg font-semibold tracking-tight text-white">No emails yet</h2>
+                  <p className="mx-auto mt-1.5 mb-6 max-w-sm text-sm text-muted-foreground">Describe a campaign and Emlet designs it in seconds. It&apos;ll be saved here.</p>
+                  <Button onClick={() => handleTabChange('new-email')}>
+                    Create your first email
                   </Button>
-                </div>
+                </Card>
               ) : filteredHistory.length === 0 ? (
                 /* No results for current search/filter */
-                <div className="p-12 rounded-xl border border-white/10 bg-white/5 text-center">
-                  <h2 className="text-lg font-bold mb-2 text-white">No emails match your search</h2>
-                  <p className="text-white/60 mb-6">Try a different subject or style filter</p>
+                <Card className="items-center gap-0 border-dashed px-6 py-12 text-center shadow-none">
+                  <h2 className="text-base font-semibold text-white">No emails match your search</h2>
+                  <p className="mt-1 mb-5 text-sm text-muted-foreground">Try a different subject or style filter.</p>
                   <Button variant="outline" onClick={() => { setHistorySearch(''); setHistoryStyleFilter('all'); }}>
                     Clear filters
                   </Button>
-                </div>
+                </Card>
               ) : (
                 /* Email grid with previews */
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
                   {filteredHistory.map((email) => {
                     const isDeleting = deletingEmailId === email.id;
                     const isSelected = selectedEmailIds.has(email.id);
+                    const open = () => historySelectionMode ? toggleEmailSelected(email.id) : (window.location.href = `/dashboard/email/${email.id}`);
 
                     return (
-                      <div
+                      <Card
                         key={email.id}
-                        className={`group relative cursor-pointer rounded-xl border overflow-hidden transition-all ${
+                        tabIndex={historySelectionMode ? undefined : 0}
+                        title={historySelectionMode ? undefined : 'Open in the editor'}
+                        className={`group relative cursor-pointer gap-0 overflow-hidden py-0 outline-none transition-[border-color,box-shadow,transform] focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
                           isSelected
-                            ? 'border-primary ring-2 ring-primary-bright/50 bg-white/5'
-                            : 'border-white/10 bg-white/5 hover:border-primary-bright/50 hover:shadow-lg hover:shadow-primary-bright/20'
+                            ? 'border-primary ring-2 ring-primary/30'
+                            : 'hover:-translate-y-0.5 hover:border-primary-bright/40 hover:shadow-md'
                         }`}
-                        onClick={() => historySelectionMode ? toggleEmailSelected(email.id) : (window.location.href = `/dashboard/email/${email.id}`)}
+                        onClick={open}
+                        onKeyDown={(e) => { if (!historySelectionMode && e.key === 'Enter') open(); }}
                       >
                         {historySelectionMode ? (
-                          /* Selection checkbox — top-left, stops propagation (card click already toggles) */
-                          <div
-                            onClick={(e) => { e.stopPropagation(); toggleEmailSelected(email.id); }}
-                            className={`absolute top-2 left-2 z-10 w-7 h-7 rounded-lg border-2 flex items-center justify-center transition-colors ${
-                              isSelected ? 'bg-primary border-primary' : 'bg-black/60 border-white/30 hover:border-white/60'
-                            }`}
-                          >
-                            {isSelected && (
-                              <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
+                          /* Selection checkbox: top-left (the card click toggles too) */
+                          <div className="absolute left-2.5 top-2.5 z-10 rounded-md bg-background/90 p-1 shadow-sm backdrop-blur">
+                            <Checkbox
+                              checked={isSelected}
+                              onClick={(e) => e.stopPropagation()}
+                              onCheckedChange={() => toggleEmailSelected(email.id)}
+                              aria-label={`Select ${email.subject_line || 'Untitled email'}`}
+                            />
                           </div>
                         ) : (
-                          /* Delete button — top-left, stops propagation */
-                          <button
+                          /* Delete button: top-left, shows on hover */
+                          <Button
+                            variant="secondary"
+                            size="icon"
                             onClick={(e) => { e.stopPropagation(); setEmailToDelete(email); }}
-                            className="absolute top-2 left-2 z-10 opacity-50 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-lg bg-red-500/80 hover:bg-red-500 flex items-center justify-center"
+                            className="absolute left-2 top-2 z-10 size-8 bg-background/90 text-muted-foreground opacity-0 shadow-sm backdrop-blur transition-opacity hover:bg-destructive hover:text-pure-white focus-visible:opacity-100 group-hover:opacity-100 group-focus-visible:opacity-100"
                             title="Delete email"
+                            aria-label={`Delete ${email.subject_line || 'Untitled email'}`}
                           >
                             {isDeleting ? (
-                              <div className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                              <span className="size-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />
                             ) : (
-                              <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                               </svg>
                             )}
-                          </button>
+                          </Button>
                         )}
 
-                        {/* Status badge */}
-                        <div className="absolute top-2 right-2 z-10">
-                          <span className={`px-2 py-1 rounded text-xs font-medium ${
-                            email.status === 'completed'
-                              ? 'bg-green-500/90 text-pure-white'
-                              : email.status === 'failed'
-                              ? 'bg-red-500/90 text-pure-white'
-                              : 'bg-yellow-500/90 text-white'
-                          }`}>
+                        {/* Status: only shown when an email didn't finish */}
+                        {email.status !== 'completed' && (
+                          <Badge
+                            variant={email.status === 'failed' ? 'destructive' : 'secondary'}
+                            className="absolute right-2 top-2 z-10 capitalize shadow-sm"
+                          >
                             {email.status}
-                          </span>
-                        </div>
+                          </Badge>
+                        )}
 
                         {/* Scaled HTML preview thumbnail */}
-                        <div className="relative w-full overflow-hidden bg-pure-white" style={{ height: 220 }}>
+                        <div className="relative w-full overflow-hidden border-b border-border bg-pure-white" style={{ height: 220 }}>
                           {email.html_code ? (
                             <iframe
                               srcDoc={email.html_code}
                               title={email.subject_line || 'Email preview'}
                               sandbox="allow-same-origin"
                               scrolling="no"
+                              tabIndex={-1}
                               // Scale steps roughly track this grid's own breakpoints
                               // (grid-cols-2 → md:grid-cols-3 → lg:grid-cols-4) so the
                               // preview fills its card consistently at every width,
@@ -2213,32 +2189,32 @@ export default function DashboardContent() {
                               style={{ width: 600, height: 900 }}
                             />
                           ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-white/5">
-                              <svg className="w-8 h-8 text-white/30 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            <div className="flex size-full flex-col items-center justify-center bg-secondary">
+                              <svg className="mb-2 size-7 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                               </svg>
-                              <span className="text-white/40 text-xs">No preview</span>
+                              <span className="text-xs text-muted-foreground">No preview</span>
                             </div>
                           )}
-                          {/* Hover overlay to block iframe interaction */}
-                          <div className="absolute inset-0 group-hover:bg-primary-bright/5 transition-colors" />
+                          {/* Covers the preview so clicks open the email, with a soft fade at the bottom */}
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/[0.04] to-transparent transition-colors group-hover:bg-primary-bright/[0.04]" />
                         </div>
 
                         {/* Email info */}
-                        <div className="p-3">
-                          <h3 className="text-white font-semibold mb-0.5 truncate text-sm group-hover:text-primary transition-colors">
-                            {email.subject_line || 'Untitled Email'}
+                        <div className="space-y-1.5 p-3">
+                          <h3 className="truncate text-sm font-medium text-white transition-colors group-hover:text-primary">
+                            {email.subject_line || 'Untitled email'}
                           </h3>
-                          <div className="flex items-center justify-between text-xs text-white/40">
-                            <span>{formatEmailDate(email.created_at)}</span>
+                          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                            <span className="truncate">{formatEmailDate(email.created_at)}</span>
                             {email.email_type && (
-                              <span className="capitalize px-2 py-0.5 rounded bg-white/5">
+                              <Badge variant="secondary" className="capitalize font-normal">
                                 {email.email_type}
-                              </span>
+                              </Badge>
                             )}
                           </div>
                         </div>
-                      </div>
+                      </Card>
                     );
                   })}
                 </div>
@@ -2247,167 +2223,169 @@ export default function DashboardContent() {
           )}
 
           {activeTab === 'user' && (
-            <div className="space-y-6 max-w-2xl">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-bold mb-1 text-white">Account Settings</h1>
-                <p className="text-sm text-white/40">Manage your profile, plan, and billing</p>
+            <div className="max-w-2xl space-y-6">
+              <div className="space-y-1">
+                <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Settings</h1>
+                <p className="text-sm text-muted-foreground">Your account, plan, billing and connected email tools.</p>
               </div>
 
-              {/* ── Profile card ─────────────────────────────────────── */}
-              <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-5 flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-on-primary font-bold text-xl flex-shrink-0">
+              {/* ── Profile ──────────────────────────────────────────── */}
+              <Card className="flex-row items-center gap-4 px-6 py-5">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-semibold text-on-primary">
                   {userEmail ? userEmail[0].toUpperCase() : 'U'}
                 </div>
                 <div className="min-w-0">
-                  <p className="font-semibold text-white truncate">{userEmail || '—'}</p>
-                  <p className="text-xs text-white/40 mt-0.5">
+                  <p className="truncate font-semibold text-white">{userEmail || '—'}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Member since {memberSince ? new Date(memberSince).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '—'}
                   </p>
                 </div>
-              </div>
+              </Card>
 
-              {/* ── Usage stats row ──────────────────────────────────── */}
+              {/* ── Usage stats ──────────────────────────────────────── */}
               <div className="grid grid-cols-3 gap-3">
                 {[
-                  { label: 'Total Emails', value: totalEmails },
-                  { label: 'This Month', value: thisMonthEmails },
+                  { label: 'Total emails', value: totalEmails },
+                  { label: 'This month', value: thisMonthEmails },
                   // Free plan gets a pooled 5 AI actions/month (see PLAN_CREDITS.free in lib/paddle/server.ts)
-                  { label: 'Credits Used', value: creditsRemaining !== null && planType !== 'pro' ? 5 - creditsRemaining : '∞' },
+                  { label: 'Credits used', value: creditsRemaining !== null && planType !== 'pro' ? 5 - creditsRemaining : '∞' },
                 ].map(stat => (
-                  <div key={stat.label} className="rounded-xl border border-white/10 bg-white/5 p-4 text-center">
-                    <p className="text-2xl font-bold text-white">{stat.value}</p>
-                    <p className="text-xs text-white/40 mt-1">{stat.label}</p>
-                  </div>
+                  <Card key={stat.label} className="gap-1 px-4 py-4 sm:px-5">
+                    <p className="text-xs font-medium text-muted-foreground">{stat.label}</p>
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums text-white">{stat.value}</p>
+                  </Card>
                 ))}
               </div>
 
               {/* ── Plan & billing ───────────────────────────────────── */}
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-6 space-y-5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-white">Plan &amp; Billing</h3>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold tracking-wide ${
-                    planType === 'pro'
-                      ? 'bg-primary-bright/20 text-primary border border-primary-bright/30'
-                      : 'bg-white/10 text-white/60 border border-white/10'
-                  }`}>
-                    {planType === 'pro' ? 'PROFESSIONAL' : 'FREE TRIAL'}
-                  </span>
-                </div>
+              <Card className="gap-5">
+                <CardHeader>
+                  <CardTitle className="text-base text-white">Plan &amp; billing</CardTitle>
+                  <CardDescription>{planType === 'pro' ? 'You’re on Professional.' : 'You’re on the free plan.'}</CardDescription>
+                  <CardAction>
+                    <Badge variant={planType === 'pro' ? 'default' : 'secondary'} className="uppercase tracking-wide">
+                      {planType === 'pro' ? 'Professional' : 'Free'}
+                    </Badge>
+                  </CardAction>
+                </CardHeader>
 
-                <div className="space-y-1.5">
+                <CardContent className="space-y-2">
                   {planType === 'pro' ? (
                     <>
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-white/60">Usage</span>
-                        <span className="text-white font-medium">Unlimited</span>
+                        <span className="text-muted-foreground">Usage</span>
+                        <span className="font-medium text-white">Unlimited</span>
                       </div>
                       {cancelAt ? (
-                        <p className="text-xs text-amber-400 pt-1">
-                          Cancels on {new Date(cancelAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. You'll keep Professional access until then.
-                        </p>
+                        <Alert className="mt-2 border-amber-500/30 bg-amber-500/[0.07] text-amber-700 dark:text-amber-400">
+                          <AlertDescription className="text-current">
+                            Cancels on {new Date(cancelAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. You&apos;ll keep Professional access until then.
+                          </AlertDescription>
+                        </Alert>
                       ) : (
-                        <p className="text-xs text-white/30 pt-1">Renews automatically each billing period</p>
+                        <p className="pt-1 text-xs text-muted-foreground">Renews automatically each billing period.</p>
                       )}
                     </>
                   ) : (
                     <>
-                      <p className="text-xs font-semibold text-white/40 uppercase tracking-wide mb-1.5">Free plan usage</p>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="flex items-center gap-2 text-white/70">
-                          <span className={`w-1.5 h-1.5 rounded-full ${creditsRemaining !== null && creditsRemaining < 1 ? 'bg-white/30' : 'bg-brand-mint'}`} />
-                          AI actions
-                        </span>
-                        <span className={creditsRemaining !== null && creditsRemaining < 1 ? 'text-white/40' : 'text-brand-mint'}>
-                          {creditsRemaining !== null ? `${creditsRemaining}/5 this month` : '—'}
-                        </span>
+                      <div className="divide-y divide-border rounded-lg border border-border">
+                        {[
+                          {
+                            label: 'AI actions',
+                            used: creditsRemaining !== null && creditsRemaining < 1,
+                            value: creditsRemaining !== null ? `${creditsRemaining}/5 left this month` : '—',
+                          },
+                          {
+                            label: 'Test sends',
+                            used: testSendCreditsRemaining !== null && testSendCreditsRemaining < 1,
+                            value: testSendCreditsRemaining !== null ? `${testSendCreditsRemaining}/3 left this month` : '—',
+                          },
+                          {
+                            label: 'Brand profile',
+                            used: !!trialFlags?.brand,
+                            value: trialFlags?.brand === undefined ? '—' : trialFlags.brand ? 'In use' : 'Available',
+                          },
+                        ].map(row => (
+                          <div key={row.label} className="flex items-center justify-between px-4 py-2.5 text-sm">
+                            <span className="flex items-center gap-2.5 text-white">
+                              <span className={`size-1.5 rounded-full ${row.used ? 'bg-white/30' : 'bg-brand-mint'}`} aria-hidden />
+                              {row.label}
+                            </span>
+                            <span className={`tabular-nums ${row.used ? 'text-muted-foreground' : 'font-medium text-brand-mint'}`}>{row.value}</span>
+                          </div>
+                        ))}
                       </div>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="flex items-center gap-2 text-white/70">
-                          <span className={`w-1.5 h-1.5 rounded-full ${testSendCreditsRemaining !== null && testSendCreditsRemaining < 1 ? 'bg-white/30' : 'bg-brand-mint'}`} />
-                          Test send
-                        </span>
-                        <span className={testSendCreditsRemaining !== null && testSendCreditsRemaining < 1 ? 'text-white/40' : 'text-brand-mint'}>
-                          {testSendCreditsRemaining !== null ? `${testSendCreditsRemaining}/3 this month` : '—'}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="flex items-center gap-2 text-white/70">
-                          <span className={`w-1.5 h-1.5 rounded-full ${trialFlags?.brand ? 'bg-white/30' : 'bg-brand-mint'}`} />
-                          Brand profile
-                        </span>
-                        <span className={trialFlags?.brand ? 'text-white/40' : 'text-brand-mint'}>
-                          {trialFlags?.brand === undefined ? '—' : trialFlags.brand ? 'In use' : 'Available'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-white/30 pt-1">AI actions (generate, AI edit, regenerate) and test sends reset monthly — upgrade for unlimited use.</p>
+                      <p className="pt-1 text-xs text-muted-foreground">AI actions (generate, AI edit, regenerate) and test sends reset monthly. Upgrade for unlimited use.</p>
                     </>
                   )}
-                </div>
+                </CardContent>
 
-                <div className="flex flex-wrap gap-3 pt-1">
+                <CardFooter className="flex-wrap gap-2 border-t border-border">
                   {planType !== 'pro' && (
                     <Button asChild>
-                      <a href="/#pricing">Upgrade Plan</a>
+                      <a href="/#pricing">Upgrade plan</a>
                     </Button>
                   )}
                   {planType === 'pro' && (
                     <>
                       <ManageBillingButton />
                       {!cancelAt && (
-                        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setCancelModalOpen(true)}>
-                          Cancel Subscription
+                        <Button variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setCancelModalOpen(true)}>
+                          Cancel subscription
                         </Button>
                       )}
                     </>
                   )}
-                </div>
-              </div>
+                </CardFooter>
+              </Card>
 
               {/* ── Integrations (email tools) ───────────────────────── */}
               {esp.available && (
-                <div id="integrations" className="rounded-2xl border border-white/10 bg-white/5 p-6 space-y-4">
-                  <div>
-                    <h3 className="text-base font-semibold text-white">Integrations</h3>
-                    <p className="text-xs text-white/40 mt-0.5">
+                <Card id="integrations" className="gap-5">
+                  <CardHeader>
+                    <CardTitle className="text-base text-white">Integrations</CardTitle>
+                    <CardDescription>
                       Connect your email tool, then use Publish in the editor to push any email into it as a template or campaign draft.
-                    </p>
-                  </div>
-                  <EspIntegrations connections={esp.connections} mailchimpEnabled={esp.mailchimpEnabled} onChange={esp.refresh} />
-                </div>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <EspIntegrations connections={esp.connections} mailchimpEnabled={esp.mailchimpEnabled} onChange={esp.refresh} />
+                  </CardContent>
+                </Card>
               )}
 
-              {/* ── Session ──────────────────────────────────────────── */}
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-6 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-white">Sign out</p>
-                  <p className="text-xs text-white/40 mt-0.5">You'll be redirected to the home page</p>
+              {/* ── Account: help and sign out ───────────────────────── */}
+              <Card className="gap-0 py-0">
+                <div className="flex items-center justify-between gap-4 px-6 py-5">
+                  <div>
+                    <p className="text-sm font-medium text-white">Need help?</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">Questions, bugs or anything else. We read every message.</p>
+                  </div>
+                  <Button asChild variant="outline" size="sm">
+                    <a href="mailto:support@emlet.app">support@emlet.app</a>
+                  </Button>
                 </div>
-                <Button variant="secondary" onClick={async () => { await signOut(); }}>
-                  Sign Out
-                </Button>
-              </div>
-
-              {/* ── Support ──────────────────────────────────────────── */}
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-6 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-white">Need help?</p>
-                  <p className="text-xs text-white/40 mt-0.5">Questions, bugs, or anything else, we actually read these</p>
+                <div className="flex items-center justify-between gap-4 border-t border-border px-6 py-5">
+                  <div>
+                    <p className="text-sm font-medium text-white">Sign out</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">You&apos;ll be taken back to the home page.</p>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={async () => { await signOut(); }}>
+                    Sign out
+                  </Button>
                 </div>
-                <Button asChild variant="secondary">
-                  <a href="mailto:support@emlet.app">support@emlet.app</a>
-                </Button>
-              </div>
+              </Card>
 
               {/* ── Danger zone ──────────────────────────────────────── */}
-              <div className="rounded-2xl border border-red-500/20 bg-red-500/[0.03] p-6 flex items-center justify-between">
+              <Card className="flex-row items-center justify-between gap-4 border-destructive/25 px-6 py-5 shadow-none">
                 <div>
-                  <p className="text-sm font-medium text-red-400">Delete account</p>
-                  <p className="text-xs text-white/30 mt-0.5">Permanently remove your account and all data</p>
+                  <p className="text-sm font-medium text-destructive">Delete account</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Permanently remove your account and all its data. Email us and we&apos;ll do it.</p>
                 </div>
-                <Button asChild variant="outline" className="text-destructive hover:text-destructive">
-                  <a href="mailto:support@emlet.app?subject=Delete%20my%20Emlet%20account">support@emlet.app</a>
+                <Button asChild variant="outline" size="sm" className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive">
+                  <a href="mailto:support@emlet.app?subject=Delete%20my%20Emlet%20account">Request deletion</a>
                 </Button>
-              </div>
+              </Card>
             </div>
           )}
         </div>
