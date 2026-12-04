@@ -236,7 +236,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
   };
 
   return (
-<div className="landing-page relative min-h-screen bg-black text-zinc-50 font-sans overflow-x-hidden">
+<div className="landing-page relative min-h-screen bg-black text-white font-sans overflow-x-hidden">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
