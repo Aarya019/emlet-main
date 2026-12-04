@@ -2008,6 +2008,19 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
         margin: '0 0 8px 0',
       }
     }, section.text || ''),
+    section.address
+      ? React.createElement(Text, {
+          ...pv(preview, si, 'address'),
+          style: {
+            fontFamily: config.fontFamily,
+            fontSize: '12px',
+            color: fg + '66',
+            lineHeight: '1.6',
+            margin: '0 0 8px 0',
+            whiteSpace: 'pre-line' as const,
+          }
+        }, section.address)
+      : null,
     section.buttonText
       ? React.createElement(Link, {
           href: section.buttonUrl || '#',
@@ -2738,6 +2751,301 @@ function renderTestimonials(section: EmailSection, config: StyleConfig, primaryC
 // Main renderer
 // ─────────────────────────────────────────────
 
+// ─────────────────────────────────────────────
+// Blocks added Dec 2026: product, button, spacer, video, table, poll, html.
+// Each is a single Section (one table) like the blocks above; multi-item rows
+// use fixedRow/Column, the same Outlook-safe grid the columns block uses.
+// ─────────────────────────────────────────────
+
+/** Public site address used for links that must work from an inbox (poll answers). */
+const EMLET_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.emlet.app').replace(/\/+$/, '');
+
+function blockHeading(section: EmailSection, config: StyleConfig, fg: string, si: number, preview: boolean, align: 'left' | 'center' = 'center'): React.ReactElement | null {
+  if (!section.heading) return null;
+  return React.createElement(Heading, {
+    ...pv(preview, si, 'heading'),
+    as: 'h2',
+    style: {
+      fontFamily: config.headingFontFamily,
+      fontSize: '24px',
+      fontWeight: config.headingWeight,
+      letterSpacing: config.headingLetterSpacing,
+      color: fg,
+      margin: '0 0 20px 0',
+      textAlign: align,
+    }
+  }, section.heading);
+}
+
+function blockText(section: EmailSection, config: StyleConfig, fg: string, si: number, preview: boolean, align: 'left' | 'center' = 'center'): React.ReactElement | null {
+  if (!section.text) return null;
+  return React.createElement(Text, {
+    ...pv(preview, si, 'text'),
+    style: { fontFamily: config.fontFamily, fontSize: '15px', lineHeight: '1.6', color: fg + 'b3', margin: '0 0 20px 0', textAlign: align }
+  }, section.text);
+}
+
+/** Text colour that reads on a button of this colour. */
+function onButton(btn: string): string {
+  return cardTextColor(btn) === '#1a1a1a' ? '#1a1a1a' : '#ffffff';
+}
+
+function productsPerRow(count: number): number {
+  if (count <= 1) return 1;
+  if (count === 2 || count === 4) return 2;
+  return 3;
+}
+
+function renderProduct(section: EmailSection, config: StyleConfig, primaryColor: string, si = 0, preview = false): React.ReactElement {
+  const fg  = section.textColor   || config.bodyColor;
+  const btn = section.buttonColor || primaryColor;
+  const cFg = cardTextColor(config.cardStyle.backgroundColor as string | undefined);
+  const products = (section.products || []).slice(0, 6);
+  const perRow = productsPerRow(products.length);
+  const rows: typeof products[] = [];
+  for (let i = 0; i < products.length; i += perRow) rows.push(products.slice(i, i + perRow));
+  const single = perRow === 1;
+
+  return React.createElement(Section, {
+    className: 'em-section',
+    style: { padding: config.sectionPadding, ...bgFillStyle(section, config.sectionBorderRadius) }
+  },
+    blockHeading(section, config, fg, si, preview),
+    blockText(section, config, fg, si, preview),
+    ...rows.map((row, ri) => React.createElement('div', { key: ri, style: { margin: ri === 0 ? '0' : '16px 0 0 0' } },
+      fixedRow(
+        ...row.map((p, i) => React.createElement(Column, {
+          key: i,
+          className: 'em-col',
+          style: { verticalAlign: 'top', padding: perRow === 1 ? '0' : '0 8px', width: `${100 / perRow}%` }
+        },
+          React.createElement('div', { style: { ...config.cardStyle, textAlign: 'center' as const } },
+            p.imageUrl
+              ? linkImage(p.url, React.createElement(Img, {
+                  src: p.imageUrl,
+                  alt: p.name || '',
+                  width: single ? '480' : perRow === 2 ? '240' : '160',
+                  style: { width: '100%', maxWidth: single ? '480px' : '100%', height: 'auto', borderRadius: config.borderRadius, margin: '0 auto 14px auto', display: 'block' }
+                }))
+              : null,
+            p.name
+              ? React.createElement(Text, {
+                  style: { fontFamily: config.fontFamily, fontSize: single ? '18px' : '15px', fontWeight: '700', color: cFg, margin: '0 0 6px 0', lineHeight: '1.35' }
+                }, p.name)
+              : null,
+            p.description
+              ? React.createElement(Text, {
+                  style: { fontFamily: config.fontFamily, fontSize: '13px', color: cFg + '99', lineHeight: '1.5', margin: '0 0 8px 0' }
+                }, p.description)
+              : null,
+            (p.price || p.oldPrice)
+              ? React.createElement(Text, { style: { fontFamily: config.fontFamily, fontSize: single ? '18px' : '15px', margin: '0 0 14px 0', lineHeight: '1.4' } },
+                  p.oldPrice
+                    ? React.createElement('span', { style: { color: cFg + '80', textDecoration: 'line-through', fontWeight: '400', marginRight: p.price ? '8px' : '0' } }, p.oldPrice)
+                    : null,
+                  p.price
+                    ? React.createElement('span', { style: { color: btn, fontWeight: '700' } }, p.price)
+                    : null
+                )
+              : null,
+            React.createElement(Button, {
+              href: p.url || '#',
+              className: 'em-btn',
+              style: {
+                padding: single ? config.buttonPadding : '10px 18px',
+                backgroundColor: btn,
+                color: onButton(btn),
+                fontFamily: config.fontFamily,
+                fontWeight: '700',
+                fontSize: single ? '15px' : '13px',
+                borderRadius: config.buttonBorderRadius,
+                textDecoration: 'none',
+                boxShadow: config.buttonShadow,
+              }
+            }, p.buttonText || 'Shop now')
+          )
+        ))
+      )
+    ))
+  );
+}
+
+function renderButtonBlock(section: EmailSection, config: StyleConfig, primaryColor: string, si = 0, preview = false): React.ReactElement {
+  const btn = section.buttonColor || primaryColor;
+  const align = section.align ?? 'center';
+  return React.createElement(Section, {
+    style: { padding: spacedPadding('12px 32px', section.spacing), textAlign: align, ...bgFillStyle(section, config.sectionBorderRadius) }
+  },
+    React.createElement(Button, {
+      ...pv(preview, si, 'buttonText'),
+      href: section.buttonUrl || '#',
+      className: 'em-btn',
+      style: {
+        padding: config.buttonPadding,
+        backgroundColor: btn,
+        color: section.textColor || onButton(btn),
+        fontFamily: config.fontFamily,
+        fontWeight: '700',
+        fontSize: '16px',
+        borderRadius: config.buttonBorderRadius,
+        textDecoration: 'none',
+        boxShadow: config.buttonShadow,
+        ...(section.buttonFullWidth ? { display: 'block', textAlign: 'center' as const } : {}),
+      }
+    }, section.buttonText || 'Click here')
+  );
+}
+
+function renderSpacer(section: EmailSection): React.ReactElement {
+  const h = Math.max(4, Math.min(200, Math.round(section.spacerHeight ?? 32)));
+  return React.createElement(Section, { style: { ...bgFillStyle(section) } },
+    // Height set three ways (height, line-height, a 1px font) so Outlook keeps the gap exactly.
+    React.createElement('div', {
+      style: { height: `${h}px`, lineHeight: `${h}px`, fontSize: '1px', msoLineHeightRule: 'exactly' } as React.CSSProperties
+    }, ' ')
+  );
+}
+
+/** YouTube's own thumbnail for a YouTube link, so a video block works with just the link. */
+export function youtubeThumbnail(url: string | undefined): string | null {
+  if (!url) return null;
+  const m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : null;
+}
+
+function renderVideo(section: EmailSection, config: StyleConfig, primaryColor: string, si = 0, preview = false): React.ReactElement {
+  const fg  = section.textColor   || config.bodyColor;
+  const btn = section.buttonColor || primaryColor;
+  const thumb = section.imageUrl || youtubeThumbnail(section.videoUrl);
+  const href = section.videoUrl || '#';
+  return React.createElement(Section, {
+    className: 'em-section',
+    style: { padding: config.sectionPadding, textAlign: 'center' as const, ...bgFillStyle(section, config.sectionBorderRadius) }
+  },
+    blockHeading(section, config, fg, si, preview),
+    blockText(section, config, fg, si, preview),
+    thumb
+      ? React.createElement('a', { href, style: { textDecoration: 'none', display: 'block' } },
+          React.createElement(Img, {
+            src: thumb,
+            alt: section.imageAlt || section.heading || 'Watch the video',
+            width: '520',
+            style: { width: '100%', maxWidth: '520px', height: 'auto', borderRadius: config.borderRadius, margin: '0 auto', display: 'block' }
+          })
+        )
+      : null,
+    // A play link under the picture: overlays on images don't survive Outlook, a text link always does.
+    React.createElement(Text, { style: { margin: thumb ? '16px 0 0 0' : '0' } },
+      React.createElement(Link, {
+        ...pv(preview, si, 'buttonText'),
+        href,
+        style: { fontFamily: config.fontFamily, fontSize: '15px', fontWeight: '700', color: btn, textDecoration: 'none' }
+      }, `▶  ${section.buttonText || 'Watch the video'}`)
+    )
+  );
+}
+
+function renderTable(section: EmailSection, config: StyleConfig, primaryColor: string, si = 0, preview = false): React.ReactElement {
+  const fg = section.textColor || config.bodyColor;
+  const rows = (section.tableRows || []).filter(r => Array.isArray(r) && r.length > 0);
+  const cols = rows.reduce((n, r) => Math.max(n, r.length), 0);
+  const hasHeader = section.tableHeader !== false && rows.length > 1;
+  const line = `1px solid ${fg}1f`;
+  const cell = (value: string, ri: number, ci: number) => {
+    const isHead = hasHeader && ri === 0;
+    return React.createElement(isHead ? 'th' : 'td', {
+      key: ci,
+      align: 'left',
+      style: {
+        fontFamily: config.fontFamily,
+        fontSize: '14px',
+        lineHeight: '1.5',
+        color: isHead ? fg : fg + 'cc',
+        fontWeight: isHead ? '700' : '400',
+        padding: '10px 12px',
+        borderBottom: isHead ? `2px solid ${(section.buttonColor || primaryColor)}` : line,
+        textAlign: 'left' as const,
+        verticalAlign: 'top',
+      }
+    }, value);
+  };
+  return React.createElement(Section, {
+    className: 'em-section',
+    style: { padding: config.sectionPadding, ...bgFillStyle(section, config.sectionBorderRadius) }
+  },
+    blockHeading(section, config, fg, si, preview, 'left'),
+    rows.length
+      ? React.createElement('table', {
+          width: '100%', cellPadding: '0', cellSpacing: '0', border: 0,
+          style: { width: '100%', borderCollapse: 'collapse' as const }
+        },
+          React.createElement('tbody', null,
+            ...rows.map((r, ri) => React.createElement('tr', { key: ri },
+              ...Array.from({ length: cols }, (_, ci) => cell(r[ci] ?? '', ri, ci))
+            ))
+          )
+        )
+      : null
+  );
+}
+
+function renderPoll(section: EmailSection, config: StyleConfig, primaryColor: string, si = 0, preview = false): React.ReactElement {
+  const fg  = section.textColor   || config.bodyColor;
+  const btn = section.buttonColor || primaryColor;
+  const options = (section.pollOptions || []).filter(o => o.trim());
+  const base = section.pollId && section.pollEmailId
+    ? `${EMLET_SITE_URL}/poll/${encodeURIComponent(section.pollEmailId)}/${encodeURIComponent(section.pollId)}`
+    : null;
+  return React.createElement(Section, {
+    className: 'em-section',
+    style: { padding: config.sectionPadding, textAlign: 'center' as const, ...bgFillStyle(section, config.sectionBorderRadius) }
+  },
+    blockHeading(section, config, fg, si, preview),
+    blockText(section, config, fg, si, preview),
+    ...options.map((opt, i) => React.createElement('div', { key: i, style: { margin: '0 0 10px 0' } },
+      React.createElement(Button, {
+        href: base ? `${base}?o=${i}` : '#',
+        className: 'em-btn',
+        style: {
+          display: 'block',
+          padding: '12px 18px',
+          border: `2px solid ${btn}`,
+          backgroundColor: 'transparent',
+          color: btn,
+          fontFamily: config.fontFamily,
+          fontWeight: '700',
+          fontSize: '15px',
+          borderRadius: config.buttonBorderRadius,
+          textDecoration: 'none',
+          textAlign: 'center' as const,
+        }
+      }, opt)
+    ))
+  );
+}
+
+/** Removes what can never run in an inbox (scripts, event handlers, javascript: links); everything else is kept as written. */
+export function sanitizeCustomHtml(html: string): string {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<script\b[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1=$2#$2');
+}
+
+function renderHtmlBlock(section: EmailSection, si = 0, preview = false): React.ReactElement {
+  const html = sanitizeCustomHtml(section.html || '');
+  return React.createElement(Section, {
+    style: { padding: spacedPadding('0', section.spacing), ...bgFillStyle(section) }
+  },
+    html.trim()
+      ? React.createElement('div', { className: 'em-html', dangerouslySetInnerHTML: { __html: html } })
+      : preview
+        ? React.createElement(Text, { ...pv(preview, si, 'html-empty'), style: { fontFamily: 'Arial, sans-serif', fontSize: '13px', color: '#888888', textAlign: 'center' as const, margin: '16px 0' } }, 'Paste your HTML in the panel on the right.')
+        : null
+  );
+}
+
 function renderSection(
   section: EmailSection,
   si: number,
@@ -2800,6 +3108,13 @@ function renderSectionByType(
     case 'code-block':    return renderCodeBlock(section, config, primaryColor, si, preview);
     case 'cta':           return renderCta(section, config, primaryColor, palette, si, preview);
     case 'footer':        return renderFooter(section, config, secondaryColor, si, preview);
+    case 'product':       return renderProduct(section, config, primaryColor, si, preview);
+    case 'button':        return renderButtonBlock(section, config, primaryColor, si, preview);
+    case 'spacer':        return renderSpacer(section);
+    case 'video':         return renderVideo(section, config, primaryColor, si, preview);
+    case 'table':         return renderTable(section, config, primaryColor, si, preview);
+    case 'poll':          return renderPoll(section, config, primaryColor, si, preview);
+    case 'html':          return renderHtmlBlock(section, si, preview);
     default:              return null;
   }
 }

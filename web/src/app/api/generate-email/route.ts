@@ -141,6 +141,7 @@ export async function POST(request: NextRequest) {
         if (s.imageKeyword) n++;
         if (s.backgroundImageKeyword) n++;
         n += s.images?.filter(img => img.keyword).length ?? 0;
+        n += s.products?.filter(p => p.keyword).length ?? 0;
         return total + n;
       }, 0);
 
@@ -234,6 +235,12 @@ export async function POST(request: NextRequest) {
             }
           }
         }
+        // Product cards: a square photo per product.
+        for (const product of section.products ?? []) {
+          if (product.keyword && !product.imageUrl) {
+            keywordsToFetch.push({ keyword: enrichKeyword(product.keyword), orientation: 'square', color: styleImg.color });
+          }
+        }
       }
 
       // Collect background image keywords
@@ -276,6 +283,16 @@ export async function POST(request: NextRequest) {
               return resolved ? { ...img, url: resolved } : img;
             }
             return img;
+          });
+        }
+
+        if (updated.products) {
+          updated.products = updated.products.map(product => {
+            if (product.keyword && !product.imageUrl) {
+              const resolved = pexelsMap[enrichKeyword(product.keyword)];
+              return resolved ? { ...product, imageUrl: resolved } : product;
+            }
+            return product;
           });
         }
 
