@@ -27,6 +27,8 @@ import { THEME_SWITCHING_ENABLED } from '@/lib/theme';
 import EspIntegrations from '@/components/esp/EspIntegrations';
 import { InteractiveGrid } from '@/components/magicui/interactive-grid';
 import { TypingPlaceholder } from '@/components/dashboard/TypingPlaceholder';
+import { BrandKitArt, EmailStackArt } from '@/components/dashboard/EmptyArt';
+import { PlusIcon, SearchIcon, SparklesIcon } from '@/components/ui/icons';
 import { FONT_REGISTRY, fontFamilyCSS } from '@/lib/email/renderer';
 import { useEspConnections } from '@/components/esp/useEspConnections';
 
@@ -1511,17 +1513,16 @@ export default function DashboardContent() {
                     </div>
                   ) : (
                     brandProfiles.length === 0 ? (
-                      <Card className="items-center gap-0 border-dashed px-6 py-14 text-center shadow-none">
-                        <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                          <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                          </svg>
-                        </div>
-                        <h3 className="text-lg font-semibold tracking-tight text-white">Create your first brand</h3>
+                      <Card className="group items-center gap-0 border-dashed bg-gradient-to-b from-primary/[0.04] to-transparent px-6 py-14 text-center shadow-none">
+                        <BrandKitArt />
+                        <h3 className="text-lg font-semibold tracking-tight text-white">Make every email look like you</h3>
                         <p className="mx-auto mt-1.5 mb-6 max-w-sm text-sm text-muted-foreground">
-                          Add your logo, colours and voice once, and every email Emlet makes will look like yours.
+                          Add your logo, colours and voice once. Paste your website and Emlet can fill it in for you.
                         </p>
-                        <Button onClick={createNewBrand}>Get started</Button>
+                        <Button onClick={createNewBrand}>
+                          <PlusIcon />
+                          Create your brand
+                        </Button>
                       </Card>
                     ) : (
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -2114,21 +2115,26 @@ export default function DashboardContent() {
                 </div>
               ) : emailHistory.length === 0 ? (
                 /* Empty state */
-                <Card className="items-center gap-0 border-dashed px-6 py-14 text-center shadow-none">
-                  <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
+                <Card className="group items-center gap-0 border-dashed bg-gradient-to-b from-primary/[0.04] to-transparent px-6 py-14 text-center shadow-none">
+                  <EmailStackArt />
+                  <h2 className="text-lg font-semibold tracking-tight text-white">Your emails will live here</h2>
+                  <p className="mx-auto mt-1.5 mb-6 max-w-sm text-sm text-muted-foreground">Describe a campaign and Emlet designs it in seconds. Every email you make is saved here.</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button onClick={() => handleTabChange('new-email')}>
+                      <SparklesIcon />
+                      Create your first email
+                    </Button>
+                    <Button variant="outline" onClick={() => handleTabChange('blank')}>
+                      Start from blank
+                    </Button>
                   </div>
-                  <h2 className="text-lg font-semibold tracking-tight text-white">No emails yet</h2>
-                  <p className="mx-auto mt-1.5 mb-6 max-w-sm text-sm text-muted-foreground">Describe a campaign and Emlet designs it in seconds. It&apos;ll be saved here.</p>
-                  <Button onClick={() => handleTabChange('new-email')}>
-                    Create your first email
-                  </Button>
                 </Card>
               ) : filteredHistory.length === 0 ? (
                 /* No results for current search/filter */
                 <Card className="items-center gap-0 border-dashed px-6 py-12 text-center shadow-none">
+                  <div className="mb-4 flex size-11 items-center justify-center rounded-full bg-white/5 text-muted-foreground" aria-hidden>
+                    <SearchIcon className="size-5" />
+                  </div>
                   <h2 className="text-base font-semibold text-white">No emails match your search</h2>
                   <p className="mt-1 mb-5 text-sm text-muted-foreground">Try a different subject or style filter.</p>
                   <Button variant="outline" onClick={() => { setHistorySearch(''); setHistoryStyleFilter('all'); }}>
