@@ -63,6 +63,8 @@ import {
   GripVerticalIcon,
   KeyboardIcon,
   LayersIcon,
+  MinusIcon,
+  PencilIcon,
   MonitorIcon,
   PlusIcon,
   Redo2Icon,
@@ -1075,10 +1077,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     const style = doc.createElement('style');
     style.id = 'em-editor-style';
     style.textContent = `
-      [data-em-root] { cursor: pointer !important; outline: 2px solid transparent !important; outline-offset: 2px !important; transition: outline 0.12s ease !important; }
-      [data-em-root]:hover { outline: 1px solid rgba(234,88,12,0.55) !important; outline-offset: -1px !important; }
-      [data-em-root].em-selected, [data-em-root].em-selected:hover { outline: 2px solid #ea580c !important; outline-offset: -2px !important; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.9) !important; }
-      [data-em-el]:hover { outline: 1px dashed rgba(128,128,128,0.7) !important; outline-offset: 2px !important; cursor: pointer !important; }
+      [data-em-root] { cursor: pointer !important; outline: 1.5px solid transparent !important; outline-offset: -1.5px !important; transition: outline-color 0.15s ease, box-shadow 0.15s ease !important; }
+      [data-em-root]:hover { outline-color: rgba(234,88,12,0.6) !important; }
+      [data-em-root].em-selected, [data-em-root].em-selected:hover { outline: 2px solid #ea580c !important; outline-offset: -2px !important; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.85), inset 0 0 0 6px rgba(234,88,12,0.10) !important; }
+      [data-em-el] { transition: outline-color 0.15s ease !important; }
+      [data-em-el]:hover { outline: 1px dashed rgba(234,88,12,0.55) !important; outline-offset: 2px !important; cursor: pointer !important; }
       [data-em-field]:not([contenteditable="true"]):hover { cursor: text !important; }
       .em-el-selected, .em-el-selected:hover { outline: 2px solid #ea580c !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px rgba(255,255,255,0.9) !important; }
       [data-em-field][contenteditable="true"] { outline: 2px solid #ea580c !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px rgba(255,255,255,0.9) !important; border-radius: 2px !important; cursor: text !important; }
@@ -2114,19 +2117,20 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           Edits save themselves, so there is no Save button. */}
       <header className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b border-white/10 bg-surface px-2 sm:px-3">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <Button variant="ghost" size="icon" onClick={() => { void leaveEditor(); }} title="Back to dashboard" aria-label="Back to dashboard" className="group shrink-0">
+          <Button variant="ghost" size="icon-sm" onClick={() => { void leaveEditor(); }} title="Back to dashboard" aria-label="Back to dashboard" className="group shrink-0">
             <ArrowLeftIcon className="transition-transform group-hover:-translate-x-0.5" />
           </Button>
           <div className="h-5 w-px shrink-0 bg-white/10" aria-hidden />
           <button
             type="button"
             onClick={openEmailSettings}
-            className="min-w-0 rounded-md px-2 py-1 text-left transition-colors hover:bg-white/5 cursor-pointer"
+            className="group/subject flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-left transition-colors hover:bg-white/5 cursor-pointer"
             title="Edit the subject line, preview text and fonts"
           >
             <span className="block max-w-[150px] truncate text-sm font-semibold text-white sm:max-w-[260px]">
               {editedEmail?.subject || emailContent?.subject || 'Untitled email'}
             </span>
+            <PencilIcon className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/subject:opacity-100 group-focus-visible/subject:opacity-100" />
           </button>
           <span
             className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex"
@@ -2170,19 +2174,22 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         </Tabs>
 
         <div className="flex flex-1 items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={undo} disabled={historyState.index <= 0} title="Undo (Ctrl+Z)" aria-label="Undo">
-            <Undo2Icon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={redo}
-            disabled={historyState.index >= historyState.stack.length - 1}
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"
-          >
-            <Redo2Icon />
-          </Button>
+          <div className="flex items-center gap-px rounded-lg border border-white/10 bg-white/[0.03] p-0.5" role="group" aria-label="History">
+            <Button variant="ghost" size="icon-xs" onClick={undo} disabled={historyState.index <= 0} title="Undo (Ctrl+Z)" aria-label="Undo" className="text-muted-foreground hover:text-foreground">
+              <Undo2Icon />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={redo}
+              disabled={historyState.index >= historyState.stack.length - 1}
+              title="Redo (Ctrl+Shift+Z)"
+              aria-label="Redo"
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Redo2Icon />
+            </Button>
+          </div>
           <div className="mx-1 hidden h-5 w-px bg-white/10 sm:block" aria-hidden />
           <Button
             variant="outline"
@@ -2195,7 +2202,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More actions" title="More actions" className="relative">
+              <Button variant="ghost" size="icon-sm" aria-label="More actions" title="More actions" className="relative">
                 <EllipsisIcon />
                 {verifyIssueCount > 0 && (
                   <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive" aria-hidden />
@@ -2605,15 +2612,15 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
               </Tabs>
               <div className="flex items-center gap-2">
                 {previewMode === 'desktop' && (
-                  <div className="flex h-8 items-center rounded-md border border-white/10 bg-surface text-xs text-white/70" role="group" aria-label="Zoom">
-                    <button type="button" onClick={() => setZoom(z => stepZoom(z, -1))} disabled={zoom <= ZOOM_STEPS[0]}
-                      className="h-full px-2 hover:text-white disabled:opacity-40 cursor-pointer" aria-label="Zoom out" title="Zoom out (Ctrl/⌘ −)">−</button>
+                  <div className="flex h-8 items-center gap-px rounded-lg border border-white/10 bg-surface p-0.5 text-xs text-white/70 shadow-xs" role="group" aria-label="Zoom">
+                    <Button variant="ghost" size="icon-xs" onClick={() => setZoom(z => stepZoom(z, -1))} disabled={zoom <= ZOOM_STEPS[0]}
+                      className="text-muted-foreground hover:text-foreground" aria-label="Zoom out" title="Zoom out (Ctrl/⌘ −)"><MinusIcon /></Button>
                     <button type="button" onClick={() => setZoom(1)}
-                      className="h-full min-w-[3.25rem] border-x border-white/10 px-1.5 tabular-nums hover:text-white cursor-pointer" title="Zoom to 100% (Ctrl/⌘ 0)">
+                      className="h-7 min-w-[3.25rem] rounded-md px-1.5 tabular-nums transition-colors hover:bg-accent hover:text-foreground cursor-pointer" title="Zoom to 100% (Ctrl/⌘ 0)">
                       {Math.round(zoom * 100)}%
                     </button>
-                    <button type="button" onClick={() => setZoom(z => stepZoom(z, 1))} disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
-                      className="h-full px-2 hover:text-white disabled:opacity-40 cursor-pointer" aria-label="Zoom in" title="Zoom in (Ctrl/⌘ +)">+</button>
+                    <Button variant="ghost" size="icon-xs" onClick={() => setZoom(z => stepZoom(z, 1))} disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+                      className="text-muted-foreground hover:text-foreground" aria-label="Zoom in" title="Zoom in (Ctrl/⌘ +)"><PlusIcon /></Button>
                   </div>
                 )}
                 <GmailSizeMeter bytes={htmlStats.bytes} onShowClip={() => changeInboxSim('gmail')} />
@@ -2689,19 +2696,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             const label = BLOCK_TYPES.find(b => b.type === section.type)?.label ?? section.type;
                             const canRewrite = !NO_AI_REWRITE.includes(section.type);
                             // Beside the block when there's room, otherwise just inside its right edge.
-                            const barWidth = 46;
+                            const barWidth = 38;
                             const right = selRect.left + selRect.width;
                             const barLeft = right + 6 + barWidth <= selRect.frameWidth ? right + 6 : Math.max(0, right - barWidth - 6);
                             return (
                               <>
                                 <div
-                                  className="pointer-events-none absolute z-10 rounded-sm bg-primary px-1.5 py-0.5 text-[11px] font-medium text-on-primary shadow-sm"
-                                  style={{ top: Math.max(0, selRect.top - 22), left: Math.max(0, selRect.left) }}
+                                  className="pointer-events-none absolute z-10 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-medium tracking-tight text-on-primary shadow-sm transition-[top,left] duration-150 ease-out"
+                                  style={{ top: Math.max(0, selRect.top - 23), left: Math.max(0, selRect.left) }}
                                 >
                                   {label}
                                 </div>
                                 <div
-                                  className="absolute z-10 flex flex-col gap-0.5 rounded-md border border-border bg-popover p-1 shadow-md"
+                                  className="absolute z-10 flex flex-col gap-px rounded-lg border border-border bg-popover p-0.5 shadow-lg ring-1 ring-black/[0.03] transition-[top,left] duration-150 ease-out animate-in fade-in-0 zoom-in-95 [&_button:not(.text-destructive)]:text-muted-foreground [&_button:not(.text-destructive):hover]:text-foreground"
                                   style={{ top: Math.max(0, selRect.top), left: barLeft }}
                                   role="toolbar"
                                   aria-label={`${label} block`}
@@ -2709,7 +2716,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   {editedEmail.sections.length > 1 && (
                                     <Button
                                       variant="ghost"
-                                      size="icon"
+                                      size="icon-xs"
                                       title="Drag to move"
                                       aria-label="Drag to move block (or use Move up and Move down)"
                                       draggable
@@ -2720,19 +2727,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <GripVerticalIcon />
                                     </Button>
                                   )}
-                                  <Button variant="ghost" size="icon" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
+                                  <Button variant="ghost" size="icon-xs" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
                                     <ArrowUpIcon />
                                   </Button>
-                                  <Button variant="ghost" size="icon" title="Move down" aria-label="Move block down" disabled={i >= editedEmail.sections.length - 1} onClick={() => reorderSections(i, i + 1)}>
+                                  <Button variant="ghost" size="icon-xs" title="Move down" aria-label="Move block down" disabled={i >= editedEmail.sections.length - 1} onClick={() => reorderSections(i, i + 1)}>
                                     <ArrowDownIcon />
                                   </Button>
-                                  <Button variant="ghost" size="icon" title="Duplicate" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
+                                  <Button variant="ghost" size="icon-xs" title="Duplicate" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
                                     <CopyIcon />
                                   </Button>
                                   {canRewrite && (
                                     <Button
                                       variant="ghost"
-                                      size="icon"
+                                      size="icon-xs"
                                       title="Rewrite with AI"
                                       aria-label="Rewrite block with AI"
                                       onClick={() => {
@@ -2743,9 +2750,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <SparklesIcon />
                                     </Button>
                                   )}
+                                  <div className="mx-1 my-0.5 h-px bg-border" aria-hidden />
                                   <Button
                                     variant="ghost"
-                                    size="icon"
+                                    size="icon-xs"
                                     title="Delete"
                                     aria-label="Delete block"
                                     className="text-destructive hover:text-destructive"
