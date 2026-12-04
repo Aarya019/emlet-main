@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getEmailGeneration, getBrandProfile, getOrCreateProfile } from '@/lib/db/queries';
 import { generateEmailHtml, styleConfigs } from '@/lib/email/renderer';
-import { isPreviewDeploy, previewSampleGeneration, previewSampleStats } from '@/lib/preview-sample';
 
 export async function GET(
   request: NextRequest,
@@ -12,28 +11,6 @@ export async function GET(
   
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   
-  if ((authError || !user) && isPreviewDeploy()) {
-    const sample = previewSampleGeneration((await params).id);
-    if (!sample) return NextResponse.json({ error: 'Email not found' }, { status: 404 });
-    const config = styleConfigs[sample.generation.design_style] || styleConfigs.minimalist;
-    const stats = previewSampleStats();
-    return NextResponse.json({
-      generation: sample.generation,
-      defaultColors: {
-        bodyBg: config.bodyBg,
-        bodyColor: config.bodyColor,
-        primaryColor: sample.meta.brand.primaryColor,
-        secondaryColor: sample.meta.brand.secondaryColor || sample.meta.brand.primaryColor,
-      },
-      senderName: sample.meta.brand.name,
-      trialStatus: {
-        planType: stats.plan_type,
-        creditsRemaining: stats.credits_remaining,
-        testSendCreditsRemaining: stats.test_send_credits_remaining,
-      },
-    });
-  }
-
   if (authError || !user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

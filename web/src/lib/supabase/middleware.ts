@@ -1,6 +1,5 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { isPreviewDeploy } from '@/lib/preview-mode';
 
 export async function updateSession(request: NextRequest) {
   // Intercept Supabase OAuth code landing at root ("/") and redirect instantly
@@ -55,8 +54,7 @@ export async function updateSession(request: NextRequest) {
   // "Page with redirect" entries in Search Console instead of clean 404s.
   const PROTECTED_PREFIXES = ['/dashboard'];
 
-  // Vercel previews skip sign-in (see preview-sample.ts), so the dashboard opens without an account.
-  if (!user && !isPreviewDeploy() && PROTECTED_PREFIXES.some((prefix) => request.nextUrl.pathname.startsWith(prefix))) {
+  if (!user && PROTECTED_PREFIXES.some((prefix) => request.nextUrl.pathname.startsWith(prefix))) {
     const url = request.nextUrl.clone();
     url.pathname = '/sign-in';
     return NextResponse.redirect(url);

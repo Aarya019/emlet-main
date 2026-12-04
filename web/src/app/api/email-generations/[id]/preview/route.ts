@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getEmailGeneration, getBrandProfile } from '@/lib/db/queries';
 import { generateEmailHtml } from '@/lib/email/renderer';
-import { isPreviewDeploy, previewSampleGeneration } from '@/lib/preview-sample';
-import { previewBrand } from '@/lib/content/template-render';
 
 export async function POST(
   request: NextRequest,
@@ -12,16 +10,6 @@ export async function POST(
   const supabase = await createClient();
 
   const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if ((authError || !user) && isPreviewDeploy()) {
-    const sample = previewSampleGeneration((await params).id);
-    const { content_json } = await request.json();
-    if (!sample || !content_json || typeof content_json !== 'object') {
-      return NextResponse.json({ error: 'Email not found' }, { status: 404 });
-    }
-    const { html } = await generateEmailHtml(content_json, sample.generation.design_style, previewBrand(sample.meta), true);
-    return NextResponse.json({ html });
-  }
-
   if (authError || !user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
