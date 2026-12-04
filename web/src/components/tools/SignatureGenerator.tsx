@@ -46,12 +46,12 @@ export default function SignatureGenerator() {
                 role="radio"
                 aria-checked={input.layout === l.id}
                 onClick={() => set('layout', l.id)}
-                className={`rounded-xl border p-3 text-left transition-colors ${
-                  input.layout === l.id ? 'border-primary-bright/70 bg-primary-bright/10' : 'border-white/15 hover:border-white/35'
+                className={`rounded-lg border bg-background p-3 text-left shadow-xs outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+                  input.layout === l.id ? 'border-primary ring-1 ring-primary bg-primary/[0.05]' : 'hover:bg-accent'
                 }`}
               >
                 <span className="block text-sm font-bold text-white">{l.label}</span>
-                <span className="mt-1 block text-xs leading-snug text-white/45">{l.hint}</span>
+                <span className="mt-1 block text-xs leading-snug text-muted-foreground">{l.hint}</span>
               </button>
             ))}
           </div>
@@ -90,7 +90,7 @@ export default function SignatureGenerator() {
                 </NativeSelect>
               </Field>
               <Field label={`Size: ${input.imageSize}px`} htmlFor="sg-size">
-                <input id="sg-size" type="range" min={48} max={140} step={4} value={input.imageSize} onChange={(e) => set('imageSize', Number(e.target.value))} className="w-full" />
+                <input id="sg-size" type="range" min={48} max={140} step={4} value={input.imageSize} onChange={(e) => set('imageSize', Number(e.target.value))} className="w-full accent-[var(--primary)]" />
               </Field>
             </div>
           </div>
@@ -122,10 +122,10 @@ export default function SignatureGenerator() {
               </NativeSelect>
             </Field>
             <Field label="Accent colour" htmlFor="sg-accent">
-              <input id="sg-accent" type="color" value={input.accentColor} onChange={(e) => set('accentColor', e.target.value)} className="h-9 w-full cursor-pointer rounded border border-white/15 bg-transparent p-0.5" />
+              <input id="sg-accent" type="color" value={input.accentColor} onChange={(e) => set('accentColor', e.target.value)} className="h-9 w-full cursor-pointer rounded-md border border-input bg-background p-0.5 shadow-xs" />
             </Field>
             <Field label="Text colour" htmlFor="sg-ink">
-              <input id="sg-ink" type="color" value={input.textColor} onChange={(e) => set('textColor', e.target.value)} className="h-9 w-full cursor-pointer rounded border border-white/15 bg-transparent p-0.5" />
+              <input id="sg-ink" type="color" value={input.textColor} onChange={(e) => set('textColor', e.target.value)} className="h-9 w-full cursor-pointer rounded-md border border-input bg-background p-0.5 shadow-xs" />
             </Field>
           </div>
           <label className="mt-5 flex items-start gap-2 text-sm text-white/60">

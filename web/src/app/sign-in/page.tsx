@@ -9,6 +9,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const TURNSTILE_ENABLED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -19,6 +20,7 @@ export default function SignInPage() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [rememberMe, setRememberMe] = useState(false);
   const turnstileRef = useRef<TurnstileHandle>(null);
 
   const handleResendConfirmation = async () => {
@@ -163,14 +165,15 @@ export default function SignInPage() {
                     {resendState === 'sent' ? (
                       <span className="text-brand-lime">Confirmation email sent — check your inbox.</span>
                     ) : (
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
                         onClick={handleResendConfirmation}
                         disabled={resendState === 'sending' || (TURNSTILE_ENABLED && !turnstileToken)}
-                        className="underline font-medium text-red-300 hover:text-red-200 disabled:opacity-50"
+                        className="h-auto p-0 font-medium text-red-300 underline hover:text-red-200"
                       >
                         {resendState === 'sending' ? 'Sending...' : 'Resend confirmation email'}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
@@ -247,13 +250,9 @@ export default function SignInPage() {
 
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
-                  <input
-                    id="remember-me"
-                    name="remember-me"
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-white/20 bg-white/5 text-primary focus:ring-primary focus:ring-offset-0"
-                  />
-                  <label htmlFor="remember-me" className="ml-2 block text-sm text-white/70">
+                  <Checkbox id="remember-me" checked={rememberMe} onCheckedChange={setRememberMe} />
+                  {rememberMe && <input type="hidden" name="remember-me" value="on" />}
+                  <label htmlFor="remember-me" className="ml-2 block cursor-pointer text-sm text-white/70">
                     Remember me
                   </label>
                 </div>

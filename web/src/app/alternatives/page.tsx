@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import MarketingLayout from '@/components/MarketingLayout';
 import { ALTERNATIVES } from '@/lib/content/alternatives';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 export const metadata: Metadata = {
   title: 'Emlet Alternatives & Comparisons | Emlet',
@@ -21,7 +23,7 @@ export default function AlternativesIndexPage() {
   return (
     <MarketingLayout contentClassName="max-w-4xl">
       <div className="mb-12">
-        <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Comparisons</p>
+        <Badge variant="outline" className="mb-4 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">Comparisons</Badge>
         <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-4">
           How Emlet compares
         </h1>
@@ -35,9 +37,10 @@ export default function AlternativesIndexPage() {
           <Link
             key={alt.slug}
             href={`/alternatives/${alt.slug}`}
-            className="group rounded-2xl border border-white/10 bg-white/5 overflow-hidden hover:border-primary-bright/30 hover:bg-white/[0.07] transition-all"
+            className="group block rounded-xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            <div className="relative aspect-[16/9] overflow-hidden border-b border-white/10">
+            <Card className="h-full gap-0 overflow-hidden py-0 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-md">
+            <div className="relative aspect-[16/9] overflow-hidden border-b">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={alt.image.replace('w=1600&h=800', 'w=640&h=360')}
@@ -53,8 +56,9 @@ export default function AlternativesIndexPage() {
               <h2 className="text-lg font-bold text-white mb-2 group-hover:text-primary transition-colors leading-snug">
                 {alt.title.replace('Emlet vs ', '').replace(/:.*$/, '')}
               </h2>
-              <p className="text-sm text-white/50 leading-relaxed">{alt.description}</p>
+              <p className="text-sm text-muted-foreground leading-relaxed">{alt.description}</p>
             </div>
+            </Card>
           </Link>
         ))}
       </div>

@@ -6,6 +6,9 @@ import BlogHeroImage from '@/components/BlogHeroImage';
 import BlogSidebar from '@/components/BlogSidebar';
 import { BLOG_POSTS, getAllPostsMeta } from '@/lib/content/posts';
 import { absoluteUrl, titleTag } from '@/lib/seo';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ArrowLeftIcon } from '@/components/ui/icons';
 
 const post = BLOG_POSTS.find((p) => p.slug === 'email-design-without-a-designer')!;
 
@@ -50,12 +53,15 @@ export default async function Post() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
-      <Link href="/blog" className="text-sm text-white/40 hover:text-white transition-colors mb-8 inline-block">
-        ← Back to blog
-      </Link>
+      <Button asChild variant="ghost" size="sm" className="mb-8 -ml-3 text-muted-foreground">
+        <Link href="/blog">
+          <ArrowLeftIcon />
+          Back to blog
+        </Link>
+      </Button>
 
       <div className="mb-10">
-        <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">{post.category}</p>
+        <Badge variant="outline" className="mb-4 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">{post.category}</Badge>
         <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-4 leading-tight">{post.title}</h1>
         <div className="flex items-center gap-3 text-sm text-white/40">
           <span>Aarya, Founder of Emlet</span>

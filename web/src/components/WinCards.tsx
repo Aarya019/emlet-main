@@ -1,27 +1,22 @@
+import { Card } from '@/components/ui/card';
+import { CheckIcon } from '@/components/ui/icons';
+
 export interface WinCard {
   title: string;
   description: string;
 }
 
-function CheckBadge() {
-  return (
-    <div className="w-8 h-8 rounded-full bg-primary-bright/15 border border-primary-bright/40 flex items-center justify-center flex-shrink-0">
-      <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-      </svg>
-    </div>
-  );
-}
-
 export default function WinCards({ cards }: { cards: WinCard[] }) {
   return (
-    <div className="not-prose grid grid-cols-1 sm:grid-cols-3 gap-3 my-10">
+    <div className="not-prose my-10 grid grid-cols-1 gap-3 sm:grid-cols-3">
       {cards.map((card) => (
-        <div key={card.title} className="rounded-xl border border-primary-bright/20 bg-primary-bright/[0.04] p-5">
-          <CheckBadge />
-          <p className="text-sm font-bold text-white mt-3 mb-1">{card.title}</p>
-          <p className="text-xs text-white/50 leading-relaxed">{card.description}</p>
-        </div>
+        <Card key={card.title} className="gap-0 border-primary/20 bg-primary/[0.03] p-5 shadow-none">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/10">
+            <CheckIcon className="size-4 text-primary" strokeWidth={3} />
+          </div>
+          <p className="mt-3 mb-1 text-sm font-bold text-foreground">{card.title}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">{card.description}</p>
+        </Card>
       ))}
     </div>
   );

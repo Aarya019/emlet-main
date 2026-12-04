@@ -3,6 +3,7 @@ import Link from 'next/link';
 import CookieSettingsLink from '@/components/CookieSettingsLink';
 import ThemeToggle from '@/components/ThemeToggle';
 import ToolsMenu from '@/components/ToolsMenu';
+import { Button } from '@/components/ui/button';
 import { SHOW_TEMPLATES_IN_NAV } from '@/lib/content/templates';
 
 export default function MarketingLayout({
@@ -26,7 +27,13 @@ export default function MarketingLayout({
           <ToolsMenu className="hidden sm:block" />
           <Link href="/blog" className="hidden sm:inline hover:text-white transition-colors">Blog</Link>
           <Link href="/#pricing" className="hover:text-white transition-colors">Pricing</Link>
-          <Link href="/sign-in" className="hover:text-white transition-colors">Sign in</Link>
+          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+            <Link href="/sign-in">Sign in</Link>
+          </Button>
+          <Link href="/sign-in" className="sm:hidden hover:text-white transition-colors">Sign in</Link>
+          <Button asChild size="sm" className="hidden md:inline-flex">
+            <Link href="/sign-up">Get started free</Link>
+          </Button>
           <ThemeToggle size="sm" />
         </div>
       </header>

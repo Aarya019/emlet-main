@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import type { BlogPostMeta } from '@/lib/content/posts';
 
 function formatDate(dateStr: string): string {
@@ -30,27 +33,27 @@ export default function BlogSidebar({
   return (
     <div className="space-y-8">
       <div>
-        <p className="text-xs font-semibold tracking-widest text-white/40 uppercase mb-4">Categories</p>
+        <p className="mb-3 text-xs font-medium text-muted-foreground">Categories</p>
         <nav className="flex flex-col gap-1">
           <Link
             href="/blog"
-            className={`text-sm rounded-lg px-3 py-1.5 -mx-3 transition-colors ${
-              !activeCategory ? 'text-primary bg-white/5 font-semibold' : 'text-white/60 hover:text-white hover:bg-white/5'
+            className={`flex items-center text-sm rounded-md px-3 py-1.5 -mx-3 transition-colors ${
+              !activeCategory ? 'bg-accent font-medium text-primary' : 'text-white/70 hover:bg-accent hover:text-white'
             }`}
           >
             All posts
-            <span className="text-white/30 ml-1.5">{posts.length}</span>
+            <Badge variant="secondary" className="ml-auto px-1.5 py-0 text-[11px] tabular-nums">{posts.length}</Badge>
           </Link>
           {categories.map(([category, count]) => (
             <Link
               key={category}
               href={`/blog?category=${encodeURIComponent(category)}`}
-              className={`text-sm rounded-lg px-3 py-1.5 -mx-3 transition-colors ${
-                activeCategory === category ? 'text-primary bg-white/5 font-semibold' : 'text-white/60 hover:text-white hover:bg-white/5'
+              className={`flex items-center text-sm rounded-md px-3 py-1.5 -mx-3 transition-colors ${
+                activeCategory === category ? 'bg-accent font-medium text-primary' : 'text-white/70 hover:bg-accent hover:text-white'
               }`}
             >
               {category}
-              <span className="text-white/30 ml-1.5">{count}</span>
+              <Badge variant="secondary" className="ml-auto px-1.5 py-0 text-[11px] tabular-nums">{count}</Badge>
             </Link>
           ))}
         </nav>
@@ -58,7 +61,7 @@ export default function BlogSidebar({
 
       {recent.length > 0 && (
         <div>
-          <p className="text-xs font-semibold tracking-widest text-white/40 uppercase mb-4">Recent posts</p>
+          <p className="mb-3 text-xs font-medium text-muted-foreground">Recent posts</p>
           <div className="flex flex-col gap-4">
             {recent.map((post) => (
               <Link key={post.slug} href={`/blog/${post.slug}`} className="group block">
@@ -72,18 +75,15 @@ export default function BlogSidebar({
         </div>
       )}
 
-      <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-        <p className="text-sm font-bold text-white mb-1.5">Try Emlet free</p>
-        <p className="text-xs text-white/50 leading-relaxed mb-4">
+      <Card className="gap-0 bg-gradient-to-b from-primary/[0.05] to-transparent p-5">
+        <p className="mb-1.5 text-sm font-semibold text-white">Try Emlet free</p>
+        <p className="mb-4 text-xs leading-relaxed text-muted-foreground">
           Describe the email you need and get on-brand, ready-to-send HTML in seconds.
         </p>
-        <Link
-          href="/sign-up"
-          className="block text-center rounded-lg bg-primary text-on-primary text-sm font-bold py-2 hover:shadow-lg hover:shadow-primary-bright/30 transition-all"
-        >
-          Get started free
-        </Link>
-      </div>
+        <Button asChild size="sm" className="w-full">
+          <Link href="/sign-up">Get started free</Link>
+        </Button>
+      </Card>
     </div>
   );
 }

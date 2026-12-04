@@ -13,7 +13,7 @@ function ColorField({ id, label, value, onChange }: { id: string; label: string;
   return (
     <Field label={label} htmlFor={id}>
       <div className="flex items-center gap-2">
-        <input id={id} type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-12 cursor-pointer rounded border border-white/15 bg-transparent p-0.5" />
+        <input id={id} type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-12 cursor-pointer rounded-md border border-input bg-background p-0.5 shadow-xs" />
         <span className="text-xs tabular-nums text-white/40">{value}</span>
       </div>
     </Field>

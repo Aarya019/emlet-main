@@ -3,6 +3,9 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import ThemeToggle from '@/components/ThemeToggle';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { RotateCcwIcon } from '@/components/ui/icons';
 
 export default function Error({
   error,
@@ -18,26 +21,23 @@ export default function Error({
   return (
     <div className="min-h-screen bg-black flex items-center justify-center p-4">
       <ThemeToggle className="fixed right-4 top-4 z-30" />
-      <div className="max-w-md w-full p-8 rounded-xl border border-red-500/30 bg-red-500/10 text-center">
-        <h2 className="text-xl font-bold text-red-400 mb-2">Something went wrong</h2>
-        <p className="text-red-300 mb-6">
-          An unexpected error occurred. You can try again, or head back to the dashboard.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <button
-            onClick={reset}
-            className="px-6 py-3 rounded-full bg-primary text-on-primary font-semibold hover:bg-primary-bright/80 transition-all"
-          >
-            Try again
-          </button>
-          <Link
-            href="/dashboard"
-            className="px-6 py-3 rounded-full border border-white/20 text-white font-medium hover:bg-white/10 transition-all"
-          >
-            Back to Dashboard
-          </Link>
-        </div>
-      </div>
+      <Card className="w-full max-w-md border-red-500/30 text-center">
+        <CardHeader className="justify-items-center">
+          <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-red-500/10">
+            <RotateCcwIcon className="size-5 text-red-400" />
+          </div>
+          <CardTitle className="text-xl font-bold text-red-400">Something went wrong</CardTitle>
+          <CardDescription className="text-base">
+            An unexpected error occurred. You can try again, or head back to the dashboard.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col justify-center gap-3 sm:flex-row">
+          <Button size="lg" onClick={reset}>Try again</Button>
+          <Button asChild size="lg" variant="outline">
+            <Link href="/dashboard">Back to Dashboard</Link>
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }

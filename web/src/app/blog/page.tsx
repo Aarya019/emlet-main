@@ -3,6 +3,9 @@ import type { Metadata } from 'next';
 import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import MarketingLayout from '@/components/MarketingLayout';
 import BlogSidebar from '@/components/BlogSidebar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { getAllPostsMeta } from '@/lib/content/posts';
 
 export const metadata: Metadata = {
@@ -36,7 +39,7 @@ export default async function BlogIndexPage({
   return (
     <MarketingLayout sidebar={<BlogSidebar posts={allPosts} activeCategory={category} />}>
       <div className="mb-12">
-        <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Blog</p>
+        <Badge variant="outline" className="mb-4 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">Blog</Badge>
         <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-4">
           Writing on email that doesn&apos;t suck
         </h1>
@@ -46,16 +49,22 @@ export default async function BlogIndexPage({
       </div>
 
       {posts.length === 0 ? (
-        <p className="text-white/40 py-12">No posts in this category yet.</p>
+        <Card className="items-center gap-3 border-dashed px-6 py-12 text-center shadow-none">
+          <p className="text-muted-foreground">No posts in this category yet.</p>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/blog">See all posts</Link>
+          </Button>
+        </Card>
       ) : (
-        <div className="space-y-1">
+        <div className="space-y-4">
           {posts.map((post) => (
             <Link
               key={post.slug}
               href={`/blog/${post.slug}`}
-              className="group flex flex-col sm:flex-row gap-5 py-6 border-t border-white/10 last:border-b hover:bg-white/[0.02] transition-colors -mx-4 px-4 rounded-lg"
+              className="group block rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
-              <div className="w-full sm:w-48 flex-shrink-0 aspect-[16/10] rounded-xl overflow-hidden border border-white/10 bg-white/5">
+              <Card className="flex-col gap-5 p-4 transition-all group-hover:-translate-y-0.5 group-hover:border-primary-bright/40 group-hover:shadow-md sm:flex-row">
+              <div className="w-full sm:w-48 flex-shrink-0 aspect-[16/10] rounded-lg overflow-hidden border border-border bg-muted">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={post.image.replace('w=1600&h=800', 'w=480&h=300')}
@@ -64,18 +73,19 @@ export default async function BlogIndexPage({
                 />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-3 text-xs text-white/40 mb-2">
-                  <span className="text-primary/70 font-semibold uppercase tracking-wide">{post.category}</span>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                  <Badge variant="secondary">{post.category}</Badge>
                   <span>·</span>
                   <span>{formatDate(post.date)}</span>
                   <span>·</span>
                   <span>{post.readTime}</span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-white mb-2 group-hover:text-primary transition-colors">
+                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-white mb-2 group-hover:text-primary transition-colors">
                   {post.title}
                 </h2>
-                <p className="text-white/50 leading-relaxed max-w-2xl">{post.description}</p>
+                <p className="text-muted-foreground leading-relaxed max-w-2xl">{post.description}</p>
               </div>
+              </Card>
             </Link>
           ))}
         </div>

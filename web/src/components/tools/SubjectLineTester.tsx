@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { analyzePreview, analyzeSubject, summarizeAlternative } from '@/lib/tools/subject-line';
 import { startGenerating } from '@/lib/start-generating';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const EXAMPLE = {
   sender: 'Groove Street Records',
@@ -179,32 +180,30 @@ export default function SubjectLineTester() {
 
         {altRows.length > 0 && (
           <Panel title="Comparison">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-white/40">
-                    <th className="pb-2 pr-3 font-semibold">Subject line</th>
-                    <th className="pb-2 pr-3 font-semibold">Chars</th>
-                    <th className="pb-2 pr-3 font-semibold">To check</th>
-                    <th className="pb-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {altRows.map((row) => (
-                    <tr key={row.subject} className="border-b border-white/5 align-top">
-                      <td className="py-2.5 pr-3 text-white/80">{row.subject}</td>
-                      <td className="py-2.5 pr-3 tabular-nums text-white/60">{row.chars}</td>
-                      <td className="py-2.5 pr-3 text-white/50">{row.flags.length > 0 ? row.flags.join('; ') : 'Nothing flagged'}</td>
-                      <td className="py-2.5 text-right">
-                        <button type="button" onClick={() => setSubject(row.subject)} className="text-xs font-semibold text-primary hover:underline">
-                          Use
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table className="min-w-[420px]">
+              <TableHeader>
+                <TableRow className="text-xs uppercase tracking-wide hover:bg-transparent">
+                  <TableHead className="h-8 pl-0 text-muted-foreground">Subject line</TableHead>
+                  <TableHead className="h-8 text-muted-foreground">Chars</TableHead>
+                  <TableHead className="h-8 text-muted-foreground">To check</TableHead>
+                  <TableHead className="h-8" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {altRows.map((row) => (
+                  <TableRow key={row.subject} className="align-top">
+                    <TableCell className="whitespace-normal pl-0 text-white/80">{row.subject}</TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">{row.chars}</TableCell>
+                    <TableCell className="whitespace-normal text-muted-foreground">{row.flags.length > 0 ? row.flags.join('; ') : 'Nothing flagged'}</TableCell>
+                    <TableCell className="pr-0 text-right">
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setSubject(row.subject)} className="h-7 px-2 text-xs text-primary">
+                        Use
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </Panel>
         )}
 

@@ -83,16 +83,16 @@ export default function ToolsMenu({ className = '' }: { className?: string }) {
       {open && (
         // The top padding bridges the gap between the button and the panel, so moving the mouse down does not close it.
         <div id="tools-menu" className="absolute left-1/2 top-full z-50 w-[22rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 pt-3">
-          <div className="rounded-2xl border border-white/10 bg-surface p-2 shadow-xl">
+          <div className="animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg">
             {TOOLS.map((tool) => (
               <Link
                 key={tool.slug}
                 href={toolUrl(tool.slug)}
                 onClick={() => setOpen(false)}
-                className="block whitespace-normal rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/5 focus-visible:bg-white/5"
+                className="block whitespace-normal rounded-lg px-3 py-2.5 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent"
               >
-                <span className="block text-sm font-semibold text-white">{tool.name}</span>
-                <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-white/60">{tool.tagline}</span>
+                <span className="block text-sm font-semibold text-foreground">{tool.name}</span>
+                <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-muted-foreground">{tool.tagline}</span>
               </Link>
             ))}
           </div>

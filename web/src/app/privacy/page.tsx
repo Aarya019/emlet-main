@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import MarketingLayout from '@/components/MarketingLayout';
+import { Badge } from '@/components/ui/badge';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | Emlet',
@@ -24,11 +25,11 @@ export default function PrivacyPage() {
   return (
     <MarketingLayout contentClassName="max-w-3xl">
       <div className="mb-12">
-        <p className="text-xs font-semibold tracking-widest text-white/30 uppercase mb-3">Legal</p>
+        <Badge variant="outline" className="mb-4 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">Legal</Badge>
         <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-4">
           Privacy Policy
         </h1>
-        <p className="text-white/40 text-sm">Last updated: {LAST_UPDATED}</p>
+        <Badge variant="secondary" className="font-normal text-muted-foreground">Last updated: {LAST_UPDATED}</Badge>
       </div>
 
       <div className="space-y-10 text-white/70 leading-relaxed">

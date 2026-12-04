@@ -2,6 +2,10 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import TocSidebar from './TocSidebar';
 import ThemeToggle from '@/components/ThemeToggle';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { ArrowLeftIcon, ArrowRightIcon } from '@/components/ui/icons';
 
 export const metadata: Metadata = {
   title: 'How to Connect Your Email Service Provider to Emlet | Emlet Blog',
@@ -90,23 +94,23 @@ function EspCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/3 p-6 mb-6">
+    <Card className="gap-0 p-6 mb-6">
       <div className="mb-4">
         <h4 className="text-lg font-bold text-white mb-2">{name}</h4>
         <div className="flex flex-wrap gap-2">
-          <span className="text-xs px-2 py-0.5 rounded-full bg-white/8 text-white/50">{authType}</span>
-          <span className="text-xs px-2 py-0.5 rounded-full bg-brand-mint-bright/10 text-brand-mint">{freeLabel}</span>
+          <Badge variant="secondary">{authType}</Badge>
+          <Badge variant="outline" className="border-brand-mint-bright/30 bg-brand-mint-bright/10 text-brand-mint">{freeLabel}</Badge>
         </div>
       </div>
       <div className="text-sm text-white/60 leading-relaxed space-y-2">{children}</div>
-    </div>
+    </Card>
   );
 }
 
 function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <div className="flex gap-4 mb-5">
-      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary-bright/20 to-brand-mint-bright/20 border border-primary-bright/30 flex items-center justify-center text-xs font-black text-primary flex-shrink-0 mt-0.5">
+      <div className="w-7 h-7 rounded-full bg-primary/10 border border-primary-bright/30 flex items-center justify-center text-xs font-black text-primary flex-shrink-0 mt-0.5">
         {n}
       </div>
       <div className="flex-1 text-white/65 leading-relaxed text-sm">{children}</div>
@@ -150,12 +154,12 @@ export default function ConnectEspGuide() {
           </nav>
           <div className="flex items-center justify-end gap-3">
             <ThemeToggle size="sm" />
-            <Link href="/sign-in" className="rounded-full border border-white/20 px-4 py-1.5 text-sm text-white transition-all hover:border-primary hover:text-primary">
-              Sign in
-            </Link>
-            <Link href="/sign-up" className="hidden sm:block rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black transition-all hover:shadow-lg hover:shadow-white/20 hover:-translate-y-px">
-              Get started free
-            </Link>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/sign-in">Sign in</Link>
+            </Button>
+            <Button asChild size="sm" className="hidden sm:inline-flex">
+              <Link href="/sign-up">Get started free</Link>
+            </Button>
           </div>
         </div>
       </header>
@@ -176,9 +180,7 @@ export default function ConnectEspGuide() {
 
           {/* Title block */}
           <div className="mb-10">
-            <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-4">
-              Integrations, 8 min read
-            </p>
+            <Badge variant="outline" className="mb-4 border-primary-bright/30 bg-primary-bright/[0.06] text-primary">Integrations, 8 min read</Badge>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.05] mb-6">
               How to Connect Your ESP to Emlet
             </h1>
@@ -211,10 +213,10 @@ export default function ConnectEspGuide() {
               { name: 'Brevo', desc: 'API key + verified sender' },
               { name: 'Mailerlite', desc: 'API token + verified sender' },
             ].map(({ name, desc }) => (
-              <div key={name} className="rounded-xl border border-white/10 bg-white/3 px-4 py-3">
+              <Card key={name} className="gap-0 px-4 py-3">
                 <p className="text-sm font-semibold text-white">{name}</p>
-                <p className="text-xs text-white/40 mt-0.5">{desc}</p>
-              </div>
+                <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
+              </Card>
             ))}
           </div>
 
@@ -391,7 +393,7 @@ export default function ConnectEspGuide() {
 
           {/* ── Template vs Campaign ── */}
           <H2 id="template-vs-campaign">Template vs. Campaign Draft</H2>
-          <div className="overflow-x-auto my-6">
+          <div className="overflow-x-auto my-6 rounded-xl border bg-card shadow-sm">
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-white/5 border-b border-white/10">
@@ -512,22 +514,19 @@ export default function ConnectEspGuide() {
           <div className="mt-16 mb-10" />
 
           {/* CTA */}
-          <div className="rounded-2xl bg-gradient-to-br from-primary-bright/8 to-brand-mint-bright/5 border border-primary-bright/20 p-8 text-center">
+          <Card className="items-center gap-0 border-primary/20 bg-gradient-to-b from-primary/[0.05] to-transparent p-8 text-center">
             <p className="text-2xl font-black text-white mb-2">Ready to connect your ESP?</p>
-            <p className="text-white/50 mb-6 text-sm">Generate your first email and push it live in minutes.</p>
-            <Link
-              href="/sign-up"
-              className="inline-block rounded-full bg-gradient-to-r from-primary to-brand-mint text-on-primary text-sm font-black px-8 py-3 hover:shadow-lg hover:shadow-primary-bright/25 transition-all hover:-translate-y-px"
-            >
-              Get started free →
-            </Link>
-          </div>
+            <p className="text-muted-foreground mb-6 text-sm">Generate your first email and push it live in minutes.</p>
+            <Button asChild size="lg">
+              <Link href="/sign-up">Get started free<ArrowRightIcon /></Link>
+            </Button>
+          </Card>
 
           {/* Back link */}
           <div className="mt-10">
-            <Link href="/blog" className="text-sm text-white/30 hover:text-white/60 transition-colors">
-              ← Back to blog
-            </Link>
+            <Button asChild variant="ghost" size="sm" className="-ml-2.5 text-muted-foreground">
+              <Link href="/blog"><ArrowLeftIcon />Back to blog</Link>
+            </Button>
           </div>
 
         </article>
