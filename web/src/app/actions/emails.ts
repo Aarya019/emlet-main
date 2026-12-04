@@ -1,0 +1,63 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { createEmailGeneration, getBrandProfile } from '@/lib/db/queries';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { generateEmailHtml } from '@/lib/email/renderer';
+import type { GeneratedEmail } from '@/lib/ai/claude';
+import type { DesignStyle } from '@/lib/db/types';
+
+export type StartBlankEmailState = { error?: string } | null;
+
+const DESIGN_STYLES: DesignStyle[] = ['simple', 'minimalist', 'editorial', 'retro', 'brutalist', 'cyberpunk', 'handwritten', 'bauhaus'];
+
+/**
+ * "Start from blank": create an empty email (no sections, no AI call, no credit used) in the chosen
+ * design style and brand, and open it in the editor, where the user adds blocks themselves.
+ * The email is built and exported by the same renderer as every other email, so nothing about
+ * how emails are made (tables, Outlook fallbacks) changes.
+ */
+export async function startBlankEmail(_prev: StartBlankEmailState, formData: FormData): Promise<StartBlankEmailState> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/sign-in');
+
+  if (!(await checkRateLimit(user.id, 'start-blank-email', 60, 20))) {
+    return { error: 'Too many requests. Please wait a moment and try again.' };
+  }
+
+  const styleInput = String(formData.get('style') ?? '');
+  const style: DesignStyle = (DESIGN_STYLES as string[]).includes(styleInput) ? (styleInput as DesignStyle) : 'minimalist';
+
+  const brandId = String(formData.get('brandId') ?? '');
+  // getBrandProfile only returns a brand this user owns, so a forged id falls back to no brand.
+  const brand = brandId ? await getBrandProfile(brandId, user.id) : null;
+
+  const email: GeneratedEmail = {
+    subject: 'Untitled email',
+    previewText: '',
+    emailType: 'other',
+    sections: [],
+  };
+  const { html, reactCode } = await generateEmailHtml(email, style, brand);
+
+  const generation = await createEmailGeneration({
+    user_id: user.id,
+    brand_profile_id: brand?.id ?? null,
+    prompt: 'Started from blank',
+    email_type: email.emailType,
+    design_style: style,
+    subject_line: email.subject,
+    preview_text: email.previewText,
+    content_json: email,
+    react_code: reactCode,
+    html_code: html,
+    status: 'completed',
+    credits_used: 0,
+    error_message: null,
+  });
+  if (!generation) return { error: "Couldn't create your email. Please try again." };
+
+  redirect(`/dashboard/email/${generation.id}`);
+}

@@ -453,6 +453,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         })),
       };
       setEditedEmail(seeded);
+      // A blank email ("Start from blank") opens on the block palette so the first block is one click away.
+      if (seeded.sections.length === 0) setLeftTab('add');
       // Collapse all sections by default
       setCollapsedSections(new Set(seeded.sections.map((_, i) => i)));
       // Baseline for undo/redo — the loaded state is index 0, nothing to undo past it.
