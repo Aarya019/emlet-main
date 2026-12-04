@@ -1,0 +1,46 @@
+import { createClient } from '@/lib/supabase/server';
+import { FONT_REGISTRY } from '@/lib/email/renderer';
+import type { BrandProfile } from '@/lib/db/types';
+import type { GeneratedEmail } from '@/lib/ai/claude';
+
+/** A font name the renderer knows, or null. */
+export function validFont(name: unknown): string | null {
+  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(FONT_REGISTRY, name) ? name : null;
+}
+
+/** The brand kit's font pairing, if the brand has one. A brand with only one font uses it for both. */
+export function brandFontPairing(brand: Pick<BrandProfile, 'heading_font' | 'body_font'> | null | undefined): { heading: string; body: string } | null {
+  const heading = validFont(brand?.heading_font);
+  const body = validFont(brand?.body_font);
+  if (!heading && !body) return null;
+  return { heading: heading ?? body!, body: body ?? heading! };
+}
+
+/** Starts a new email in the brand's fonts, unless it already has a pairing of its own. */
+export function withBrandFonts<T extends GeneratedEmail>(email: T, brand: BrandProfile | null | undefined): T {
+  const pairing = brandFontPairing(brand);
+  if (!pairing || email.fontPairing) return email;
+  return { ...email, fontPairing: pairing, fontVariant: undefined };
+}
+
+/**
+ * Saves a brand's fonts in their own update, so the rest of the brand still saves before the
+ * brand-kit database update (supabase/migrations/20261204_brand_kit_fonts.sql) has been run.
+ * Returns false when the fonts couldn't be stored.
+ */
+export async function saveBrandFonts(id: string, userId: string, headingFont: unknown, bodyFont: unknown): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('brand_profiles')
+    .update({ heading_font: validFont(headingFont), body_font: validFont(bodyFont) })
+    .eq('id', id)
+    .eq('user_id', userId);
+  if (error) {
+    console.error('Error saving brand fonts (has the brand kit migration run?):', error);
+    return false;
+  }
+  return true;
+}
+
+export const BRAND_FONTS_NOT_SAVED =
+  "Your brand was saved, but its fonts weren't: brand fonts need a one-time database update before they can be stored.";

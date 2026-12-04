@@ -55,6 +55,7 @@ import {
   ArrowUpIcon,
   ChevronRightIcon,
   CircleCheckIcon,
+  BookmarkPlusIcon,
   CopyIcon,
   DownloadIcon,
   EllipsisIcon,
@@ -75,7 +76,10 @@ import {
   UploadIcon,
 } from '@/components/ui/icons';
 
-type PreviewWindow = Window & { __emSelect?: (si: number | null, id: string | null) => void };
+type PreviewWindow = Window & {
+  __emSelect?: (si: number | null, id: string | null) => void;
+  __emSimulate?: (mode: InboxSim, clipFrom: number | null) => void;
+};
 
 /** Where the selected block sits inside the desktop preview, for the floating block toolbar. */
 type SelectionRect = { index: number; top: number; left: number; width: number; height: number; frameWidth: number };
@@ -84,6 +88,85 @@ type SelectionRect = { index: number; top: number; left: number; width: number; 
 const NO_AI_REWRITE: EmailSection['type'][] = ['divider', 'header', 'social-links'];
 
 /** Shown in the shortcuts dialog (keys, what they do). They work when focus isn't in a text field. */
+/** Inbox previews the canvas can approximate. These are simulations in the browser, not renders from the real apps. */
+type InboxSim = 'design' | 'dark' | 'outlook' | 'gmail';
+const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
+  { value: 'design', label: 'Design', note: '' },
+  { value: 'dark', label: 'Dark mode', note: 'Simulates apps that fully invert colours in dark mode (like Gmail on iPhone and Outlook on Windows). Photos and logos keep their colours, so a dark logo on a transparent background may vanish.' },
+  { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners, no shadows, gradients or background photos, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts. It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
+  { value: 'gmail', label: 'Gmail', note: 'Approximates Gmail: web fonts fall back to Arial or Georgia, and anything past Gmail\u2019s 102KB limit is cut off behind \u201cMessage clipped\u201d.' },
+];
+
+/** Gmail clips an email's HTML after about 102KB, hiding everything after that point (often the footer and unsubscribe link). */
+const GMAIL_CLIP_BYTES = 102 * 1024;
+const EDITOR_ATTR_RE = /\sdata-em-[a-z-]+="[^"]*"/g;
+
+/**
+ * Size of the email as it would be sent (editor-only attributes removed), and the first block that would sit past
+ * Gmail's clipping point, if any.
+ */
+function measureEmailHtml(html: string | null | undefined): { bytes: number; clipFrom: number | null } {
+  if (!html) return { bytes: 0, clipFrom: null };
+  const enc = new TextEncoder();
+  const bytes = enc.encode(html.replace(EDITOR_ATTR_RE, '')).length;
+  let clipFrom: number | null = null;
+  if (bytes > GMAIL_CLIP_BYTES) {
+    const re = /data-em-root="(\d+)"/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html))) {
+      const before = enc.encode(html.slice(0, m.index).replace(EDITOR_ATTR_RE, '')).length;
+      if (before > GMAIL_CLIP_BYTES) { clipFrom = parseInt(m[1], 10); break; }
+    }
+  }
+  return { bytes, clipFrom };
+}
+
+/** How close the email is to Gmail's clipping limit. Over the limit, a click shows the Gmail preview with the cut. */
+function GmailSizeMeter({ bytes, onShowClip }: { bytes: number; onShowClip: () => void }) {
+  if (!bytes) return null;
+  const kb = bytes / 1024;
+  const ratio = bytes / GMAIL_CLIP_BYTES;
+  const level = ratio >= 1 ? 'over' : ratio >= 0.8 ? 'near' : 'ok';
+  const barColor = level === 'over' ? 'bg-red-500' : level === 'near' ? 'bg-amber-500' : 'bg-emerald-500';
+  const textColor = level === 'over' ? 'text-red-600' : level === 'near' ? 'text-amber-600' : 'text-white/60';
+  const title = level === 'over'
+    ? 'Gmail will clip this email: the end (often the footer and unsubscribe link) is hidden behind "Message clipped". Remove blocks or images to get under 102KB.'
+    : level === 'near'
+      ? 'Getting close to Gmail\u2019s 102KB limit. Past it, Gmail hides the end of the email.'
+      : 'Well under Gmail\u2019s 102KB clipping limit. Sizes are approximate: your email platform adds a little for tracking.';
+  return (
+    <button
+      type="button"
+      onClick={level === 'over' ? onShowClip : undefined}
+      title={title}
+      aria-label={`Email size about ${Math.round(kb)} KB of Gmail's 102 KB limit`}
+      className={`group/meter flex items-center gap-2 rounded-md border border-white/10 bg-surface px-2.5 py-1.5 text-xs transition-colors ${level === 'over' ? 'cursor-pointer hover:border-red-400' : 'cursor-default'}`}
+    >
+      <span className={`font-medium tabular-nums ${textColor}`}>{kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB</span>
+      <span className="relative h-1.5 w-20 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+        <span className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-out ${barColor}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+      </span>
+      <span className="text-white/45">of 102 KB</span>
+      {level === 'over' && <span className="font-medium text-red-600">Gmail clips this</span>}
+    </button>
+  );
+}
+
+/** The email's brand kit as the editor shows it (logo, colours and fonts saved on the brand). */
+/** A block the user saved to reuse in other emails. */
+type SavedBlock = { id: string; name: string; block: EmailSection; created_at: string };
+
+type BrandKit = {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+  primaryColor: string;
+  secondaryColor: string | null;
+  backgroundColor: string | null;
+  headingFont: string | null;
+  bodyFont: string | null;
+};
+
 /** Editor side panels: default, narrowest and widest widths in px (desktop only). Users drag the inner edge to resize. */
 const PANEL_LIMITS = {
   left:  { def: 320, min: 240, max: 480 },
@@ -372,6 +455,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const failedSeqRef = useRef<number | null>(null);
   const savedHtmlRef = useRef<string | null>(null);
   const [senderName, setSenderName] = useState<string | null>(null);
+  const [brandKit, setBrandKit] = useState<BrandKit | null>(null);
+  // Saved blocks (reusable across emails). available is false until the saved_blocks table exists.
+  const [savedBlocks, setSavedBlocks] = useState<SavedBlock[]>([]);
+  const [savedBlocksAvailable, setSavedBlocksAvailable] = useState<boolean | null>(null);
+  const [saveBlockDraft, setSaveBlockDraft] = useState<{ index: number; name: string } | null>(null);
+  const [savingBlock, setSavingBlock] = useState(false);
+  const [saveBlockError, setSaveBlockError] = useState<string | null>(null);
+  const [blockToForget, setBlockToForget] = useState<SavedBlock | null>(null);
   // Left panel: the email's blocks in order (Layers) or the palette to add one (Add block).
   const [leftTab, setLeftTab] = useState<'layers' | 'add'>('layers');
   // Side panel widths: what the user chose (remembered in this browser) and the window width they're fitted to.
@@ -436,6 +527,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   // frameDoc; after that every re-render is swapped into the same document in place, so the
   // scroll position and selection stay put and nothing flashes.
   const [frameDoc, setFrameDoc] = useState<string | null>(null);
+  // Which inbox the canvas imitates (Design shows the email as built), and the live HTML's size for the Gmail meter.
+  const [inboxSim, setInboxSim] = useState<InboxSim>('design');
+  const inboxSimRef = useRef<InboxSim>('design');
+  const [htmlStats, setHtmlStats] = useState<{ bytes: number; clipFrom: number | null }>({ bytes: 0, clipFrom: null });
+  const htmlStatsRef = useRef(htmlStats);
   const latestHtmlRef = useRef<string | null>(null);
   const lastHeadRef = useRef<string>('');
   const [selRect, setSelRect] = useState<SelectionRect | null>(null);
@@ -656,9 +752,23 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     });
   }, []);
 
+  /** Re-applies the chosen inbox simulation inside the preview (after every load and in-place swap). */
+  const runInboxSim = useCallback(() => {
+    const win = iframeRef.current?.contentWindow as PreviewWindow | null | undefined;
+    win?.__emSimulate?.(inboxSimRef.current, htmlStatsRef.current.clipFrom);
+  }, []);
+
+  /** Records the size of the HTML now in the preview, for the meter and Gmail clipping. */
+  const recordHtml = useCallback((html: string | null | undefined) => {
+    const stats = measureEmailHtml(html);
+    htmlStatsRef.current = stats;
+    setHtmlStats(prev => (prev.bytes === stats.bytes && prev.clipFrom === stats.clipFrom ? prev : stats));
+  }, []);
+
   // Swaps freshly rendered HTML into the mounted preview without reloading it.
   const applyPreviewHtml = useCallback((html: string) => {
     latestHtmlRef.current = html;
+    recordHtml(html);
     const doc = iframeRef.current?.contentDocument;
     if (!doc?.body || !doc.head || !doc.getElementById('em-editor-style')) {
       setFrameDoc(html);
@@ -680,11 +790,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       }
       copyAttrs(next.body, doc.body);
       doc.body.innerHTML = next.body.innerHTML;
+      runInboxSim();
       syncFrame();
     } catch {
       setFrameDoc(html);
     }
-  }, [syncFrame]);
+  }, [syncFrame, recordHtml, runInboxSim]);
+
+  // Switching inbox: restore the untouched render, then apply the new simulation to it.
+  const changeInboxSim = useCallback((next: InboxSim) => {
+    inboxSimRef.current = next;
+    setInboxSim(next);
+    const html = latestHtmlRef.current;
+    if (html) applyPreviewHtml(html);
+    else runInboxSim();
+  }, [applyPreviewHtml, runInboxSim]);
 
   // Debounced live preview: re-render on every edit with 700ms debounce
   useEffect(() => {
@@ -749,9 +869,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       if (data.defaultColors) setDefaultColors(data.defaultColors);
       if (data.trialStatus) setTrialStatus(data.trialStatus);
       if (typeof data.senderName === 'string') setSenderName(data.senderName);
+      setBrandKit(data.brandKit ?? null);
       savedHtmlRef.current = data.generation?.html_code ?? null;
       // The preview iframe starts from the saved render; later edits are swapped in place.
       setFrameDoc(data.generation?.html_code ?? null);
+      if (!latestHtmlRef.current && data.generation?.html_code) {
+        latestHtmlRef.current = data.generation.html_code;
+        recordHtml(data.generation.html_code);
+      }
     } catch (err) {
       console.error('Error loading email:', err);
       setError('An error occurred while loading the email');
@@ -937,6 +1062,61 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     window.parent.postMessage({ type: 'section-click', index: si }, '*');
   }, true);
 
+  // Inbox simulations. The editor restores the untouched HTML before each call, so this only ever adds.
+  function fontFallbacks() {
+    var els = Array.from(document.body.querySelectorAll('*'));
+    var picks = els.map(function(el) {
+      var ff = (getComputedStyle(el).fontFamily || '').toLowerCase();
+      return /serif/.test(ff.replace(/sans-serif/g, '')) ? 'Georgia, serif' : 'Arial, sans-serif';
+    });
+    els.forEach(function(el, i) { el.style.setProperty('font-family', picks[i], 'important'); });
+  }
+  window.__emSimulate = function(mode, clipFrom) {
+    var old = document.getElementById('em-sim-style');
+    if (old) old.remove();
+    if (!mode || mode === 'design') return;
+    var css = '';
+    if (mode === 'dark') {
+      css = 'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}' +
+        'img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+    }
+    if (mode === 'outlook') {
+      css = 'body *{border-radius:0!important;box-shadow:none!important;text-shadow:none!important;background-image:none!important}' +
+        'table[style*="padding"],div[style*="padding"]{padding:0!important}';
+      Array.from(document.querySelectorAll('img[width]')).forEach(function(img) {
+        var w = img.getAttribute('width');
+        if (!/^\\d+$/.test(w || '')) return;
+        img.style.setProperty('width', w + 'px', 'important');
+        img.style.setProperty('max-width', 'none', 'important');
+        img.style.setProperty('height', 'auto', 'important');
+      });
+      fontFallbacks();
+    }
+    if (mode === 'gmail') {
+      fontFallbacks();
+      if (clipFrom !== null && clipFrom !== undefined) {
+        var hidden = false;
+        roots().forEach(function(r) {
+          var i = parseInt(r.getAttribute('data-em-root'), 10);
+          if (i >= clipFrom) { r.style.setProperty('display', 'none', 'important'); hidden = true; }
+        });
+        if (hidden) {
+          var bar = document.createElement('div');
+          bar.id = 'em-sim-clip';
+          bar.setAttribute('style', 'font:13px Arial,sans-serif;color:#202124;padding:16px 24px;text-align:left;');
+          bar.innerHTML = '[Message clipped]&nbsp;&nbsp;<span style="color:#1a73e8;text-decoration:underline">View entire message</span>';
+          document.body.appendChild(bar);
+        }
+      }
+    }
+    if (css) {
+      var st = document.createElement('style');
+      st.id = 'em-sim-style';
+      st.textContent = css;
+      document.head.appendChild(st);
+    }
+  };
+
   // Editor shortcuts still work after clicking into the email (but not while editing text in it).
   document.addEventListener('keydown', function(e) {
     if (document.querySelector('[contenteditable="true"]')) return;
@@ -999,9 +1179,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     // Refit whenever the email's height changes (images loading, blocks added or removed).
     const RO = (iframe.contentWindow as (Window & typeof globalThis) | null)?.ResizeObserver;
     if (RO) new RO(() => syncFrame()).observe(doc.body);
+    runInboxSim();
     // A fresh mount (first load, or switching desktop/mobile): re-outline whatever is selected.
     syncFrame();
-  }, [syncFrame]);
+  }, [syncFrame, runInboxSim]);
 
   const deleteSection = useCallback((index: number) => {
     forceImmediateHistoryRef.current = true;
@@ -1110,6 +1291,69 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setSelectedSection(at);
     setAiOpenSection(null);
   }, [insertSectionAt]);
+
+  // Saved blocks: load once, insert a copy like any new block, save the selected block under a name.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/saved-blocks')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (cancelled || !data) return;
+        setSavedBlocksAvailable(!!data.available);
+        setSavedBlocks(Array.isArray(data.blocks) ? data.blocks : []);
+      })
+      .catch(() => { /* the palette still works without them */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const insertSavedBlock = useCallback((saved: SavedBlock) => {
+    const copy = JSON.parse(JSON.stringify(saved.block)) as EmailSection;
+    const sel = selectedSectionRef.current;
+    const count = editedEmailRef.current?.sections.length ?? 0;
+    const at = sel !== null && sel < count ? sel + 1 : count;
+    insertSectionAt(at, copy);
+    revealSelectionRef.current = true;
+    setSelectedSection(at);
+    setAiOpenSection(null);
+  }, [insertSectionAt]);
+
+  const saveBlock = async () => {
+    if (!saveBlockDraft || !editedEmail) return;
+    const block = editedEmail.sections[saveBlockDraft.index];
+    if (!block) return;
+    setSavingBlock(true);
+    setSaveBlockError(null);
+    try {
+      const res = await fetch('/api/saved-blocks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: saveBlockDraft.name, block }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.available === false) setSavedBlocksAvailable(false);
+        setSaveBlockError(data.error || "Couldn't save the block. Please try again.");
+        return;
+      }
+      setSavedBlocks(prev => [data.block, ...prev]);
+      setSavedBlocksAvailable(true);
+      setSaveBlockDraft(null);
+      setToast({ id: Date.now(), message: `Saved \u201c${data.block.name}\u201d to your blocks`, actionLabel: 'View', onAction: () => setLeftTab('add') });
+    } catch {
+      setSaveBlockError("Couldn't save the block. Please try again.");
+    } finally {
+      setSavingBlock(false);
+    }
+  };
+
+  const forgetSavedBlock = async (saved: SavedBlock) => {
+    setSavedBlocks(prev => prev.filter(b => b.id !== saved.id));
+    const res = await fetch(`/api/saved-blocks/${saved.id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      setSavedBlocks(prev => [saved, ...prev.filter(b => b.id !== saved.id)]);
+      setToast({ id: Date.now(), message: "Couldn't delete that saved block" });
+    }
+  };
 
   // Deleting is instant; the toast offers an Undo instead of asking first.
   const deleteSectionWithUndo = useCallback((index: number) => {
@@ -1939,6 +2183,53 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     </button>
                   ))}
                 </div>
+
+                {/* Saved blocks: the user's own reusable blocks */}
+                <div className="mt-4 border-t border-white/10 pt-3">
+                  <p className="px-1 pb-2 text-xs font-medium text-white/65">Saved blocks</p>
+                  {savedBlocks.length > 0 ? (
+                    <div className="space-y-1">
+                      {savedBlocks.map(saved => {
+                        const sm = BLOCK_TYPES.find(b => b.type === saved.block?.type);
+                        return (
+                          <div key={saved.id} className="group/saved relative">
+                            <button
+                              type="button"
+                              onClick={() => insertSavedBlock(saved)}
+                              disabled={!editedEmail}
+                              title={`Add \u201c${saved.name}\u201d`}
+                              className="flex w-full items-center gap-2.5 rounded-md border border-transparent px-2 py-1.5 pr-8 text-left transition-colors hover:border-white/10 hover:bg-white/[0.04] cursor-pointer disabled:opacity-50"
+                            >
+                              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary-bright/10 text-primary">
+                                <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={sm?.icon ?? 'M4 6h16M4 12h16M4 18h16'} />
+                                </svg>
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block truncate text-[13px] font-medium text-white/90">{saved.name}</span>
+                                <span className="block truncate text-[11px] text-muted-foreground">{sm?.label ?? 'Block'}</span>
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBlockToForget(saved)}
+                              aria-label={`Delete saved block ${saved.name}`}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-white/40 opacity-0 transition-opacity hover:text-destructive group-hover/saved:opacity-100 focus-visible:opacity-100 cursor-pointer"
+                            >
+                              <XIcon className="size-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+                      {savedBlocksAvailable === false
+                        ? 'Saved blocks need a one-time database update before they can be used.'
+                        : 'Select a block and press the bookmark button to save it here, like a footer or product row you reuse.'}
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -2070,6 +2361,26 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 <TabsTrigger value="mobile" className="px-2.5 text-xs"><SmartphoneIcon />Mobile</TabsTrigger>
               </TabsList>
             </Tabs>
+          </div>
+
+          {/* Inbox preview switch: Design shows the email as built; the others approximate how inboxes change it. */}
+          <div data-canvas-bg className="mx-auto mb-4 flex max-w-[720px] flex-col gap-2">
+            <div data-canvas-bg className="flex flex-wrap items-center justify-center gap-2 sm:justify-between">
+              <Tabs value={inboxSim} onValueChange={(v) => changeInboxSim(v as InboxSim)}>
+                <TabsList className="h-8" aria-label="Preview as">
+                  {INBOX_SIMS.map(sim => (
+                    <TabsTrigger key={sim.value} value={sim.value} className="px-2.5 text-xs">{sim.label}</TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+              <GmailSizeMeter bytes={htmlStats.bytes} onShowClip={() => changeInboxSim('gmail')} />
+            </div>
+            {inboxSim !== 'design' && (
+              <p data-canvas-bg className="rounded-lg border border-white/10 bg-surface/90 px-3 py-2 text-xs leading-relaxed text-white/65 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+                <span className="font-medium text-white">Simulated preview.</span>{' '}
+                {INBOX_SIMS.find(sim => sim.value === inboxSim)?.note}
+              </p>
+            )}
           </div>
 
           {editedEmail && editedEmail.sections.length === 0 && (
@@ -2348,6 +2659,15 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           : <SparklesIcon />}
                       </Button>
                     )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Save block to reuse"
+                      aria-label="Save block to reuse in other emails"
+                      onClick={() => { setSaveBlockError(null); setSaveBlockDraft({ index: i, name: (section.heading?.trim() || meta?.label || 'Block').slice(0, 80) }); }}
+                    >
+                      <BookmarkPlusIcon />
+                    </Button>
                     <Button variant="ghost" size="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
                       <CopyIcon />
                     </Button>
@@ -3476,6 +3796,59 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   <p className="text-[11px] text-muted-foreground">Select a block on the canvas or in Layers to edit it.</p>
                 </div>
                 <div className="space-y-4 p-4">
+                  {/* Brand kit: the logo, colours and fonts saved on this email's brand */}
+                  {brandKit ? (() => {
+                    const kitHeading = brandKit.headingFont && FONT_REGISTRY[brandKit.headingFont] ? brandKit.headingFont : null;
+                    const kitBody = brandKit.bodyFont && FONT_REGISTRY[brandKit.bodyFont] ? brandKit.bodyFont : null;
+                    const kitPairing = kitHeading || kitBody ? { heading: kitHeading ?? kitBody!, body: kitBody ?? kitHeading! } : null;
+                    const usingKitFonts = !!kitPairing && editedEmail.fontPairing?.heading === kitPairing.heading && editedEmail.fontPairing?.body === kitPairing.body;
+                    return (
+                      <div className="rounded-lg border border-white/10 bg-white/5 p-4">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <p className="text-xs font-medium text-white/65">Brand kit</p>
+                          <a href="/dashboard?tab=brand" className="text-xs font-medium text-primary hover:underline">Edit</a>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-white">
+                            {brandKit.logoUrl
+                              ? <img src={brandKit.logoUrl} alt="" className="max-h-9 max-w-9 object-contain" />
+                              : <span className="text-sm font-semibold text-neutral-500">{brandKit.name.charAt(0).toUpperCase()}</span>}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-white">{brandKit.name}</p>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              {[brandKit.primaryColor, brandKit.secondaryColor, brandKit.backgroundColor].filter(Boolean).map((c, i) => (
+                                <span key={i} className="size-4 rounded-full border border-white/20" style={{ backgroundColor: c! }} title={c!} />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <p className="mt-3 text-xs text-white/60">
+                          {kitPairing
+                            ? <>Fonts: <span className="font-medium text-white" style={{ fontFamily: fontFamilyCSS(kitPairing.heading) }}>{kitPairing.heading}</span> and <span className="font-medium text-white" style={{ fontFamily: fontFamilyCSS(kitPairing.body) }}>{kitPairing.body}</span></>
+                            : 'No brand fonts saved yet. Add them in Edit to start every email in them.'}
+                        </p>
+                        {kitPairing && !usingKitFonts && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-3 w-full"
+                            onClick={() => {
+                              setEditedEmail(prev => prev ? { ...prev, fontPairing: kitPairing, fontVariant: undefined } : prev);
+                              setIsDirty(true);
+                            }}
+                          >
+                            Use brand fonts in this email
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })() : (
+                    <div className="rounded-lg border border-dashed border-white/15 p-4 text-xs text-white/60">
+                      This email has no brand. <a href="/dashboard?tab=brand" className="font-medium text-primary hover:underline">Set up a brand kit</a> with your logo, colours and fonts, and new emails start in them.
+                    </div>
+                  )}
+
                   {/* Subject Line */}
                   <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
                     <label className="block text-xs font-medium text-white/65 mb-1.5">Subject Line</label>
@@ -3555,7 +3928,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           {isOpen && (
                             <>
                               <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
-                              <div className="absolute left-0 top-full mt-1 w-full max-h-[260px] bg-gradient-to-b from-black via-black to-black/95 border border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 backdrop-blur-xl">
+                              <div className="absolute left-0 top-full mt-1 w-full max-h-[260px] bg-surface border border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 backdrop-blur-xl">
                                 <button
                                   type="button"
                                   onClick={() => { onSelect(''); setIsOpen(false); }}
@@ -3674,7 +4047,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     <div className="p-4 border-b border-white/10">
                       <div className="flex items-center justify-between mb-2">
                         <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-lime flex items-center justify-center">
+                          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                             <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
@@ -3709,7 +4082,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       {aiHistory.length === 0 && (
                         <>
                           <div className="flex gap-3">
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-lime flex items-center justify-center flex-shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
                               <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
@@ -3763,7 +4136,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       {aiHistory.map((msg, i) => (
                         <div key={i} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                           {msg.role === 'ai' && (
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-lime flex items-center justify-center flex-shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
                               <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
@@ -3797,7 +4170,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       {/* Loading indicator */}
                       {aiLoading && (
                         <div className="flex gap-3">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-lime flex items-center justify-center flex-shrink-0 animate-pulse">
+                          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0 animate-pulse">
                             <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
                               <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
@@ -3891,6 +4264,42 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         </DialogContent>
       </Dialog>
 
+
+      <Dialog open={!!saveBlockDraft} onOpenChange={open => { if (!open) setSaveBlockDraft(null); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Save block</DialogTitle>
+            <DialogDescription>Saved blocks show under Add block in every email, ready to reuse.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={e => { e.preventDefault(); saveBlock(); }} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="save-block-name">Name</Label>
+              <Input
+                id="save-block-name"
+                autoFocus
+                maxLength={80}
+                value={saveBlockDraft?.name ?? ''}
+                onChange={e => setSaveBlockDraft(prev => prev ? { ...prev, name: e.target.value } : prev)}
+                placeholder="e.g. Shop footer"
+              />
+            </div>
+            {saveBlockError && <p role="alert" className="text-sm text-destructive">{saveBlockError}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSaveBlockDraft(null)}>Cancel</Button>
+              <Button type="submit" disabled={savingBlock || !saveBlockDraft?.name.trim()}>{savingBlock ? 'Saving…' : 'Save block'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!blockToForget}
+        onClose={() => setBlockToForget(null)}
+        title="Delete saved block?"
+        description={<>&ldquo;{blockToForget?.name}&rdquo; will be removed from your saved blocks. Emails that already use it keep their copy.</>}
+        confirmLabel="Delete"
+        onConfirm={() => { if (blockToForget) forgetSavedBlock(blockToForget); setBlockToForget(null); }}
+      />
 
       <ConfirmDialog
         open={leaveConfirmOpen}

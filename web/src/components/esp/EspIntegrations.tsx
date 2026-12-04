@@ -203,7 +203,7 @@ export default function EspIntegrations({ connections, mailchimpEnabled, onChang
                 <button
                   onClick={() => connect(slug)}
                   disabled={!canSave || busy === slug}
-                  className="w-full px-4 py-2 rounded-lg bg-gradient-to-r from-primary to-brand-mint text-on-primary font-semibold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full px-4 py-2 rounded-lg bg-primary text-on-primary font-semibold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {busy === slug ? 'Checking key…' : `Save and connect ${meta.name}`}
                 </button>

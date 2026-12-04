@@ -73,7 +73,7 @@ export default function ResetPasswordPage() {
 
           {done ? (
             <div className="space-y-5">
-              <div className="p-3 rounded-lg bg-brand-lime-bright/10 border border-brand-lime-bright/20 text-brand-lime text-sm">
+              <div className="p-3 rounded-lg bg-brand-lime-bright/[0.06] border border-brand-lime-bright/20 text-brand-lime text-sm">
                 Your password has been updated.
               </div>
               <a

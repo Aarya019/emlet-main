@@ -1,14 +1,13 @@
 export type Theme = 'light' | 'dark';
 
 /**
- * Light mode is parked for now: with this off the site is dark only, the toggle is hidden and a stored "light"
- * choice is ignored. All the light-theme CSS is still in globals.css, so turning this back on restores the light
- * default and the toggle with no other change.
+ * The theme switch is off: the whole site is light only, the toggle is hidden and a stored choice is ignored.
+ * The dark-theme CSS is still in globals.css, so turning this on brings back the toggle with no other change.
  */
 export const THEME_SWITCHING_ENABLED = false;
 
 /** The theme a visitor sees when nothing is stored (and always, while switching is off). */
-export const DEFAULT_THEME: Theme = THEME_SWITCHING_ENABLED ? 'light' : 'dark';
+export const DEFAULT_THEME: Theme = 'light';
 
 /** localStorage key holding the visitor's choice. Light is the default when nothing is stored. */
 export const THEME_STORAGE_KEY = 'emlet_theme';
@@ -16,11 +15,19 @@ export const THEME_STORAGE_KEY = 'emlet_theme';
 /**
  * Runs inline in <head> before the first paint, so a visitor who chose dark never sees a flash of the light
  * page. Everything is wrapped in try/catch: with storage blocked it simply leaves the light default.
- * While switching is off it just pins the page to dark and never reads storage.
+ * While switching is off it just pins the page to light and never reads storage.
  */
 export const THEME_INIT_SCRIPT = THEME_SWITCHING_ENABLED
   ? `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}catch(e){}})()`
-  : `document.documentElement.setAttribute('data-theme',/^\\/dashboard\\/email\\/[^/]+\\/?$/.test(location.pathname)?'light':'dark')`;
+  : `document.documentElement.setAttribute('data-theme','light')`;
+
+/**
+ * While switching is off, every page is light (homepage, sign-in, dashboard and editor). The init script above
+ * applies it before first paint; RouteTheme applies it again on client-side navigation.
+ */
+export function pinnedThemeFor(_pathname: string): Theme {
+  return 'light';
+}
 
 /**
  * The email editor (/dashboard/email/[id]) is always light, whatever the rest of the site uses: the init script

@@ -4,7 +4,8 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import AuthErrorRedirect from '@/components/AuthErrorRedirect';
 import ConsentManager from '@/components/ConsentManager';
-import { DEFAULT_THEME, THEME_INIT_SCRIPT } from '@/lib/theme';
+import { THEME_INIT_SCRIPT } from '@/lib/theme';
+import RouteTheme from '@/components/RouteTheme';
 import "./globals.css";
 
 const geistSans = Geist({
@@ -19,7 +20,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.emlet.app'),
-  title: "Emlet - Generate High Converting Marketing Emails in Seconds",
+  title: "Emlet - Generate Beautiful, On-Brand Emails in Seconds",
   description: "Describe your campaign and Emlet's AI writes and designs a brand-matched HTML marketing email in seconds. No design or coding skills needed. Try it free.",
   keywords: ["AI email generator", "high converting emails", "email marketing", "marketing email generator", "email template builder", "HTML email", "email campaigns"],
   alternates: {
@@ -28,8 +29,8 @@ export const metadata: Metadata = {
     canonical: './',
   },
   openGraph: {
-    title: "Emlet - Generate High Converting Marketing Emails in Seconds",
-    description: "Generate high converting marketing emails in seconds with AI. Just describe your campaign and get beautiful, brand-matched HTML emails ready to send.",
+    title: "Emlet - Generate Beautiful, On-Brand Emails in Seconds",
+    description: "Generate beautiful, on-brand emails in seconds with AI. Just describe your campaign and get brand-matched HTML emails ready to send.",
     url: "https://www.emlet.app",
     siteName: "Emlet",
     type: "website",
@@ -38,14 +39,14 @@ export const metadata: Metadata = {
         url: "https://www.emlet.app/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Emlet - Generate High Converting Marketing Emails in Seconds",
+        alt: "Emlet - Generate Beautiful, On-Brand Emails in Seconds",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Emlet - Generate High Converting Marketing Emails in Seconds",
-    description: "Generate high converting marketing emails in seconds with AI. Just describe your campaign and get beautiful, brand-matched HTML emails ready to send.",
+    title: "Emlet - Generate Beautiful, On-Brand Emails in Seconds",
+    description: "Generate beautiful, on-brand emails in seconds with AI. Just describe your campaign and get brand-matched HTML emails ready to send.",
     images: ["https://www.emlet.app/og-image.png"],
   },
 };
@@ -65,8 +66,8 @@ export default function RootLayout({
 }>) {
   return (
     // suppressHydrationWarning: the theme script below sets data-theme on <html> before React hydrates it.
-    // data-theme is only written here for a dark default, so the very first HTML is already dark; light is the CSS default.
-    <html lang="en" data-theme={DEFAULT_THEME === 'dark' ? 'dark' : undefined} suppressHydrationWarning>
+    // The script picks each page's theme before first paint; light is the CSS default, so no attribute is written here.
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Applies the saved theme (light by default) before first paint, so there is no flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
@@ -80,6 +81,7 @@ export default function RootLayout({
       >
         {children}
         <AuthErrorRedirect />
+        <RouteTheme />
         {/* Google Analytics + the attribution cookie, behind cookie consent where the law requires it. */}
         <ConsentManager />
         <Analytics />

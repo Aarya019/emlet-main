@@ -141,7 +141,7 @@ export default function PublishToEspModal({
         <div className="w-full max-w-md max-h-[calc(100vh-120px)] overflow-y-auto bg-surface border border-white/10 rounded-2xl p-6 shadow-2xl">
           <div className="flex items-center justify-between mb-5">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-mint flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
                 <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
@@ -170,7 +170,7 @@ export default function PublishToEspModal({
               {connections.length > 0 && (
                 <button
                   onClick={() => setManaging(false)}
-                  className="mt-4 w-full px-4 py-2.5 rounded-lg bg-gradient-to-r from-primary to-brand-mint text-on-primary font-semibold text-sm transition-all"
+                  className="mt-4 w-full px-4 py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-sm transition-all"
                 >
                   Continue to publish
                 </button>
@@ -307,7 +307,7 @@ export default function PublishToEspModal({
                 <button
                   onClick={handlePush}
                   disabled={!canPush}
-                  className="flex-1 px-4 py-2.5 rounded-lg bg-gradient-to-r from-primary to-brand-mint text-on-primary font-semibold text-sm hover:shadow-lg hover:shadow-primary-bright/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-sm hover:shadow-lg hover:shadow-primary-bright/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {pushing ? 'Publishing…' : `Push to ${espName}`}
                 </button>

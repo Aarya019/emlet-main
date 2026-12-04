@@ -568,9 +568,7 @@ export default function EmailGeneratingOverlay() {
         .gen-dot-b { background:#ff00ff; box-shadow:0 0 10px #ff00ff,0 0 20px rgba(255,0,255,0.4); animation:orbitB 3.2s linear infinite; }
         .gen-dot-c { background:#00ff80; box-shadow:0 0 10px #00ff80,0 0 20px rgba(0,255,128,0.4); animation:orbitC 3.2s linear infinite; }
         .gen-progress-fill {
-          background: linear-gradient(90deg, var(--primary-bright), #00ff80, #ff00ff, var(--primary-bright));
-          background-size: 300% auto;
-          animation: progressShimmer 2s linear infinite;
+          background: var(--primary-bright);
         }
         .gen-bg-blob {
           position: absolute;
@@ -583,8 +581,6 @@ export default function EmailGeneratingOverlay() {
 
       {/* Ambient background blobs */}
       <div className="gen-bg-blob" style={{ width: 400, height: 400, top: '-10%', right: '-5%', background: 'radial-gradient(circle, var(--primary-bright) 0%, transparent 70%)' }} />
-      <div className="gen-bg-blob" style={{ width: 350, height: 350, bottom: '-10%', left: '-5%', background: 'radial-gradient(circle, rgba(255,0,255,1) 0%, transparent 70%)', animationDelay: '2s' }} />
-      <div className="gen-bg-blob" style={{ width: 300, height: 300, top: '50%', left: '50%', transform: 'translate(-50%,-50%)', background: 'radial-gradient(circle, rgba(0,255,128,1) 0%, transparent 70%)', animationDelay: '1s' }} />
 
       {/* 3D cube + orbiting dots */}
       <div style={{ position: 'relative', width: 200, height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>

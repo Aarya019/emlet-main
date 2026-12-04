@@ -24,7 +24,7 @@ export function BorderBeam({
   delay = 0,
   duration = 6,
   colorFrom = 'var(--primary-bright)',
-  colorTo = 'var(--brand-magenta-bright)',
+  colorTo = 'var(--primary)',
   transition,
   style,
   reverse = false,

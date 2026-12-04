@@ -10,10 +10,14 @@ import StepVideo from '@/components/StepVideo';
 import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { BlurFade } from '@/components/magicui/blur-fade';
-import { DotField } from '@/components/magicui/dot-field';
-import { Marquee } from '@/components/magicui/marquee';
+import { InteractiveGrid } from '@/components/magicui/interactive-grid';
 import { MagicCard } from '@/components/magicui/magic-card';
 import { DotPattern } from '@/components/magicui/dot-pattern';
+import { Ripple } from '@/components/magicui/ripple';
+import { EmailFlowBeam, EmailOrbit } from '@/components/home/HomeVisuals';
+import { HeroDemo } from '@/components/home/HeroDemo';
+import { TemplateMarquee } from '@/components/home/TemplateMarquee';
+import { WordsReveal } from '@/components/magicui/words-reveal';
 import type { User } from '@supabase/supabase-js';
 import type { PlanType } from '@/lib/db/types';
 import { SHOW_TEMPLATES_IN_NAV } from '@/lib/content/templates';
@@ -51,7 +55,7 @@ const STEPS: { number: string; title: string; description: string; video: string
 
 const FEATURES = [
   { title: 'Converts, not just looks good', desc: 'AI-written copy engineered to drive clicks, opens, and revenue. Not just pretty words.' },
-  { title: '8 design styles', desc: 'Minimalist, editorial, retro, brutalist, cyberpunk and more, all optimised for inboxes.' },
+  { title: '4 design styles', desc: 'Clean minimal, bold modern, warm classic and elegant, all optimised for inboxes.' },
   { title: 'Block-based editor', desc: 'Hero, CTA, testimonial, stats: every block fully editable without touching code.' },
   { title: 'Inbox-ready rendering', desc: 'Production HTML built for Gmail, Outlook, and Apple Mail, with fixes for Outlook’s quirks.' },
   { title: 'Publish or export', desc: 'Push straight to Klaviyo, Mailchimp, Brevo, or MailerLite, or export HTML for any other email tool.' },
@@ -236,7 +240,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
   };
 
   return (
-<div className="landing-page relative min-h-screen bg-black text-zinc-50 font-sans overflow-x-hidden">
+<div className="landing-page relative min-h-screen bg-black text-white font-sans overflow-x-hidden">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -245,7 +249,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
             '@type': 'SoftwareApplication',
             name: 'Emlet',
             url: 'https://www.emlet.app',
-            description: 'Generate high converting marketing emails in seconds with AI. Just describe your campaign and get beautiful, brand-matched HTML emails ready to send.',
+            description: 'Generate beautiful, on-brand emails in seconds with AI. Just describe your campaign and get brand-matched HTML emails ready to send.',
             applicationCategory: 'BusinessApplication',
             operatingSystem: 'Web',
             offers: {
@@ -259,7 +263,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       />
       <StarField />
       {/* ── Try for free announcement pill ──────────────────────────────────── */}
-      <div className="relative z-50 flex items-center justify-center gap-3 bg-gradient-to-r from-primary-bright/10 via-brand-lime-bright/10 to-brand-magenta-bright/10 border-b border-white/5 px-4 py-2 text-center">
+      <div className="relative z-50 flex items-center justify-center gap-3 bg-primary-bright/10 border-b border-white/5 px-4 py-2 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-bright/10 border border-primary-bright/30 px-3 py-0.5 text-xs font-semibold text-primary tracking-wide uppercase">Free</span>
         <AnimatedShinyText className="text-xs">Try for free, no credit card required.</AnimatedShinyText>
         <a href="/sign-up" className="text-xs font-semibold text-white underline underline-offset-2 hover:text-primary transition-colors whitespace-nowrap">Start free →</a>
@@ -385,21 +389,29 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       <main>
       {/* ── Hero / Generator ───────────────────────────────────────────────── */}
       <section className="relative z-10 overflow-hidden">
-        {/* Dots that move aside as the cursor passes; they fade out toward the bottom so the hero runs into the page. */}
-        <DotField className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]" />
-        <div className="relative mx-auto flex h-[calc(100vh-var(--hero-offset,88px))] max-w-4xl items-center justify-center px-4 sm:px-6">
-        <div className="w-full space-y-5 text-center">
-          <div className="space-y-3">
-            <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl leading-[1.05]">
-              Generate high-converting
+        {/* A faint grid whose squares light up in orange under the cursor; it fades out toward the bottom so the hero runs into the page. */}
+        <InteractiveGrid className="absolute inset-0 [mask-image:radial-gradient(ellipse_90%_75%_at_50%_40%,black_45%,transparent)]" />
+        {/* Soft orange rings breathing out from behind the headline. */}
+        <Ripple className="-top-[8%] lg:-left-[24%]" />
+        <div className="relative mx-auto grid min-h-[calc(100vh-var(--hero-offset,88px))] max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-[1.08fr_1fr] lg:gap-14 lg:py-10">
+        <div className="w-full space-y-5 text-center lg:text-left">
+          <div className="space-y-4">
+            <BlurFade delay={0.05}>
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-xs font-medium text-white/70 shadow-sm backdrop-blur">
+                <span className="size-1.5 rounded-full bg-primary-bright motion-safe:animate-pulse" aria-hidden />
+                AI email designer for small businesses
+              </span>
+            </BlurFade>
+            <h1 className="text-[2rem] font-black tracking-[-0.035em] text-white sm:text-5xl md:text-6xl lg:text-[3.6rem] xl:text-[4rem] leading-[1.02]">
+              Generate beautiful,
               <br />
-              marketing emails
+              on-brand emails
               <br />
-              <span className="bg-gradient-to-r from-grad-1 via-grad-2 to-grad-3 bg-clip-text text-transparent">
+              <span className="text-primary">
                 in seconds.
               </span>
             </h1>
-            <p className="mx-auto max-w-2xl text-sm text-white/60 sm:text-base md:text-lg leading-relaxed">
+            <p className="mx-auto max-w-2xl text-sm text-white/60 sm:text-base md:text-lg leading-relaxed lg:mx-0 lg:max-w-xl">
               Describe your campaign. Emlet's AI writes copy that converts, designs the layout, and outputs
               production-ready HTML, faster than writing a single subject line.
             </p>
@@ -407,8 +419,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
 
           {/* Generator input */}
           <div className="relative group text-left">
-            <div className="absolute -inset-0.5 bg-gradient-to-r from-brand-lime-bright via-primary-bright to-brand-magenta-bright rounded-2xl opacity-70 group-hover:opacity-100 blur transition duration-500 animate-gradient bg-[length:200%_auto]" />
-            <div className="relative rounded-2xl border border-white/10 bg-black/90 p-1.5 shadow-2xl backdrop-blur-sm">
+            <div className="relative rounded-2xl border border-white/10 bg-black/90 p-1.5 shadow-2xl backdrop-blur-sm transition-[border-color,box-shadow] group-hover:border-primary-bright/50 group-focus-within:border-primary-bright/60 group-focus-within:ring-4 group-focus-within:ring-primary-bright/15">
               <textarea
                 aria-label="Describe the email you want to create"
                 value={isUserTyping ? userInput : streamingText}
@@ -434,7 +445,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
           </div>
 
           {/* Quick prompts */}
-          <div className="flex flex-wrap items-center gap-2 justify-center">
+          <div className="flex flex-wrap items-center gap-2 justify-center lg:justify-start">
             <span className="text-xs text-white/60">Try:</span>
             {['Product launch + 40% off', 'Customer win-back', 'Holiday promotion', 'Welcome newsletter'].map((prompt, i) => (
               <Button
@@ -453,30 +464,49 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
             No credit card required · 5 free AI actions every month · upgrade anytime
           </p>
         </div>
+        {/* Scripted live demo: a prompt types itself and a sample email builds block by block (no AI call). */}
+        <BlurFade delay={0.25} offset={14} className="w-full">
+          <HeroDemo className="mx-auto max-w-[520px] lg:max-w-none" />
+        </BlurFade>
         </div>
       </section>
 
-      {/* ── Where your email goes (the email tools Emlet really publishes to) ─── */}
-      <section aria-label="Works with your email tool" className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 pb-14">
-        <p className="mb-4 text-center text-xs font-semibold uppercase tracking-widest text-white/50">
-          Publish in one click to
-        </p>
-        <div className="relative [mask-image:linear-gradient(to_right,transparent,black_15%,black_85%,transparent)]">
-          <Marquee pauseOnHover className="[--duration:28s] [--gap:3rem]">
-            {['Klaviyo', 'Mailchimp', 'Brevo', 'MailerLite', 'Any tool, via HTML export'].map((name) => (
-              <span key={name} className="whitespace-nowrap text-lg font-semibold tracking-tight text-white/45 sm:text-xl">
-                {name}
-              </span>
-            ))}
-          </Marquee>
+      {/* ── Where your email goes: an idea flows into Emlet, then out to the email tools it really publishes to ── */}
+      <section aria-labelledby="works-with" className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 pb-20">
+        <BlurFade inView offset={12}>
+          <p id="works-with" className="mb-5 text-center text-xs font-semibold uppercase tracking-widest text-white/60">
+            Publish in one click to the tool you already use
+          </p>
+          <EmailFlowBeam />
+        </BlurFade>
+      </section>
+
+      {/* ── Made with Emlet: a tilted, drifting wall of emails; hovering a row stops it ── */}
+      <section aria-labelledby="made-with-emlet" className="relative z-10 pb-20">
+        <div className="mx-auto max-w-6xl px-4 text-center sm:px-6">
+          <BlurFade inView offset={10}>
+            <p className="mb-4 inline-flex rounded-full border border-primary-bright/25 bg-primary-bright/[0.06] px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary">Made with Emlet</p>
+          </BlurFade>
+          <WordsReveal
+            text="Emails that look like your brand"
+            accentFrom={4}
+            className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4"
+          />
+          <BlurFade inView delay={0.2} offset={10}>
+            <p id="made-with-emlet" className="text-base text-white/50 max-w-xl mx-auto">
+              Cafés, shops, gyms and bookshops: every one built from Emlet's own blocks, in seconds.
+            </p>
+          </BlurFade>
         </div>
+        <BlurFade inView delay={0.15} offset={20} className="mt-4">
+          <TemplateMarquee />
+        </BlurFade>
       </section>
 
       {/* ── Hero image (email editor screenshot) ──────────────────────────── */}
       <section className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pb-24">
         <div className="relative rounded-2xl border border-white/10 overflow-hidden shadow-2xl shadow-pure-black/60">
           {/* Glow behind the image */}
-          <div className="absolute -inset-1 bg-gradient-to-r from-primary-bright/20 via-brand-lime-bright/10 to-brand-magenta-bright/20 blur-2xl pointer-events-none" />
           <div className="relative aspect-[16/9] w-full bg-white/5 flex items-center justify-center">
             {/* ↓ Replace src with your actual screenshot/GIF */}
             <Image
@@ -511,13 +541,16 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       {/* ── How it works ───────────────────────────────────────────────────── */}
       <section id="how-it-works" className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 py-20 md:py-28 scroll-mt-24">
         <div className="text-center mb-16">
-          <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">How it works</p>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
-            From idea to inbox in 3 steps
-          </h2>
-          <p className="text-base text-white/50 max-w-xl mx-auto">
-            No design skills needed. No blank-page anxiety. Just describe your campaign and get a high-converting email, ready to send.
-          </p>
+          <p className="mb-4 inline-flex rounded-full border border-primary-bright/25 bg-primary-bright/[0.06] px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary">How it works</p>
+          <WordsReveal
+            text="From idea to inbox in 3 steps"
+            className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4"
+          />
+          <BlurFade inView delay={0.2} offset={10}>
+            <p className="text-base text-white/50 max-w-xl mx-auto">
+              No design skills needed. No blank-page anxiety. Just describe your campaign and get a high-converting email, ready to send.
+            </p>
+          </BlurFade>
         </div>
 
         <div className="space-y-20 md:space-y-28">
@@ -560,13 +593,16 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       {/* ── Features grid ──────────────────────────────────────────────────── */}
       <section id="features" className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 py-20 md:py-28 scroll-mt-24">
         <div className="text-center mb-14">
-          <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Features</p>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
-            Everything you need to convert
-          </h2>
-          <p className="text-base text-white/50 max-w-xl mx-auto">
-            High-converting emails, production-ready designs, and brand consistency, all generated in seconds.
-          </p>
+          <p className="mb-4 inline-flex rounded-full border border-primary-bright/25 bg-primary-bright/[0.06] px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary">Features</p>
+          <WordsReveal
+            text="Everything you need to convert"
+            className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4"
+          />
+          <BlurFade inView delay={0.2} offset={10}>
+            <p className="text-base text-white/50 max-w-xl mx-auto">
+              High-converting emails, production-ready designs, and brand consistency, all generated in seconds.
+            </p>
+          </BlurFade>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -589,17 +625,22 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       {/* ── Pricing ─────────────────────────────────────────────────────────── */}
       <section id="pricing" className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 py-20 md:py-28 scroll-mt-36">
         <div className="text-center mb-14">
-          <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Pricing</p>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
-            Try it free. Then go{' '}
-            <span className="bg-gradient-to-r from-grad-1 via-grad-2 to-grad-3 bg-clip-text text-transparent">unlimited</span>.
-          </h2>
-          <p className="text-base text-white/50 max-w-xl mx-auto">
-            Start with a real, no-card-required trial. When you're ready for more, Professional removes
-            every limit for one flat price.
-          </p>
+          <p className="mb-4 inline-flex rounded-full border border-primary-bright/25 bg-primary-bright/[0.06] px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary">Pricing</p>
+          <BlurFade inView offset={12}>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
+              Try it free. Then go{' '}
+              <span className="text-primary">unlimited</span>.
+            </h2>
+          </BlurFade>
+          <BlurFade inView delay={0.15} offset={10}>
+            <p className="text-base text-white/50 max-w-xl mx-auto">
+              Start with a real, no-card-required trial. When you're ready for more, Professional removes
+              every limit for one flat price.
+            </p>
+          </BlurFade>
         </div>
 
+        <BlurFade inView delay={0.1} offset={16}>
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-5 items-stretch">
           {/* Free Trial card */}
           <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-7 sm:p-8 flex flex-col gap-6">
@@ -636,11 +677,11 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
           </div>
 
           {/* Professional card — the centerpiece */}
-          <div className="relative rounded-2xl border border-primary-bright/40 bg-gradient-to-b from-primary-bright/[0.07] to-transparent shadow-lg shadow-primary-bright/10 p-7 sm:p-8 flex flex-col gap-6">
-            <div className="absolute -top-3 left-7 px-3 py-0.5 rounded-full bg-gradient-to-r from-primary to-brand-lime text-on-primary text-xs font-black uppercase tracking-wide">
+          <div className="relative rounded-2xl border border-primary-bright/40 bg-primary-bright/[0.04] shadow-lg shadow-primary-bright/10 p-7 sm:p-8 flex flex-col gap-6">
+            <div className="absolute -top-3 left-7 px-3 py-0.5 rounded-full bg-primary text-on-primary text-xs font-black uppercase tracking-wide">
               {isPaidUser ? 'Your plan' : BETA_DISCOUNT_CODE ? 'Beta pricing - locked in forever' : 'Unlock everything'}
             </div>
-            <BorderBeam size={90} duration={8} colorFrom="var(--primary-bright)" colorTo="var(--brand-lime-bright)" />
+            <BorderBeam size={90} duration={8} colorFrom="var(--primary-bright)" colorTo="var(--primary)" />
 
             <div>
               <p className="text-white/50 text-sm font-semibold uppercase tracking-widest mb-2">Professional</p>
@@ -678,24 +719,18 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
             )}
           </div>
         </div>
-
-        {isPaidUser && (
-          <p className="text-center mt-6 text-white/60 text-sm">
-            Need to cancel or update your payment method?{' '}
-            <Button variant="link" className="h-auto p-0" onClick={handleManageBilling} disabled={portalLoading}>
-              {portalLoading ? 'Loading…' : 'Manage billing'}
-            </Button>
-          </p>
-        )}
+        </BlurFade>
       </section>
 
       {/* ── Your data (each point is from the privacy policy; keep them in step) ── */}
       <section aria-labelledby="your-data" className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 py-16">
         <div className="text-center mb-10">
-          <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-3">Your data</p>
-          <h2 id="your-data" className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white">
-            Your emails stay yours
-          </h2>
+          <p className="mb-4 inline-flex rounded-full border border-primary-bright/25 bg-primary-bright/[0.06] px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary">Your data</p>
+          <WordsReveal
+            text="Your emails stay yours"
+            className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white"
+          />
+          <span id="your-data" className="sr-only">Your data</span>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {[
@@ -738,7 +773,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
                     (e.target as HTMLImageElement).parentElement!.querySelector('.founder-placeholder')!.classList.remove('hidden');
                   }}
                 />
-                <div className="founder-placeholder hidden absolute inset-0 flex items-center justify-center rounded-full border-2 border-white/10 bg-gradient-to-br from-primary-bright/20 via-brand-lime-bright/10 to-brand-magenta-bright/20 text-lg font-black text-white">
+                <div className="founder-placeholder hidden absolute inset-0 flex items-center justify-center rounded-full border-2 border-white/10 bg-primary-bright/10 text-lg font-black text-white">
                   A
                 </div>
               </div>
@@ -775,25 +810,30 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
         </div>
       </section>
 
-      {/* ── CTA ────────────────────────────────────────────────────────────── */}
-      <section className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 py-20 text-center">
-        <div className="rounded-3xl border border-white/10 bg-white/[0.02] px-8 py-16 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary-bright/5 via-transparent to-brand-lime-bright/5 pointer-events-none" />
-          <DotPattern className="fill-white/15 [mask-image:radial-gradient(320px_circle_at_center,black,transparent)]" />
-          <h2 className="relative text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
-            Start generating high converting<br />
-            <span className="bg-gradient-to-r from-grad-1 to-grad-2 bg-clip-text text-transparent">marketing emails today</span>
-          </h2>
-          <p className="relative text-base text-white/50 mb-8 max-w-lg mx-auto">
-            Try it free - 5 AI actions every month, no credit card. Get your first high-converting email in under 60 seconds.
-          </p>
-          <div className="relative flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button asChild variant="ink" size="lg">
-              <a href="/sign-up">Get started free →</a>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <a href="#pricing">See pricing</a>
-            </Button>
+      {/* ── CTA: the pitch on one side, what Emlet handles orbiting the logo on the other ── */}
+      <section className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 py-20">
+        <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-surface px-6 py-12 shadow-sm sm:px-12 md:py-14">
+          <DotPattern className="fill-white/15 [mask-image:radial-gradient(420px_circle_at_75%_50%,black,transparent)]" />
+          <div className="relative grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
+            <div className="text-center md:text-left">
+              <WordsReveal
+                text="Start generating high-converting marketing emails today"
+                accentFrom={3}
+                className="text-3xl font-black tracking-[-0.03em] text-white sm:text-4xl md:text-5xl mb-4 leading-[1.05]"
+              />
+              <p className="text-base text-white/60 mb-8 max-w-lg mx-auto md:mx-0">
+                Try it free, with 5 AI actions every month and no credit card. Get your first email in under 60 seconds.
+              </p>
+              <div className="flex flex-col sm:flex-row items-center justify-center md:justify-start gap-3">
+                <Button asChild variant="ink" size="lg">
+                  <a href="/sign-up">Get started free →</a>
+                </Button>
+                <Button asChild variant="outline" size="lg">
+                  <a href="#pricing">See pricing</a>
+                </Button>
+              </div>
+            </div>
+            <EmailOrbit className="mx-auto" />
           </div>
         </div>
       </section>
@@ -810,7 +850,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
                 <Image src="/logo.png" alt="Emlet" width={532} height={532} className="h-8 w-auto" />
               </a>
               <p className="text-sm text-white/60 leading-relaxed">
-                Generate high-converting marketing emails in seconds.<br />Idea to inbox, instantly.
+                Generate beautiful, on-brand emails in seconds.<br />Idea to inbox, instantly.
               </p>
             </div>
 

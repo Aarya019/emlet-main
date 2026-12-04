@@ -6,6 +6,7 @@ import { createEmailGeneration, getDefaultBrandProfile } from '@/lib/db/queries'
 import { checkRateLimit } from '@/lib/rateLimit';
 import { generateEmailHtml } from '@/lib/email/renderer';
 import { loadTemplate } from '@/lib/content/templates-registry';
+import { withBrandFonts } from '@/lib/brand-fonts';
 
 export type StartTemplateState = { error?: string } | null;
 
@@ -28,7 +29,9 @@ export async function startTemplate(_prev: StartTemplateState, formData: FormDat
   }
 
   const brand = await getDefaultBrandProfile(user.id);
-  const { html, reactCode } = await generateEmailHtml(template.email, template.meta.style, brand);
+  // The brand kit's fonts carry over, unless the template sets its own pairing.
+  const emailContent = withBrandFonts(template.email, brand);
+  const { html, reactCode } = await generateEmailHtml(emailContent, template.meta.style, brand);
 
   const generation = await createEmailGeneration({
     user_id: user.id,
@@ -38,7 +41,7 @@ export async function startTemplate(_prev: StartTemplateState, formData: FormDat
     design_style: template.meta.style,
     subject_line: template.email.subject,
     preview_text: template.email.previewText,
-    content_json: template.email,
+    content_json: emailContent,
     react_code: reactCode,
     html_code: html,
     status: 'completed',

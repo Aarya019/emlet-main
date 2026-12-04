@@ -8,6 +8,7 @@ import {
   releaseFreeAction,
 } from '@/lib/db/queries';
 import type { BrandProfileUpdate } from '@/lib/db/types';
+import { saveBrandFonts, BRAND_FONTS_NOT_SAVED } from '@/lib/brand-fonts';
 
 export async function GET(
   request: NextRequest,
@@ -93,6 +94,13 @@ export async function PUT(
         { error: 'Failed to update brand profile' }, 
         { status: 500 }
       );
+    }
+
+    // Brand kit fonts save on their own, so the brand still saves if the fonts can't be stored yet.
+    if ('heading_font' in body || 'body_font' in body) {
+      const saved = await saveBrandFonts(id, user.id, body.heading_font, body.body_font);
+      if (!saved) return NextResponse.json({ profile, warning: BRAND_FONTS_NOT_SAVED });
+      return NextResponse.json({ profile: { ...profile, heading_font: body.heading_font || null, body_font: body.body_font || null } });
     }
 
     return NextResponse.json({ profile });

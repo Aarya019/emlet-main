@@ -1,3 +1,4 @@
+import { styleLabel } from '@/lib/design-styles';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -8,7 +9,6 @@ import UseTemplateButton from '@/components/UseTemplateButton';
 import { getAllTemplatesMeta, loadTemplate } from '@/lib/content/templates-registry';
 import {
   SITE_URL,
-  humanize,
   industryLabel,
   occasionLabel,
   previewImage,
@@ -77,7 +77,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ slug:
     ['Email type', typeLabel(meta.emailType)],
     ['Suits', industryLabel(meta.industry)],
     ...(meta.occasion ? ([['Occasion', occasionLabel(meta.occasion)]] as [string, string][]) : []),
-    ['Design style', humanize(meta.style)],
+    ['Design style', styleLabel(meta.style)],
   ];
 
   return (

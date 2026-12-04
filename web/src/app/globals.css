@@ -617,3 +617,24 @@ html {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-14px); }
 }
+
+/* Magic UI: Ripple (components/magicui/ripple.tsx) */
+@theme inline {
+  --animate-ripple: ripple var(--duration, 3.4s) ease calc(var(--i, 0) * 0.2s) infinite;
+}
+@keyframes ripple {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(0.92); }
+}
+
+/* Magic UI: Orbiting Circles (components/magicui/orbiting-circles.tsx) */
+@theme inline {
+  --animate-orbit: orbit calc(var(--duration) * 1s) linear infinite;
+}
+@keyframes orbit {
+  0% { transform: rotate(calc(var(--angle) * 1deg)) translateY(calc(var(--radius) * 1px)) rotate(calc(var(--angle) * -1deg)); }
+  100% { transform: rotate(calc(var(--angle) * 1deg + 360deg)) translateY(calc(var(--radius) * 1px)) rotate(calc((var(--angle) * -1deg) - 360deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-ripple, .animate-orbit { animation: none; }
+}

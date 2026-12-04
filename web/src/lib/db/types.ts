@@ -52,6 +52,9 @@ export interface BrandProfile {
   brand_description: string | null;
   logo_url: string | null;
   website_url: string | null;
+  /** Brand kit fonts (names from FONT_REGISTRY). Optional: missing until the brand-kit migration runs. */
+  heading_font?: string | null;
+  body_font?: string | null;
   is_default: boolean;
   created_at: string;
   updated_at: string;
