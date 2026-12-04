@@ -84,6 +84,99 @@ type SelectionRect = { index: number; top: number; left: number; width: number; 
 const NO_AI_REWRITE: EmailSection['type'][] = ['divider', 'header', 'social-links'];
 
 /** Shown in the shortcuts dialog (keys, what they do). They work when focus isn't in a text field. */
+/** Editor side panels: default, narrowest and widest widths in px (desktop only). Users drag the inner edge to resize. */
+const PANEL_LIMITS = {
+  left:  { def: 320, min: 240, max: 480 },
+  right: { def: 400, min: 300, max: 600 },
+} as const;
+type PanelSide = keyof typeof PANEL_LIMITS;
+/** The canvas never gets narrower than this when the panels are widened (the email itself is 600px). */
+const MIN_CANVAS_WIDTH = 520;
+const PANEL_WIDTHS_KEY = 'emlet.editor.panelWidths';
+
+function clampPanel(side: PanelSide, w: number): number {
+  const { min, max } = PANEL_LIMITS[side];
+  return Math.round(Math.min(max, Math.max(min, w)));
+}
+
+/**
+ * The widths actually drawn: the user's chosen widths, shrunk proportionally (never below each panel's minimum)
+ * when the window is too narrow to fit both next to a usable canvas.
+ */
+function effectivePanelWidths(chosen: Record<PanelSide, number>, viewport: number): Record<PanelSide, number> {
+  const room = viewport - MIN_CANVAS_WIDTH;
+  const total = chosen.left + chosen.right;
+  if (total <= room) return chosen;
+  const minTotal = PANEL_LIMITS.left.min + PANEL_LIMITS.right.min;
+  if (room <= minTotal) return { left: PANEL_LIMITS.left.min, right: PANEL_LIMITS.right.min };
+  // Share the room so each panel keeps its minimum and the extra splits in proportion to what the user chose.
+  const extra = room - minTotal;
+  const wantLeft = chosen.left - PANEL_LIMITS.left.min;
+  const wantRight = chosen.right - PANEL_LIMITS.right.min;
+  const share = wantLeft + wantRight > 0 ? wantLeft / (wantLeft + wantRight) : 0.5;
+  return {
+    left: Math.round(PANEL_LIMITS.left.min + extra * share),
+    right: Math.round(PANEL_LIMITS.right.min + extra * (1 - share)),
+  };
+}
+
+/** The drag handle on a panel's inner edge: drag, arrow keys (Shift for bigger steps), double-click to reset. */
+function PanelResizeHandle({ side, label, active, onPointerDown, onPointerMove, onPointerUp, onKeyStep, onReset, value }: {
+  side: PanelSide;
+  label: string;
+  active: boolean;
+  value: number;
+  onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onKeyStep: (delta: number) => void;
+  onReset: () => void;
+}) {
+  const { min, max } = PANEL_LIMITS[side];
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      tabIndex={0}
+      title="Drag to resize. Double-click to reset."
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onDoubleClick={onReset}
+      onKeyDown={e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        e.stopPropagation();
+        const step = e.shiftKey ? 48 : 16;
+        // Arrow toward the canvas widens the panel.
+        const towardCanvas = side === 'left' ? e.key === 'ArrowRight' : e.key === 'ArrowLeft';
+        onKeyStep(towardCanvas ? step : -step);
+      }}
+      className={`group/resize absolute inset-y-0 z-20 hidden w-3 cursor-col-resize touch-none outline-none lg:block ${
+        side === 'left' ? '-right-1.5' : '-left-1.5'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 rounded-full transition-colors duration-150 ${
+          active ? 'bg-primary' : 'bg-transparent group-hover/resize:bg-primary/50 group-focus-visible/resize:bg-primary'
+        }`}
+      />
+      <span
+        aria-hidden="true"
+        className={`absolute left-1/2 top-1/2 flex h-8 w-1.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-surface shadow-sm transition-opacity duration-150 ${
+          active ? 'opacity-100' : 'opacity-0 group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100'
+        }`}
+      />
+    </div>
+  );
+}
+
 const EDITOR_SHORTCUTS: Array<[string[], string]> = [
   [['↑', '↓'], 'Select the block above or below'],
   [['Alt', '↑', '↓'], 'Move the selected block up or down'],
@@ -281,6 +374,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [senderName, setSenderName] = useState<string | null>(null);
   // Left panel: the email's blocks in order (Layers) or the palette to add one (Add block).
   const [leftTab, setLeftTab] = useState<'layers' | 'add'>('layers');
+  // Side panel widths: what the user chose (remembered in this browser) and the window width they're fitted to.
+  const [panelWidths, setPanelWidths] = useState<Record<PanelSide, number>>({ left: PANEL_LIMITS.left.def, right: PANEL_LIMITS.right.def });
+  const [viewportWidth, setViewportWidth] = useState(1440);
+  const [resizingPanel, setResizingPanel] = useState<PanelSide | null>(null);
+  const panelDragRef = useRef<{ side: PanelSide; startX: number; startWidth: number } | null>(null);
+  const panelWidthsLoadedRef = useRef(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const canvasRef = useRef<HTMLElement | null>(null);
   // Set when a selection comes from outside the canvas (Layers, a shortcut, a new block) so the canvas scrolls to it.
@@ -1394,6 +1493,64 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const regenerateLocked = isFreePlan && trialStatus!.creditsRemaining < 1;
   const testSendLocked = isFreePlan && trialStatus!.testSendCreditsRemaining < 1;
 
+  // Remembered panel widths, and the window width they're fitted to.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PANEL_WIDTHS_KEY) ?? 'null');
+      if (saved && typeof saved.left === 'number' && typeof saved.right === 'number') {
+        setPanelWidths({ left: clampPanel('left', saved.left), right: clampPanel('right', saved.right) });
+      }
+    } catch { /* storage unavailable: keep the defaults */ }
+    panelWidthsLoadedRef.current = true;
+    const onResize = () => setViewportWidth(window.innerWidth);
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!panelWidthsLoadedRef.current || resizingPanel) return;
+    try { localStorage.setItem(PANEL_WIDTHS_KEY, JSON.stringify(panelWidths)); } catch { /* not critical */ }
+  }, [panelWidths, resizingPanel]);
+
+  const shownPanelWidths = effectivePanelWidths(panelWidths, viewportWidth);
+
+  /** Set one panel's width, keeping it within its limits and leaving the canvas room next to the other panel. */
+  const setPanelWidth = (side: PanelSide, w: number) => {
+    const other: PanelSide = side === 'left' ? 'right' : 'left';
+    const room = viewportWidth - MIN_CANVAS_WIDTH - shownPanelWidths[other];
+    const next = clampPanel(side, Math.min(w, Math.max(PANEL_LIMITS[side].min, room)));
+    setPanelWidths(prev => (prev[side] === next && prev[other] === shownPanelWidths[other] ? prev : { ...prev, [other]: shownPanelWidths[other], [side]: next }));
+  };
+
+  const panelHandleProps = (side: PanelSide) => ({
+    side,
+    value: shownPanelWidths[side],
+    active: resizingPanel === side,
+    label: side === 'left' ? 'Resize the blocks panel' : 'Resize the settings panel',
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      panelDragRef.current = { side, startX: e.clientX, startWidth: shownPanelWidths[side] };
+      setResizingPanel(side);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = panelDragRef.current;
+      if (!drag || drag.side !== side) return;
+      const dx = e.clientX - drag.startX;
+      setPanelWidth(side, side === 'left' ? drag.startWidth + dx : drag.startWidth - dx);
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!panelDragRef.current) return;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+      panelDragRef.current = null;
+      setResizingPanel(null);
+    },
+    onKeyStep: (delta: number) => setPanelWidth(side, shownPanelWidths[side] + delta),
+    onReset: () => setPanelWidth(side, PANEL_LIMITS[side].def),
+  });
+
   if (loading) {
     return (
       <div className="flex min-h-screen flex-col bg-black lg:h-dvh lg:overflow-hidden" aria-busy="true" aria-label="Loading the editor">
@@ -1409,14 +1566,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           </div>
         </div>
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          <div className="space-y-2 border-b border-white/10 bg-surface p-3 lg:w-[272px] lg:border-b-0 lg:border-r">
+          <div className="space-y-2 border-b border-white/10 bg-surface p-3 lg:w-[var(--em-left-w)] lg:border-b-0 lg:border-r" style={{ '--em-left-w': `${shownPanelWidths.left}px` } as React.CSSProperties}>
             <Skeleton className="mb-3 h-8 w-full" />
             {Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
           </div>
           <div className="flex-1 bg-surface-raised p-8">
             <Skeleton className="mx-auto h-[600px] w-full max-w-[720px] rounded-xl" />
           </div>
-          <div className="hidden space-y-3 border-l border-white/10 bg-surface p-4 lg:block lg:w-[340px]">
+          <div className="hidden space-y-3 border-l border-white/10 bg-surface p-4 lg:block lg:w-[var(--em-right-w)]" style={{ '--em-right-w': `${shownPanelWidths.right}px` } as React.CSSProperties}>
             <Skeleton className="h-5 w-32" />
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />
@@ -1481,7 +1638,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-black text-white lg:h-dvh lg:overflow-hidden">
+    <div
+      className={`flex min-h-screen flex-col bg-black text-white lg:h-dvh lg:overflow-hidden ${resizingPanel ? 'cursor-col-resize select-none' : ''}`}
+      style={{ '--em-left-w': `${shownPanelWidths.left}px`, '--em-right-w': `${shownPanelWidths.right}px` } as React.CSSProperties}
+    >
       {/* Top bar: back, name and save state | desktop or mobile | undo, redo, AI, more and the one main action.
           Edits save themselves, so there is no Save button. */}
       <header className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b border-white/10 bg-surface px-2 sm:px-3">
@@ -1644,7 +1804,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
 
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* LEFT: layers (the email's blocks, in order) and the block palette */}
-        <aside className="flex shrink-0 flex-col border-b border-white/10 bg-surface max-lg:max-h-[45vh] lg:w-[272px] lg:border-b-0 lg:border-r">
+        <aside className={`relative flex shrink-0 flex-col border-b border-white/10 bg-surface max-lg:max-h-[45vh] lg:w-[var(--em-left-w)] lg:border-b-0 lg:border-r ${resizingPanel ? '' : 'lg:transition-[width] lg:duration-200'}`}>
+          <PanelResizeHandle {...panelHandleProps('left')} />
           <div className="border-b border-white/10 p-2">
             <Tabs value={leftTab} onValueChange={(v) => setLeftTab(v as 'layers' | 'add')}>
               <TabsList className="grid h-8 w-full grid-cols-2">
@@ -1895,7 +2056,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           ref={canvasRef}
           data-canvas-bg
           onClick={e => { if ((e.target as HTMLElement).closest('[data-canvas-bg]') === e.target) clearSelection(); }}
-          className="relative min-h-[70vh] min-w-0 flex-1 overflow-y-auto bg-surface-raised px-4 py-6 sm:px-8 sm:py-8 lg:min-h-0"
+          className={`relative min-h-[70vh] min-w-0 flex-1 overflow-y-auto bg-surface-raised px-4 py-6 sm:px-8 sm:py-8 lg:min-h-0 ${resizingPanel ? 'pointer-events-none' : ''}`}
           style={{ backgroundImage: 'radial-gradient(circle, color-mix(in oklab, var(--color-white) 13%, transparent) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
         >
           {/* Device toggle for small screens (the top bar has it from md up) */}
@@ -2153,7 +2314,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         </section>
 
         {/* RIGHT: properties for whatever is selected; the email's own settings when nothing is */}
-        <aside className="relative flex shrink-0 flex-col border-t border-white/10 bg-surface lg:w-[340px] lg:border-l lg:border-t-0">
+        <aside className={`relative flex shrink-0 flex-col border-t border-white/10 bg-surface lg:w-[var(--em-right-w)] lg:border-l lg:border-t-0 ${resizingPanel ? '' : 'lg:transition-[width] lg:duration-200'}`}>
+          <PanelResizeHandle {...panelHandleProps('right')} />
           <div className="min-h-0 flex-1 overflow-y-auto">
             {editedEmail && selectedSection !== null && editedEmail.sections[selectedSection] ? (() => {
               const i = selectedSection;
