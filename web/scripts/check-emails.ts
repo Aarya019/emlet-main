@@ -16,7 +16,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { GeneratedEmail, EmailSection } from '../src/lib/ai/claude';
 import type { BrandProfile, DesignStyle } from '../src/lib/db/types';
-import { generateEmailHtml } from '../src/lib/email/renderer';
+import { generateEmailHtml, styleConfigs } from '../src/lib/email/renderer';
+import { applyLayout } from '../src/lib/ai/email-layouts';
+import { buildEmailPalette } from '../src/lib/colors/palette';
 import { checkEmailHtml } from '../src/lib/tools/html-checker';
 import { findSeeThroughColors } from '../src/lib/email/solid-colors';
 import { getAllTemplatesMeta, loadTemplate } from '../src/lib/content/templates-registry';
@@ -82,6 +84,24 @@ function allBlocks(): GeneratedEmail {
       s({ type: 'social-links', socialLinks: [{ platform: 'instagram', url: 'https://instagram.com/x' }, { platform: 'facebook', url: 'https://facebook.com/x' }] }),
       s({ type: 'html', html: '<p>Custom</p>' }),
       s({ type: 'footer', text: 'You get this because you shop with us.', address: '1 High St, Town', unsubscribeUrl: '{{unsubscribe}}' }),
+    ],
+  };
+}
+
+/** What the AI returns for a shop's new-arrivals email (written by hand), before applyLayout tidies it. */
+function shopEmail(): GeneratedEmail & { layout: string } {
+  return {
+    subject: 'New linen aprons',
+    previewText: 'Three colours, made in small batches',
+    emailType: 'promotional',
+    layout: 'shop-new-arrivals',
+    sections: [
+      { type: 'header', tagline: 'Kitchen goods' },
+      { type: 'hero', heading: 'New linen aprons are here', subheading: 'Three colours, from $28.', imageUrl: IMG, imageAlt: 'Aprons', buttonText: 'Shop new arrivals', buttonUrl: 'https://example.com', backgroundGradient: 'linear-gradient(135deg, #111 0%, #222 100%)' },
+      { type: 'product', heading: 'Just in', products: [1, 2, 3].map((n) => ({ name: `Apron ${n}`, price: '$28.00', imageUrl: IMG, url: 'https://example.com' })) },
+      { type: 'stats', stats: [{ value: '10K+', label: 'Happy customers' }] },
+      { type: 'cta', heading: 'Find your colour', text: 'Free shipping over $50.', buttonText: 'Shop all', buttonUrl: 'https://example.com', backgroundColor: '#101010' },
+      { type: 'footer', text: 'You get this because you signed up at Corner Shop.', address: '1 High St, Town' },
     ],
   };
 }
@@ -192,6 +212,11 @@ async function main() {
 
   const emails: Array<{ label: string; email: GeneratedEmail; style: DesignStyle; brand: BrandProfile }> = [];
   for (const style of STYLES) emails.push({ label: `all-blocks/${style}`, email: allBlocks(), style, brand });
+  const palette = buildEmailPalette(brand.primary_color, brand.background_color, brand.secondary_color);
+  for (const style of STYLES) {
+    const page = { color: styleConfigs[style].bodyBg, text: styleConfigs[style].bodyColor, dark: style === 'cyberpunk' };
+    emails.push({ label: `ai-shop/${style}`, email: applyLayout(shopEmail(), 'shop', palette, page), style, brand });
+  }
   for (const meta of await getAllTemplatesMeta()) {
     const tpl = await loadTemplate(meta.slug);
     if (!tpl) continue;

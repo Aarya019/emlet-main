@@ -288,11 +288,9 @@ export function applyLayout(
   email: GeneratedEmail & { layout?: string },
   type: BusinessType,
   palette: EmailColorPalette,
-  opts: { designStyle: string; brandBackground: string | null },
+  /** The page colour (the brand's background, else the design style's) and the text colour that goes on it. */
+  page: { color: string; text: string; dark: boolean },
 ): GeneratedEmail {
-  const { designStyle, brandBackground } = opts;
-  // Cyberpunk is the one dark style: its page is dark and its text light, so a light tint box would hide the text.
-  const darkStyle = designStyle === 'cyberpunk';
   const { layout: layoutId, ...rest } = email;
   const layout = LAYOUTS[type].find((l) => l.id === layoutId);
   const hidden = HIDDEN_BLOCKS[type];
@@ -325,12 +323,15 @@ export function applyLayout(
       out.textColor = palette.onDark;
       delete out.buttonColor;
     } else {
-      // The page colour: the brand's background when it has one, otherwise the design style's own (left unset).
-      if (bg === 'surfaceAlt' && !darkStyle) out.backgroundColor = palette.surfaceAlt;
-      else if (brandBackground && !darkStyle) out.backgroundColor = brandBackground;
-      else delete out.backgroundColor;
+      // Set explicitly: a hero or CTA with no colour falls back to a dark or brand-coloured band in the renderer.
+      // On a dark style (cyberpunk) a light tint would hide its light text, so it stays on the page colour.
+      out.backgroundColor = bg === 'surfaceAlt' && !page.dark ? palette.surfaceAlt : page.color;
       delete out.textColor;
       delete out.buttonColor;
+      if (s.type === 'hero' || s.type === 'cta') {
+        out.textColor = page.text;
+        out.buttonColor = palette.primary;
+      }
     }
     return out;
   });

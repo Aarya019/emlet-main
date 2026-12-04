@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { BrandProfile } from '@/lib/db/types';
 import { buildEmailPalette } from '@/lib/colors/palette';
 import { applyLayout, detectBusinessType, layoutPrompt, type BusinessType } from './email-layouts';
+import { styleConfigs } from '@/lib/email/renderer';
 
 // Shared Anthropic client — reused by analyze-brand/route.ts too.
 // Resolves ANTHROPIC_API_KEY from the environment automatically.
@@ -394,8 +395,14 @@ Remember to:
     brandProfile?.background_color ?? null,
     brandProfile?.secondary_color ?? null,
   );
-  const finish = (email: GeneratedEmail) =>
-    applyLayout(email, businessType, palette, { designStyle, brandBackground: brandProfile?.background_color ?? null });
+  const style = styleConfigs[designStyle] ?? styleConfigs.minimalist;
+  const darkStyle = designStyle === 'cyberpunk';
+  const page = {
+    color: (!darkStyle && brandProfile?.background_color) || style.bodyBg,
+    text: style.bodyColor,
+    dark: darkStyle,
+  };
+  const finish = (email: GeneratedEmail) => applyLayout(email, businessType, palette, page);
 
   // Try primary model with up to 2 attempts (exponential backoff on 429/5xx/overloaded)
   for (let attempt = 0; attempt < 2; attempt++) {
