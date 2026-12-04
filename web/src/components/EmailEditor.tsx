@@ -111,7 +111,7 @@ const newPollId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
 type InboxSim = 'design' | 'dark' | 'outlook' | 'gmail';
 const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
   { value: 'design', label: 'Design', note: '' },
-  { value: 'dark', label: 'Dark mode', note: 'Simulates apps that fully invert colours in dark mode (like Gmail on iPhone and Outlook on Windows). Photos and logos keep their colours, so a dark logo on a transparent background may vanish.' },
+  { value: 'dark', label: 'Dark mode', note: 'Simulates apps that fully invert colours in dark mode, like Outlook on Windows. Your email asks to stay light, which Gmail\u2019s apps and Apple Mail respect, so this is the worst case. Photos keep their colours, and your logo keeps the colour behind it, though Outlook on Windows can still darken that. A logo with a thin white outline is safest.' },
   { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners, no shadows, gradients or background photos, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts. It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
   { value: 'gmail', label: 'Gmail', note: 'Approximates Gmail: web fonts fall back to Arial or Georgia, and anything past Gmail\u2019s 102KB limit is cut off behind \u201cMessage clipped\u201d.' },
 ];

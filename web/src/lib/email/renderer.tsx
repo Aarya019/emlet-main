@@ -938,6 +938,28 @@ function bgFillStyle(section: EmailSection, borderRadius?: string): React.CSSPro
   return {};
 }
 
+/**
+ * The solid colour behind a header or footer logo, used as the logo's own backing, or null when the
+ * section has a gradient (a flat box would show on it).
+ *
+ * Mail apps that force dark mode (Gmail's apps, Outlook) invert background and text colours but leave images
+ * alone, so a dark logo on a transparent background ends up dark on dark and vanishes. Giving the logo its
+ * section's colour as both a background colour and a one-colour gradient keeps the logo on the colour it was
+ * designed against: Gmail doesn't invert background images, and Outlook.com is told to keep the colour by the
+ * [data-ogsb] rule in the head. In light mode it's the same colour as behind it, so nothing changes.
+ */
+function logoBackingColor(section: EmailSection, config: StyleConfig): string | null {
+  if (section.backgroundGradient) return null;
+  const bg = /^#[0-9a-f]{6}$/i.test(section.backgroundColor ?? '') ? section.backgroundColor! : config.bodyBg;
+  return /^#[0-9a-f]{6}$/i.test(bg) ? bg.toLowerCase() : null;
+}
+
+function logoBackingStyle(color: string | null): React.CSSProperties {
+  return color ? { backgroundColor: color, backgroundImage: `linear-gradient(${color},${color})` } : {};
+}
+
+const logoClass = (color: string | null) => (color ? `em-logo em-logo-bg-${color.slice(1)}` : 'em-logo');
+
 function renderHero(section: EmailSection, config: StyleConfig, primaryColor: string, palette: EmailColorPalette, si = 0, preview = false): React.ReactElement {
   const hasBgImage = !!section.backgroundImageUrl;
   // True when nothing at all was set — the structural fallback path, which now
@@ -2057,8 +2079,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           src: section.logoUrl,
           alt: section.logoAlt || '',
           height: String(section.logoHeight ?? 28),
-          className: 'em-logo',
-          style: { height: `${section.logoHeight ?? 28}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '120px', width: 'auto', margin: '0 auto 14px auto', display: 'block', opacity: '0.7' }
+          className: logoClass(logoBackingColor(section, config)),
+          style: { height: `${section.logoHeight ?? 28}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '120px', width: 'auto', margin: '0 auto 14px auto', display: 'block', opacity: '0.7', ...logoBackingStyle(logoBackingColor(section, config)) }
         }))
       : null,
     React.createElement(Text, {
@@ -2143,8 +2165,8 @@ function renderHeader(section: EmailSection, config: StyleConfig, primaryColor: 
               src: section.logoUrl,
               alt: section.logoAlt || 'Logo',
               height: String(section.logoHeight ?? 40),
-              className: 'em-logo',
-              style: { height: `${section.logoHeight ?? 40}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '160px', width: 'auto', display: 'block' }
+              className: logoClass(logoBackingColor(section, config)),
+              style: { height: `${section.logoHeight ?? 40}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '160px', width: 'auto', display: 'block', ...logoBackingStyle(logoBackingColor(section, config)) }
             }))
           : React.createElement(Text, {
               style: {
@@ -3265,6 +3287,14 @@ export async function generateEmailHtml(
   // no UA checks — so email clients can fetch the actual font files directly.
   const fontFaceCSS = await resolveFontFaceCSS(config.googleFontsUrl);
 
+  // Outlook.com's dark mode marks the email with data-ogsb; these rules keep each logo's backing colour.
+  const logoKeepCSS = [...new Set(processedSections
+    .filter(sec => (sec.type === 'header' || sec.type === 'footer') && sec.logoUrl)
+    .map(sec => logoBackingColor(sec, config))
+    .filter((c): c is string => !!c))]
+    .map(c => `[data-ogsb] .em-logo-bg-${c.slice(1)}{background-color:${c}!important}`)
+    .join('');
+
   // Build full email element
   const emailElement = React.createElement(
     Html, { lang: 'en' },
@@ -3273,13 +3303,16 @@ export async function generateEmailHtml(
         name: 'viewport',
         content: 'width=device-width, initial-scale=1.0',
       }),
-      // Declares this email as light-only so dark-mode clients (Apple Mail, Outlook.com)
-      // render our chosen colors as-is instead of auto-inverting them.
-      React.createElement('meta', { name: 'color-scheme', content: 'light' }),
-      React.createElement('meta', { name: 'supported-color-schemes', content: 'light' }),
+      // Declares this email as light-only so dark-mode apps show our chosen colours instead of
+      // inverting them. "light only" (not just "light") is the value Gmail's iPhone and Android apps
+      // honour; Apple Mail reads it too. Outlook and Yahoo ignore it (see the logo backing above).
+      React.createElement('meta', { name: 'color-scheme', content: 'light only' }),
+      React.createElement('meta', { name: 'supported-color-schemes', content: 'light only' }),
       // All fonts are system fonts — no external loading needed, renders correctly on every client
       React.createElement('style', null,
         fontFaceCSS + '\n' +
+        ':root{color-scheme:light only;supported-color-schemes:light only}' +
+        logoKeepCSS +
         '@media only screen and (max-width:620px){' +
         '.em-wrap{width:100%!important;border-left:none!important;border-right:none!important;border-radius:0!important;box-sizing:border-box!important}' +
         '.em-wrap-pad{padding-left:16px!important;padding-right:16px!important}' +
