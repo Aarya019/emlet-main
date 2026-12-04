@@ -114,7 +114,7 @@ export default function ElementToolbar({
   const showBorder = isButton || isBox || isImage;
 
   return (
-    <div className="sticky top-0 z-20 mb-4 rounded-lg border border-primary-bright/30 bg-surface/95 backdrop-blur p-3 shadow-xl">
+    <div className="rounded-lg border border-primary-bright/30 bg-primary-bright/[0.03] p-3">
       <div className="flex items-center justify-between gap-3 mb-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0" />
