@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Geist_Mono, Inter } from "next/font/google";
+import { DM_Sans, Geist_Mono, Space_Grotesk } from "next/font/google";
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import AuthErrorRedirect from '@/components/AuthErrorRedirect';
@@ -8,15 +8,15 @@ import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import RouteTheme from '@/components/RouteTheme';
 import "./globals.css";
 
-// App type: Bricolage Grotesque for headings and titles, Inter for everything else (aarya's pick, Dec 4).
+// App type: Space Grotesk for headings and titles, DM Sans for everything else (aarya's pick, Dec 4).
 // Emails and users' brand fonts are separate and unaffected.
-const inter = Inter({
-  variable: "--font-inter",
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
   subsets: ["latin"],
 });
 
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
   subsets: ["latin"],
 });
 
@@ -76,7 +76,7 @@ export default function RootLayout({
     // The script picks each page's theme before first paint; light is the CSS default, so no attribute is written here.
     // The font variables live on <html> because globals.css maps --font-sans and --font-heading on :root (which is <html>).
     // On <body> they were out of reach there, so the browser fell back to a system font.
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${bricolage.variable} ${geistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${dmSans.variable} ${spaceGrotesk.variable} ${geistMono.variable}`}>
       <head>
         {/* Applies the saved theme (light by default) before first paint, so there is no flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
