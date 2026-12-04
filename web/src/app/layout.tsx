@@ -4,7 +4,8 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import AuthErrorRedirect from '@/components/AuthErrorRedirect';
 import ConsentManager from '@/components/ConsentManager';
-import { DEFAULT_THEME, THEME_INIT_SCRIPT } from '@/lib/theme';
+import { THEME_INIT_SCRIPT } from '@/lib/theme';
+import RouteTheme from '@/components/RouteTheme';
 import "./globals.css";
 
 const geistSans = Geist({
@@ -65,8 +66,8 @@ export default function RootLayout({
 }>) {
   return (
     // suppressHydrationWarning: the theme script below sets data-theme on <html> before React hydrates it.
-    // data-theme is only written here for a dark default, so the very first HTML is already dark; light is the CSS default.
-    <html lang="en" data-theme={DEFAULT_THEME === 'dark' ? 'dark' : undefined} suppressHydrationWarning>
+    // The script picks each page's theme before first paint; light is the CSS default, so no attribute is written here.
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Applies the saved theme (light by default) before first paint, so there is no flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
@@ -80,6 +81,7 @@ export default function RootLayout({
       >
         {children}
         <AuthErrorRedirect />
+        <RouteTheme />
         {/* Google Analytics + the attribution cookie, behind cookie consent where the law requires it. */}
         <ConsentManager />
         <Analytics />

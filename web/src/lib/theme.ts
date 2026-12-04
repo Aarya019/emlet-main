@@ -20,7 +20,18 @@ export const THEME_STORAGE_KEY = 'emlet_theme';
  */
 export const THEME_INIT_SCRIPT = THEME_SWITCHING_ENABLED
   ? `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}catch(e){}})()`
-  : `document.documentElement.setAttribute('data-theme',/^\\/dashboard\\/email\\/[^/]+\\/?$/.test(location.pathname)?'light':'dark')`;
+  : `document.documentElement.setAttribute('data-theme',(/^\\/dashboard(\\/|$)/.test(location.pathname)&&!/^\\/dashboard\\/email\\/[^/]+\\/?$/.test(location.pathname))?'dark':'light')`;
+
+/**
+ * While switching is off, each page has a fixed theme: the dashboard is dark, and everything else (the
+ * homepage, marketing and sign-in pages, and the email editor) is light. The init script above applies this
+ * before first paint; RouteTheme applies it again on client-side navigation.
+ */
+export function pinnedThemeFor(pathname: string): Theme {
+  const inDashboard = /^\/dashboard(\/|$)/.test(pathname);
+  const inEditor = /^\/dashboard\/email\/[^/]+\/?$/.test(pathname);
+  return inDashboard && !inEditor ? 'dark' : 'light';
+}
 
 /**
  * The email editor (/dashboard/email/[id]) is always light, whatever the rest of the site uses: the init script
