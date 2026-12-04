@@ -5,8 +5,7 @@ import {
   Head,
   Body,
   Preview,
-  Container,
-  Section,
+  Section as REmailSection,
   Row,
   Column,
   Heading,
@@ -37,6 +36,63 @@ import {
 } from '@/lib/email/overrides';
 import { addOutlookShell, gradientWithFallback, solidFromGradient } from '@/lib/email/outlook';
 import { contrastRatio, mutedTextOn } from '@/lib/colors/contrast';
+
+// ─────────────────────────────────────────────
+// Outlook-safe Section and Container
+// ─────────────────────────────────────────────
+
+const PADDING_KEYS = ['padding', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const;
+
+/** Splits a style into what stays on the <table> and the padding, which Outlook for Windows only draws on a cell. */
+function splitPadding(style: React.CSSProperties | undefined): { table: React.CSSProperties; cell: React.CSSProperties } {
+  const table: Record<string, unknown> = { ...(style ?? {}) };
+  const cell: Record<string, unknown> = {};
+  for (const key of PADDING_KEYS) {
+    if (key in table) {
+      cell[key] = table[key];
+      delete table[key];
+    }
+  }
+  return { table: table as React.CSSProperties, cell: cell as React.CSSProperties };
+}
+
+type SectionProps = React.ComponentPropsWithoutRef<'table'>;
+
+/**
+ * React Email's Section (table > tbody > tr > td), with any padding moved from the table onto its cell.
+ * Outlook for Windows ignores padding on a table, so sections lost their spacing and text ran to the edge.
+ * The nesting is the same; the section's class goes on the cell with the padding, so the mobile rule
+ * (.em-section) still trims the side padding there.
+ */
+function Section({ children, style, className, ...props }: SectionProps) {
+  const { table, cell } = splitPadding(style);
+  if (Object.keys(cell).length === 0) {
+    return React.createElement(REmailSection, { ...props, className, style }, children);
+  }
+  return React.createElement('table', {
+    align: 'center', width: '100%', border: 0, cellPadding: '0', cellSpacing: '0', role: 'presentation',
+    ...props, style: table,
+  },
+    React.createElement('tbody', null,
+      React.createElement('tr', null,
+        React.createElement('td', { className, style: cell }, children))));
+}
+
+/**
+ * React Email's Container (max-width table > tbody > tr > td), with the frame's padding on the cell for
+ * the same reason as Section. The table keeps class em-wrap (the Outlook shell looks for it); the cell gets
+ * em-wrap-pad, which the mobile rule narrows.
+ */
+function Container({ children, style, className, ...props }: SectionProps) {
+  const { table, cell } = splitPadding(style);
+  return React.createElement('table', {
+    align: 'center', width: '100%', ...props, border: 0, cellPadding: '0', cellSpacing: '0', role: 'presentation',
+    className, style: { maxWidth: '37.5em', ...table },
+  },
+    React.createElement('tbody', null,
+      React.createElement('tr', { style: { width: '100%' } },
+        React.createElement('td', { className: Object.keys(cell).length ? 'em-wrap-pad' : undefined, style: Object.keys(cell).length ? cell : undefined }, children))));
+}
 import { solidifyColors } from './solid-colors';
 
 // ─────────────────────────────────────────────
@@ -3224,7 +3280,8 @@ export async function generateEmailHtml(
       React.createElement('style', null,
         fontFaceCSS + '\n' +
         '@media only screen and (max-width:620px){' +
-        '.em-wrap{width:100%!important;padding:0 16px!important;border-left:none!important;border-right:none!important;border-radius:0!important;box-sizing:border-box!important}' +
+        '.em-wrap{width:100%!important;border-left:none!important;border-right:none!important;border-radius:0!important;box-sizing:border-box!important}' +
+        '.em-wrap-pad{padding-left:16px!important;padding-right:16px!important}' +
         '.em-col{display:block!important;width:100%!important;max-width:100%!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box!important;margin-bottom:12px!important}' +
         '.em-section{padding-left:16px!important;padding-right:16px!important}' +
         'h1{font-size:28px!important;line-height:1.2!important}' +
