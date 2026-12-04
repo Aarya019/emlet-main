@@ -83,6 +83,12 @@ type PreviewWindow = Window & {
 };
 
 /** Where the selected block sits inside the desktop preview, for the floating block toolbar. */
+/** What a drag onto the email canvas carries. */
+type CanvasDragPayload =
+  | { kind: 'new'; type: EmailSection['type'] }
+  | { kind: 'saved'; saved: SavedBlock }
+  | { kind: 'move'; from: number };
+
 type SelectionRect = { index: number; top: number; left: number; width: number; height: number; frameWidth: number };
 
 /** Blocks the per-block AI rewrite doesn't apply to. */
@@ -583,6 +589,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const latestHtmlRef = useRef<string | null>(null);
   const lastHeadRef = useRef<string>('');
   const [selRect, setSelRect] = useState<SelectionRect | null>(null);
+  // Drag and drop onto the canvas: what's being dragged (a new block, a saved block or a block being moved),
+  // and where it would land. The drop layer only exists while something is being dragged.
+  const dragPayloadRef = useRef<CanvasDragPayload | null>(null);
+  const [canvasDrag, setCanvasDrag] = useState<{ label: string; move: boolean } | null>(null);
+  const [dropAt, setDropAt] = useState<{ index: number; top: number } | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const previewDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewAbortRef = useRef<AbortController | null>(null);
@@ -1355,12 +1366,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }, []);
 
   // A new block goes below the selected one (or at the end) and is selected, so its settings open on the right.
-  const addSection = useCallback((type: EmailSection['type']) => {
+  const addSection = useCallback((type: EmailSection['type'], index?: number) => {
     const newSection: EmailSection = structuredClone({ type, ...DEFAULT_SECTION[type] }) as EmailSection;
     if (type === 'poll') Object.assign(newSection, { pollId: newPollId(), pollEmailId: emailId });
     const sel = selectedSectionRef.current;
     const count = editedEmailRef.current?.sections.length ?? 0;
-    const at = sel !== null && sel < count ? sel + 1 : count;
+    const at = index !== undefined ? Math.max(0, Math.min(index, count)) : sel !== null && sel < count ? sel + 1 : count;
     insertSectionAt(at, newSection);
     revealSelectionRef.current = true;
     setSelectedSection(at);
@@ -1381,17 +1392,117 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     return () => { cancelled = true; };
   }, []);
 
-  const insertSavedBlock = useCallback((saved: SavedBlock) => {
+  const insertSavedBlock = useCallback((saved: SavedBlock, index?: number) => {
     const copy = JSON.parse(JSON.stringify(saved.block)) as EmailSection;
     if (copy.type === 'poll') Object.assign(copy, { pollId: newPollId(), pollEmailId: emailId });
     const sel = selectedSectionRef.current;
     const count = editedEmailRef.current?.sections.length ?? 0;
-    const at = sel !== null && sel < count ? sel + 1 : count;
+    const at = index !== undefined ? Math.max(0, Math.min(index, count)) : sel !== null && sel < count ? sel + 1 : count;
     insertSectionAt(at, copy);
     revealSelectionRef.current = true;
     setSelectedSection(at);
     setAiOpenSection(null);
   }, [insertSectionAt, emailId]);
+
+  // ── Drag and drop onto the canvas ──
+  // The preview is an iframe, which swallows drag events, so while something is being dragged a clear layer
+  // covers it. That layer works out which gap between blocks the pointer is nearest and draws a line there.
+  const startCanvasDrag = useCallback((e: React.DragEvent, payload: CanvasDragPayload, label: string) => {
+    dragPayloadRef.current = payload;
+    e.dataTransfer.effectAllowed = payload.kind === 'move' ? 'move' : 'copy';
+    e.dataTransfer.setData('text/plain', label);
+    // Shown on the next frame: changing the page inside dragstart can cancel the drag in some browsers.
+    requestAnimationFrame(() => {
+      if (dragPayloadRef.current === payload) setCanvasDrag({ label, move: payload.kind === 'move' });
+    });
+  }, []);
+
+  const endCanvasDrag = useCallback(() => {
+    dragPayloadRef.current = null;
+    setCanvasDrag(null);
+    setDropAt(null);
+  }, []);
+
+  // A drop anywhere, or a drag cancelled with Esc, always clears the layer (the dragged button may be gone by then).
+  useEffect(() => {
+    if (!canvasDrag) return;
+    window.addEventListener('dragend', endCanvasDrag);
+    window.addEventListener('drop', endCanvasDrag);
+    return () => {
+      window.removeEventListener('dragend', endCanvasDrag);
+      window.removeEventListener('drop', endCanvasDrag);
+    };
+  }, [canvasDrag, endCanvasDrag]);
+
+  /** The gap nearest the pointer: the index a block dropped there would get, and where to draw the line (preview px). */
+  const measureDrop = useCallback((clientY: number, layer: HTMLElement): { index: number; top: number } | null => {
+    const iframe = iframeRef.current;
+    const doc = iframe?.contentDocument;
+    const win = iframe?.contentWindow;
+    if (!iframe || !doc || !win) return null;
+    const rect = layer.getBoundingClientRect();
+    // The canvas can be zoomed; the preview measures in its own pixels.
+    const scale = win.innerHeight > 0 && rect.height > 0 ? rect.height / win.innerHeight : 1;
+    const y = (clientY - rect.top) / scale;
+    const count = editedEmailRef.current?.sections.length ?? 0;
+    let lastBottom: number | null = null;
+    for (let i = 0; i < count; i++) {
+      const el = doc.querySelector(`[data-em-root="${i}"]`);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (y < r.top + r.height / 2) return { index: i, top: r.top };
+      lastBottom = r.bottom;
+    }
+    return { index: count, top: lastBottom ?? 24 };
+  }, []);
+
+  const overCanvas = useCallback((e: React.DragEvent<HTMLElement>) => {
+    if (!dragPayloadRef.current) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = dragPayloadRef.current.kind === 'move' ? 'move' : 'copy';
+    const next = measureDrop(e.clientY, e.currentTarget);
+    setDropAt(prev => (prev && next && prev.index === next.index && prev.top === next.top ? prev : next));
+  }, [measureDrop]);
+
+  /** Puts the dragged block at `index`: a new block, a copy of a saved one, or the moved block. */
+  const dropBlockAt = useCallback((index: number) => {
+    const payload = dragPayloadRef.current;
+    endCanvasDrag();
+    if (!payload) return;
+    if (payload.kind === 'new') addSection(payload.type, index);
+    else if (payload.kind === 'saved') insertSavedBlock(payload.saved, index);
+    else {
+      const to = index > payload.from ? index - 1 : index;
+      if (to !== payload.from) reorderSections(payload.from, to);
+    }
+  }, [endCanvasDrag, addSection, insertSavedBlock, reorderSections]);
+
+  const dropOnCanvas = useCallback((e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    const at = measureDrop(e.clientY, e.currentTarget);
+    if (at) dropBlockAt(at.index);
+    else endCanvasDrag();
+  }, [measureDrop, dropBlockAt, endCanvasDrag]);
+
+  /** The clear layer over the preview while a block is dragged, with the line showing where it will land. */
+  const renderDropLayer = () => canvasDrag && (
+    <div
+      className="absolute inset-0 z-20"
+      onDragOver={overCanvas}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }}
+      onDrop={dropOnCanvas}
+      aria-hidden
+    >
+      <div className="pointer-events-none absolute inset-0 rounded-sm bg-primary/[0.03] ring-2 ring-inset ring-primary/25" />
+      {dropAt && (
+        <div className="pointer-events-none absolute inset-x-3 h-[3px] -translate-y-1/2 rounded-full bg-primary shadow-[0_0_0_3px_rgb(255_255_255/0.6)]" style={{ top: dropAt.top }}>
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-on-primary shadow-sm">
+            {canvasDrag.move ? 'Move here' : `Drop ${canvasDrag.label.toLowerCase()} here`}
+          </span>
+        </div>
+      )}
+    </div>
+  );
 
   const saveBlock = async () => {
     if (!saveBlockDraft || !editedEmail) return;
@@ -2268,8 +2379,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
               <div className="animate-in fade-in-0 duration-200">
                 <p className="px-1 pb-2 text-[11px] text-muted-foreground">
                   {selectedSection !== null && editedEmail?.sections[selectedSection]
-                    ? `Adds below block ${selectedSection + 1}`
-                    : 'Adds at the end of the email'}
+                    ? `Click to add below block ${selectedSection + 1}, or drag onto the email`
+                    : 'Click to add at the end, or drag onto the email'}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {BLOCK_TYPES.map(({ type, label, description, icon }) => (
@@ -2277,9 +2388,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       key={type}
                       type="button"
                       onClick={() => addSection(type)}
+                      draggable={!!editedEmail}
+                      onDragStart={e => startCanvasDrag(e, { kind: 'new', type }, label)}
+                      onDragEnd={endCanvasDrag}
                       disabled={!editedEmail}
-                      title={description}
-                      className="group flex flex-col items-center gap-1.5 rounded-lg border border-white/10 bg-surface px-2 py-3 text-center transition-all hover:-translate-y-px hover:border-primary-bright/50 hover:shadow-sm active:translate-y-0 cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                      title={`${description}. Click to add, or drag it onto the email.`}
+                      className="group flex flex-col items-center gap-1.5 rounded-lg border border-white/10 bg-surface px-2 py-3 text-center transition-all hover:-translate-y-px hover:border-primary-bright/50 hover:shadow-sm active:translate-y-0 cursor-grab active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50"
                     >
                       <span className="flex size-8 items-center justify-center rounded-md bg-white/[0.05] text-white/55 transition-colors group-hover:bg-primary-bright/10 group-hover:text-primary">
                         <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
@@ -2303,6 +2417,9 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             <button
                               type="button"
                               onClick={() => insertSavedBlock(saved)}
+                              draggable={!!editedEmail}
+                              onDragStart={e => startCanvasDrag(e, { kind: 'saved', saved }, saved.name)}
+                              onDragEnd={endCanvasDrag}
                               disabled={!editedEmail}
                               title={`Add \u201c${saved.name}\u201d`}
                               className="flex w-full items-center gap-2.5 rounded-md border border-transparent px-2 py-1.5 pr-8 text-left transition-colors hover:border-white/10 hover:bg-white/[0.04] cursor-pointer disabled:opacity-50"
@@ -2505,9 +2622,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           </div>
 
           {editedEmail && editedEmail.sections.length === 0 && (
-            <div data-canvas-bg className="mx-auto mb-6 max-w-[720px] rounded-xl border border-dashed border-white/20 bg-surface/80 px-6 py-10 text-center animate-in fade-in-0 duration-300">
-              <p className="text-sm font-semibold text-white">This email is empty</p>
-              <p className="mt-1 text-xs text-muted-foreground">Pick a block on the left to add it, or ask AI to write the email for you.</p>
+            <div
+              data-canvas-bg
+              onDragOver={e => { if (!dragPayloadRef.current) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
+              onDrop={e => { e.preventDefault(); dropBlockAt(0); }}
+              className={`mx-auto mb-6 max-w-[720px] rounded-xl border border-dashed px-6 py-10 text-center transition-colors animate-in fade-in-0 duration-300 ${canvasDrag ? 'border-primary bg-primary/[0.06]' : 'border-white/20 bg-surface/80'}`}
+            >
+              <p className="text-sm font-semibold text-white">{canvasDrag ? 'Drop it here to start your email' : 'This email is empty'}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Pick a block on the left, or drag one here, or ask AI to write the email for you.</p>
               <div className="mt-4 flex justify-center gap-2">
                 <Button size="sm" onClick={() => setLeftTab('add')}><PlusIcon />Add a block</Button>
                 <Button size="sm" variant="outline" onClick={() => setAiChatOpen(true)}><SparklesIcon className="text-primary" />Edit with AI</Button>
@@ -2554,6 +2676,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             sandbox="allow-same-origin allow-scripts"
                             onLoad={handleIframeLoad}
                           />
+                          {renderDropLayer()}
                           {selRect && editedEmail?.sections[selRect.index] && (() => {
                             const i = selRect.index;
                             const section = editedEmail.sections[i];
@@ -2577,6 +2700,20 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   role="toolbar"
                                   aria-label={`${label} block`}
                                 >
+                                  {editedEmail.sections.length > 1 && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      title="Drag to move"
+                                      aria-label="Drag to move block (or use Move up and Move down)"
+                                      draggable
+                                      onDragStart={e => startCanvasDrag(e, { kind: 'move', from: i }, label)}
+                                      onDragEnd={endCanvasDrag}
+                                      className="cursor-grab active:cursor-grabbing"
+                                    >
+                                      <GripVerticalIcon />
+                                    </Button>
+                                  )}
                                   <Button variant="ghost" size="icon" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
                                     <ArrowUpIcon />
                                   </Button>
@@ -2671,7 +2808,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           </div>
 
                           {/* Scrollable email content */}
-                          <div className="overflow-hidden" style={{ height: '764px' }}>
+                          <div className="relative overflow-hidden" style={{ height: '764px' }}>
                             <iframe
                               ref={iframeRef}
                               srcDoc={frameDoc ?? email.html_code}
@@ -2681,6 +2818,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               sandbox="allow-same-origin allow-scripts"
                               onLoad={handleIframeLoad}
                             />
+                            {renderDropLayer()}
                           </div>
 
                           {/* Home indicator */}

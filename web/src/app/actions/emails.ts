@@ -41,6 +41,8 @@ export async function startBlankEmail(_prev: StartBlankEmailState, formData: For
     previewText: '',
     emailType: 'other',
     sections: [],
+    // A blank email starts plain: no coloured bar across the top. It can be turned back on under the email's frame settings.
+    frame: { accentBar: 'none' },
   }, brand);
   const { html, reactCode } = await generateEmailHtml(email, style, brand);
 
