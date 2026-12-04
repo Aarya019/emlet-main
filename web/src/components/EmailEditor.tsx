@@ -120,6 +120,37 @@ function measureEmailHtml(html: string | null | undefined): { bytes: number; cli
   return { bytes, clipFrom };
 }
 
+/** How close the email is to Gmail's clipping limit. Over the limit, a click shows the Gmail preview with the cut. */
+function GmailSizeMeter({ bytes, onShowClip }: { bytes: number; onShowClip: () => void }) {
+  if (!bytes) return null;
+  const kb = bytes / 1024;
+  const ratio = bytes / GMAIL_CLIP_BYTES;
+  const level = ratio >= 1 ? 'over' : ratio >= 0.8 ? 'near' : 'ok';
+  const barColor = level === 'over' ? 'bg-red-500' : level === 'near' ? 'bg-amber-500' : 'bg-emerald-500';
+  const textColor = level === 'over' ? 'text-red-600' : level === 'near' ? 'text-amber-600' : 'text-white/60';
+  const title = level === 'over'
+    ? 'Gmail will clip this email: the end (often the footer and unsubscribe link) is hidden behind "Message clipped". Remove blocks or images to get under 102KB.'
+    : level === 'near'
+      ? 'Getting close to Gmail\u2019s 102KB limit. Past it, Gmail hides the end of the email.'
+      : 'Well under Gmail\u2019s 102KB clipping limit. Sizes are approximate: your email platform adds a little for tracking.';
+  return (
+    <button
+      type="button"
+      onClick={level === 'over' ? onShowClip : undefined}
+      title={title}
+      aria-label={`Email size about ${Math.round(kb)} KB of Gmail's 102 KB limit`}
+      className={`group/meter flex items-center gap-2 rounded-md border border-white/10 bg-surface px-2.5 py-1.5 text-xs transition-colors ${level === 'over' ? 'cursor-pointer hover:border-red-400' : 'cursor-default'}`}
+    >
+      <span className={`font-medium tabular-nums ${textColor}`}>{kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB</span>
+      <span className="relative h-1.5 w-20 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+        <span className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-out ${barColor}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+      </span>
+      <span className="text-white/45">of 102 KB</span>
+      {level === 'over' && <span className="font-medium text-red-600">Gmail clips this</span>}
+    </button>
+  );
+}
+
 /** Editor side panels: default, narrowest and widest widths in px (desktop only). Users drag the inner edge to resize. */
 const PANEL_LIMITS = {
   left:  { def: 320, min: 240, max: 480 },
@@ -2207,6 +2238,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   ))}
                 </TabsList>
               </Tabs>
+              <GmailSizeMeter bytes={htmlStats.bytes} onShowClip={() => changeInboxSim('gmail')} />
             </div>
             {inboxSim !== 'design' && (
               <p data-canvas-bg className="rounded-lg border border-white/10 bg-surface/90 px-3 py-2 text-xs leading-relaxed text-white/65 animate-in fade-in-0 slide-in-from-top-1 duration-200">
