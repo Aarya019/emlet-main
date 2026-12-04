@@ -9,6 +9,8 @@ interface InteractiveGridProps {
   cellSize?: number;
   /** How long a lit square takes to fade, in milliseconds. */
   fade?: number;
+  /** How strong the resting grid lines are, 0 to 1. */
+  lineOpacity?: number;
 }
 
 type Rgb = [number, number, number];
@@ -35,7 +37,7 @@ const rgba = (c: Rgb, a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${
  * painted, so it stays light on phones. With no pointer (phones, a resting mouse) a slow trail drifts
  * across instead. One still grid for people who ask for reduced motion; it stops while off screen or hidden.
  */
-export function InteractiveGrid({ className, cellSize = 44, fade = 1100 }: InteractiveGridProps) {
+export function InteractiveGrid({ className, cellSize = 44, fade = 1100, lineOpacity = 0.07 }: InteractiveGridProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -67,7 +69,7 @@ export function InteractiveGrid({ className, cellSize = 44, fade = 1100 }: Inter
       if (!g) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, width, height);
-      g.strokeStyle = rgba(ink, 0.07);
+      g.strokeStyle = rgba(ink, lineOpacity);
       g.lineWidth = 1;
       // Centre the grid so the hero sits on whole squares.
       const offX = ((width % size) / 2) - size;
@@ -166,7 +168,7 @@ export function InteractiveGrid({ className, cellSize = 44, fade = 1100 }: Inter
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [cellSize, fade]);
+  }, [cellSize, fade, lineOpacity]);
 
   return <canvas ref={canvasRef} aria-hidden className={cn('pointer-events-none block h-full w-full', className)} />;
 }
