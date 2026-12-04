@@ -75,7 +75,10 @@ import {
   UploadIcon,
 } from '@/components/ui/icons';
 
-type PreviewWindow = Window & { __emSelect?: (si: number | null, id: string | null) => void };
+type PreviewWindow = Window & {
+  __emSelect?: (si: number | null, id: string | null) => void;
+  __emSimulate?: (mode: InboxSim, clipFrom: number | null) => void;
+};
 
 /** Where the selected block sits inside the desktop preview, for the floating block toolbar. */
 type SelectionRect = { index: number; top: number; left: number; width: number; height: number; frameWidth: number };
@@ -84,6 +87,39 @@ type SelectionRect = { index: number; top: number; left: number; width: number; 
 const NO_AI_REWRITE: EmailSection['type'][] = ['divider', 'header', 'social-links'];
 
 /** Shown in the shortcuts dialog (keys, what they do). They work when focus isn't in a text field. */
+/** Inbox previews the canvas can approximate. These are simulations in the browser, not renders from the real apps. */
+type InboxSim = 'design' | 'dark' | 'outlook' | 'gmail';
+const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
+  { value: 'design', label: 'Design', note: '' },
+  { value: 'dark', label: 'Dark mode', note: 'Simulates apps that fully invert colours in dark mode (like Gmail on iPhone and Outlook on Windows). Photos and logos keep their colours, so a dark logo on a transparent background may vanish.' },
+  { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners, no shadows, gradients or background photos, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts. It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
+  { value: 'gmail', label: 'Gmail', note: 'Approximates Gmail: web fonts fall back to Arial or Georgia, and anything past Gmail\u2019s 102KB limit is cut off behind \u201cMessage clipped\u201d.' },
+];
+
+/** Gmail clips an email's HTML after about 102KB, hiding everything after that point (often the footer and unsubscribe link). */
+const GMAIL_CLIP_BYTES = 102 * 1024;
+const EDITOR_ATTR_RE = /\sdata-em-[a-z-]+="[^"]*"/g;
+
+/**
+ * Size of the email as it would be sent (editor-only attributes removed), and the first block that would sit past
+ * Gmail's clipping point, if any.
+ */
+function measureEmailHtml(html: string | null | undefined): { bytes: number; clipFrom: number | null } {
+  if (!html) return { bytes: 0, clipFrom: null };
+  const enc = new TextEncoder();
+  const bytes = enc.encode(html.replace(EDITOR_ATTR_RE, '')).length;
+  let clipFrom: number | null = null;
+  if (bytes > GMAIL_CLIP_BYTES) {
+    const re = /data-em-root="(\d+)"/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html))) {
+      const before = enc.encode(html.slice(0, m.index).replace(EDITOR_ATTR_RE, '')).length;
+      if (before > GMAIL_CLIP_BYTES) { clipFrom = parseInt(m[1], 10); break; }
+    }
+  }
+  return { bytes, clipFrom };
+}
+
 /** Editor side panels: default, narrowest and widest widths in px (desktop only). Users drag the inner edge to resize. */
 const PANEL_LIMITS = {
   left:  { def: 320, min: 240, max: 480 },
@@ -436,6 +472,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   // frameDoc; after that every re-render is swapped into the same document in place, so the
   // scroll position and selection stay put and nothing flashes.
   const [frameDoc, setFrameDoc] = useState<string | null>(null);
+  // Which inbox the canvas imitates (Design shows the email as built), and the live HTML's size for the Gmail meter.
+  const [inboxSim, setInboxSim] = useState<InboxSim>('design');
+  const inboxSimRef = useRef<InboxSim>('design');
+  const [htmlStats, setHtmlStats] = useState<{ bytes: number; clipFrom: number | null }>({ bytes: 0, clipFrom: null });
+  const htmlStatsRef = useRef(htmlStats);
   const latestHtmlRef = useRef<string | null>(null);
   const lastHeadRef = useRef<string>('');
   const [selRect, setSelRect] = useState<SelectionRect | null>(null);
@@ -656,9 +697,23 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     });
   }, []);
 
+  /** Re-applies the chosen inbox simulation inside the preview (after every load and in-place swap). */
+  const runInboxSim = useCallback(() => {
+    const win = iframeRef.current?.contentWindow as PreviewWindow | null | undefined;
+    win?.__emSimulate?.(inboxSimRef.current, htmlStatsRef.current.clipFrom);
+  }, []);
+
+  /** Records the size of the HTML now in the preview, for the meter and Gmail clipping. */
+  const recordHtml = useCallback((html: string | null | undefined) => {
+    const stats = measureEmailHtml(html);
+    htmlStatsRef.current = stats;
+    setHtmlStats(prev => (prev.bytes === stats.bytes && prev.clipFrom === stats.clipFrom ? prev : stats));
+  }, []);
+
   // Swaps freshly rendered HTML into the mounted preview without reloading it.
   const applyPreviewHtml = useCallback((html: string) => {
     latestHtmlRef.current = html;
+    recordHtml(html);
     const doc = iframeRef.current?.contentDocument;
     if (!doc?.body || !doc.head || !doc.getElementById('em-editor-style')) {
       setFrameDoc(html);
@@ -680,11 +735,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       }
       copyAttrs(next.body, doc.body);
       doc.body.innerHTML = next.body.innerHTML;
+      runInboxSim();
       syncFrame();
     } catch {
       setFrameDoc(html);
     }
-  }, [syncFrame]);
+  }, [syncFrame, recordHtml, runInboxSim]);
+
+  // Switching inbox: restore the untouched render, then apply the new simulation to it.
+  const changeInboxSim = useCallback((next: InboxSim) => {
+    inboxSimRef.current = next;
+    setInboxSim(next);
+    const html = latestHtmlRef.current;
+    if (html) applyPreviewHtml(html);
+    else runInboxSim();
+  }, [applyPreviewHtml, runInboxSim]);
 
   // Debounced live preview: re-render on every edit with 700ms debounce
   useEffect(() => {
@@ -752,6 +817,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       savedHtmlRef.current = data.generation?.html_code ?? null;
       // The preview iframe starts from the saved render; later edits are swapped in place.
       setFrameDoc(data.generation?.html_code ?? null);
+      if (!latestHtmlRef.current && data.generation?.html_code) {
+        latestHtmlRef.current = data.generation.html_code;
+        recordHtml(data.generation.html_code);
+      }
     } catch (err) {
       console.error('Error loading email:', err);
       setError('An error occurred while loading the email');
@@ -937,6 +1006,61 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     window.parent.postMessage({ type: 'section-click', index: si }, '*');
   }, true);
 
+  // Inbox simulations. The editor restores the untouched HTML before each call, so this only ever adds.
+  function fontFallbacks() {
+    var els = Array.from(document.body.querySelectorAll('*'));
+    var picks = els.map(function(el) {
+      var ff = (getComputedStyle(el).fontFamily || '').toLowerCase();
+      return /serif/.test(ff.replace(/sans-serif/g, '')) ? 'Georgia, serif' : 'Arial, sans-serif';
+    });
+    els.forEach(function(el, i) { el.style.setProperty('font-family', picks[i], 'important'); });
+  }
+  window.__emSimulate = function(mode, clipFrom) {
+    var old = document.getElementById('em-sim-style');
+    if (old) old.remove();
+    if (!mode || mode === 'design') return;
+    var css = '';
+    if (mode === 'dark') {
+      css = 'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}' +
+        'img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+    }
+    if (mode === 'outlook') {
+      css = 'body *{border-radius:0!important;box-shadow:none!important;text-shadow:none!important;background-image:none!important}' +
+        'table[style*="padding"],div[style*="padding"]{padding:0!important}';
+      Array.from(document.querySelectorAll('img[width]')).forEach(function(img) {
+        var w = img.getAttribute('width');
+        if (!/^\\d+$/.test(w || '')) return;
+        img.style.setProperty('width', w + 'px', 'important');
+        img.style.setProperty('max-width', 'none', 'important');
+        img.style.setProperty('height', 'auto', 'important');
+      });
+      fontFallbacks();
+    }
+    if (mode === 'gmail') {
+      fontFallbacks();
+      if (clipFrom !== null && clipFrom !== undefined) {
+        var hidden = false;
+        roots().forEach(function(r) {
+          var i = parseInt(r.getAttribute('data-em-root'), 10);
+          if (i >= clipFrom) { r.style.setProperty('display', 'none', 'important'); hidden = true; }
+        });
+        if (hidden) {
+          var bar = document.createElement('div');
+          bar.id = 'em-sim-clip';
+          bar.setAttribute('style', 'font:13px Arial,sans-serif;color:#202124;padding:16px 24px;text-align:left;');
+          bar.innerHTML = '[Message clipped]&nbsp;&nbsp;<span style="color:#1a73e8;text-decoration:underline">View entire message</span>';
+          document.body.appendChild(bar);
+        }
+      }
+    }
+    if (css) {
+      var st = document.createElement('style');
+      st.id = 'em-sim-style';
+      st.textContent = css;
+      document.head.appendChild(st);
+    }
+  };
+
   // Editor shortcuts still work after clicking into the email (but not while editing text in it).
   document.addEventListener('keydown', function(e) {
     if (document.querySelector('[contenteditable="true"]')) return;
@@ -999,9 +1123,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     // Refit whenever the email's height changes (images loading, blocks added or removed).
     const RO = (iframe.contentWindow as (Window & typeof globalThis) | null)?.ResizeObserver;
     if (RO) new RO(() => syncFrame()).observe(doc.body);
+    runInboxSim();
     // A fresh mount (first load, or switching desktop/mobile): re-outline whatever is selected.
     syncFrame();
-  }, [syncFrame]);
+  }, [syncFrame, runInboxSim]);
 
   const deleteSection = useCallback((index: number) => {
     forceImmediateHistoryRef.current = true;
@@ -2070,6 +2195,25 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 <TabsTrigger value="mobile" className="px-2.5 text-xs"><SmartphoneIcon />Mobile</TabsTrigger>
               </TabsList>
             </Tabs>
+          </div>
+
+          {/* Inbox preview switch: Design shows the email as built; the others approximate how inboxes change it. */}
+          <div data-canvas-bg className="mx-auto mb-4 flex max-w-[720px] flex-col gap-2">
+            <div data-canvas-bg className="flex flex-wrap items-center justify-center gap-2 sm:justify-between">
+              <Tabs value={inboxSim} onValueChange={(v) => changeInboxSim(v as InboxSim)}>
+                <TabsList className="h-8" aria-label="Preview as">
+                  {INBOX_SIMS.map(sim => (
+                    <TabsTrigger key={sim.value} value={sim.value} className="px-2.5 text-xs">{sim.label}</TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
+            {inboxSim !== 'design' && (
+              <p data-canvas-bg className="rounded-lg border border-white/10 bg-surface/90 px-3 py-2 text-xs leading-relaxed text-white/65 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+                <span className="font-medium text-white">Simulated preview.</span>{' '}
+                {INBOX_SIMS.find(sim => sim.value === inboxSim)?.note}
+              </p>
+            )}
           </div>
 
           {editedEmail && editedEmail.sections.length === 0 && (
