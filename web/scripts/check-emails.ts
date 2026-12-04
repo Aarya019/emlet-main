@@ -17,6 +17,8 @@ import path from 'node:path';
 import type { GeneratedEmail, EmailSection } from '../src/lib/ai/claude';
 import type { BrandProfile, DesignStyle } from '../src/lib/db/types';
 import { generateEmailHtml, styleConfigs } from '../src/lib/email/renderer';
+import { imageSlots } from '../src/lib/email/image-widths';
+import { rememberImageSize } from '../src/lib/email/image-size';
 import { applyLayout } from '../src/lib/ai/email-layouts';
 import { buildEmailPalette } from '../src/lib/colors/palette';
 import { checkEmailHtml } from '../src/lib/tools/html-checker';
@@ -25,7 +27,6 @@ import { getAllTemplatesMeta, loadTemplate } from '../src/lib/content/templates-
 import { previewBrand } from '../src/lib/content/template-render';
 
 const STYLES: DesignStyle[] = ['simple', 'minimalist', 'editorial', 'retro', 'brutalist', 'cyberpunk', 'handwritten', 'bauhaus'];
-const EMAIL_WIDTH = 600;
 const IMG = 'https://images.pexels.com/photos/1000/pexels-photo-1000.jpeg';
 
 const brand: BrandProfile = {
@@ -109,51 +110,6 @@ function shopEmail(): GeneratedEmail & { layout: string } {
 interface Problem { email: string; rule: string; detail: string }
 
 /** Width of the content box a tag sits in, worked out from the width attributes of the cells and tables around it. */
-function slotWidths(html: string): Array<{ tag: string; slot: number }> {
-  // Walk the tags in order, keeping a stack of open table/td with the width each one gives its contents.
-  const out: Array<{ tag: string; slot: number }> = [];
-  const stack: Array<{ name: string; inner: number }> = [];
-  const re = /<\/?(table|td|th|img)\b[^>]*>/gi;
-  const current = () => (stack.length ? stack[stack.length - 1].inner : EMAIL_WIDTH);
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html))) {
-    const tag = m[0];
-    const name = m[1].toLowerCase();
-    if (tag.startsWith('</')) {
-      const i = stack.map((s) => s.name).lastIndexOf(name === 'th' ? 'td' : name);
-      if (i >= 0) stack.length = i;
-      continue;
-    }
-    if (name === 'img') {
-      out.push({ tag, slot: current() });
-      continue;
-    }
-    const outer = current();
-    const style = /style="([^"]*)"/i.exec(tag)?.[1] ?? '';
-    let w = outer;
-    const attr = /\swidth="(\d+)(%?)"/i.exec(tag);
-    if (attr) w = attr[2] ? Math.round((outer * Number(attr[1])) / 100) : Math.min(outer, Number(attr[1]));
-    const cssW = /(?:^|;)\s*width:\s*(\d+)(px|%)/i.exec(style);
-    if (cssW) w = cssW[2] === '%' ? Math.round((outer * Number(cssW[1])) / 100) : Math.min(outer, Number(cssW[1]));
-    const maxW = /max-width:\s*(\d+)px/i.exec(style);
-    if (maxW) w = Math.min(w, Number(maxW[1]));
-    if (name === 'td' || name === 'th') {
-      const pad = /(?:^|;)\s*padding:\s*([^;]+)/i.exec(style)?.[1];
-      let left = 0, right = 0;
-      if (pad) {
-        const parts = pad.trim().split(/\s+/).map((p) => parseInt(p, 10) || 0);
-        right = parts.length === 1 ? parts[0] : parts[1];
-        left = parts.length === 1 ? parts[0] : parts.length === 4 ? parts[3] : parts[1];
-      }
-      const pl = /padding-left:\s*(\d+)px/i.exec(style); if (pl) left = Number(pl[1]);
-      const pr = /padding-right:\s*(\d+)px/i.exec(style); if (pr) right = Number(pr[1]);
-      w = Math.max(0, w - left - right);
-    }
-    stack.push({ name: name === 'th' ? 'td' : name, inner: w });
-  }
-  return out;
-}
-
 function luminance(hex: string): number {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -175,7 +131,7 @@ function check(label: string, html: string): Problem[] {
   const paddedTables = (body.match(/<table\b[^>]*style="[^"]*\bpadding(?:-(?:top|bottom|left|right))?\s*:\s*(?!0(?:px)?\s*[;"])[^"]*"/gi) ?? []);
   if (paddedTables.length) add('padding on a table', `${paddedTables.length}× e.g. ${(/style="([^"]*)"/.exec(paddedTables[0] ?? "")?.[1] ?? '').slice(0, 120)}`);
 
-  for (const { tag, slot } of slotWidths(body)) {
+  for (const { tag, slot } of imageSlots(body)) {
     const w = /\swidth="(\d+)"/i.exec(tag);
     const src = /src="([^"]*)"/i.exec(tag)?.[1] ?? '';
     if (!w) { if (!/tracking|pixel/i.test(src)) add('image without width attribute', src.slice(0, 80)); continue; }
@@ -207,6 +163,8 @@ function check(label: string, html: string): Problem[] {
 
 async function main() {
   const writeHtml = process.argv.includes('--html');
+  // The test logo isn't a real file: give it a wide logo's shape, as reading the file would.
+  rememberImageSize('https://example.com/logo.png', { width: 372, height: 91 });
   const outDir = path.join(process.cwd(), '.email-check');
   if (writeHtml) fs.mkdirSync(outDir, { recursive: true });
 

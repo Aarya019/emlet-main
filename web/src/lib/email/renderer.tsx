@@ -36,6 +36,7 @@ import {
 } from '@/lib/email/overrides';
 import { addOutlookShell, gradientWithFallback, solidFromGradient } from '@/lib/email/outlook';
 import { contrastRatio, mutedTextOn } from '@/lib/colors/contrast';
+import { fitImageWidths } from './image-widths';
 
 // ─────────────────────────────────────────────
 // Outlook-safe Section and Container
@@ -3313,7 +3314,8 @@ export async function generateEmailHtml(
 
   // Outlook-only additions (namespaces, DPI fix, system-font fallbacks, fixed-width wrapper).
   // See-through colours become the solid colour they show on their background (Outlook can't draw alpha).
-  const html = addOutlookShell(solidifyColors(await render(emailElement)), {
+  // Image width attributes are set to the space each image is shown in (Outlook sizes images by them).
+  const html = addOutlookShell(await fitImageWidths(solidifyColors(await render(emailElement)), email.frame?.width ?? 600), {
     width: email.frame?.width ?? 600,
     bodyFont: config.fontFamily,
     headingFont: config.headingFontFamily,
