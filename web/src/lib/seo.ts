@@ -7,7 +7,7 @@ import { SITE_URL } from '@/lib/content/templates';
  */
 export const DEFAULT_OG_IMAGE = {
   url: `${SITE_URL}/og-image.png`,
-  alt: 'Emlet - Generate High Converting Marketing Emails in Seconds',
+  alt: 'Emlet - Generate Beautiful, On-Brand Emails in Seconds',
 };
 
 /** Open Graph wants absolute URLs; a post or page may use an image from this site's own /public folder. */
