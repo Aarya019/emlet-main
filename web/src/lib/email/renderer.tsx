@@ -35,6 +35,7 @@ import {
   BOX as BOX_KEY,
   applyElementStyles,
 } from '@/lib/email/overrides';
+import { addOutlookShell, gradientWithFallback, solidFromGradient } from '@/lib/email/outlook';
 
 // ─────────────────────────────────────────────
 // Font resolver — fetches Google Fonts CSS on the server with a real browser
@@ -869,7 +870,11 @@ function renderEyebrow(
  * (transparent, inherits the email body background) when neither is set.
  */
 function bgFillStyle(section: EmailSection, borderRadius?: string): React.CSSProperties {
-  if (section.backgroundGradient) return { background: section.backgroundGradient, ...(borderRadius ? { borderRadius } : {}) };
+  if (section.backgroundGradient) {
+    // Outlook for Windows drops CSS gradients, so keep a solid colour underneath.
+    const solid = solidFromGradient(section.backgroundGradient) ?? section.backgroundColor;
+    return { background: section.backgroundGradient, ...(solid ? { backgroundColor: solid } : {}), ...(borderRadius ? { borderRadius } : {}) };
+  }
   if (section.backgroundColor) return { backgroundColor: section.backgroundColor, ...(borderRadius ? { borderRadius } : {}) };
   return {};
 }
@@ -895,10 +900,11 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
         backgroundColor: section.backgroundColor || primaryColor,
       }
     : section.backgroundGradient
-    ? { background: section.backgroundGradient }
+    ? gradientWithFallback(section.backgroundGradient, section.backgroundColor || palette.primaryDark)
     : section.backgroundColor
     ? { backgroundColor: section.backgroundColor }
-    : { background: `linear-gradient(135deg, ${palette.primaryDark} 0%, ${palette.accentDark} 100%)` };
+    // Solid primaryDark underneath: Outlook drops the gradient, and the hero's text here is white.
+    : gradientWithFallback(`linear-gradient(135deg, ${palette.primaryDark} 0%, ${palette.accentDark} 100%)`, palette.primaryDark);
 
   // Inner wrapper: overlay gradient + padding (replaces Section padding)
   const innerStyle: React.CSSProperties = hasBgImage
@@ -1776,7 +1782,7 @@ function renderAnnouncement(section: EmailSection, config: StyleConfig, primaryC
     React.createElement('div', {
       style: {
         [BOX_KEY]: 'panel',
-        ...(section.backgroundGradient ? { background: section.backgroundGradient } : { backgroundColor: section.backgroundColor || (accent + '15') }),
+        ...(section.backgroundGradient ? gradientWithFallback(section.backgroundGradient, section.backgroundColor || '#ffffff') : { backgroundColor: section.backgroundColor || (accent + '15') }),
         border: `2px solid ${accent}`,
         borderRadius: config.sectionBorderRadius,
         padding: '24px',
@@ -1871,7 +1877,7 @@ function renderCta(section: EmailSection, config: StyleConfig, primaryColor: str
         backgroundColor: section.backgroundColor || primaryColor,
       }
     : section.backgroundGradient
-    ? { background: section.backgroundGradient }
+    ? gradientWithFallback(section.backgroundGradient, section.backgroundColor || primaryColor)
     : { backgroundColor: section.backgroundColor || primaryColor };
 
   // Contrast-checked against the actual primary bg (was a blind '#ffffff',
@@ -2927,7 +2933,12 @@ export async function generateEmailHtml(
     )
   );
 
-  const html = await render(emailElement);
+  // Outlook-only additions (namespaces, DPI fix, system-font fallbacks, fixed-width wrapper).
+  const html = addOutlookShell(await render(emailElement), {
+    width: email.frame?.width ?? 600,
+    bodyFont: config.fontFamily,
+    headingFont: config.headingFontFamily,
+  });
 
   // Generate readable React code string (for display/export)
   const reactCode = generateReactCodeString(email, designStyle, brandName, primaryColor);

@@ -4,7 +4,7 @@ import { generateEmailHtml } from '@/lib/email/renderer';
 import type { TemplateMeta } from './templates';
 
 /** The fictional brand a template is previewed with on the public site. */
-function previewBrand(meta: TemplateMeta): BrandProfile {
+export function previewBrand(meta: TemplateMeta): BrandProfile {
   return {
     id: 'template-preview',
     user_id: '',

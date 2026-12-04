@@ -7,6 +7,15 @@ import type { BrandProfile, BrandVoice, EmailGeneration, DesignStyle, PlanType }
 import EmailGeneratingOverlay from '@/components/EmailGeneratingOverlay';
 import StarField from '@/components/StarField';
 import UpgradeModal from '@/components/UpgradeModal';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ThemeToggle from '@/components/ThemeToggle';
 import { THEME_SWITCHING_ENABLED } from '@/lib/theme';
 import EspIntegrations from '@/components/esp/EspIntegrations';
@@ -122,13 +131,9 @@ function ManageBillingButton() {
   };
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <button
-        onClick={handleClick}
-        disabled={loading}
-        className="px-6 py-2.5 rounded-full border border-white/20 text-white hover:bg-white/5 transition-all text-sm disabled:opacity-50"
-      >
+      <Button variant="outline" onClick={handleClick} disabled={loading}>
         {loading ? 'Loading…' : 'Manage Billing'}
-      </button>
+      </Button>
       {portalError && <p className="text-xs text-red-400">{portalError}</p>}
     </div>
   );
@@ -752,165 +757,55 @@ export default function DashboardContent() {
       <StarField />
       {generating && <EmailGeneratingOverlay />}
 
-      {/* Delete Confirmation Modal */}
-      {deleteModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <div 
-            className="absolute inset-0 bg-pure-black/80 backdrop-blur-sm"
-            onClick={closeDeleteModal}
-          />
-          
-          {/* Modal */}
-          <div className="relative bg-black border border-red-500/30 rounded-2xl shadow-xl shadow-pure-black/60 max-w-md w-full p-8 transform transition-all">
-            {/* Warning Icon */}
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
+      <ConfirmDialog
+        open={deleteModalOpen}
+        onClose={closeDeleteModal}
+        title="Delete brand?"
+        description={<>Are you sure you want to delete <span className="font-semibold text-foreground">&quot;{brandToDelete?.name}&quot;</span>?</>}
+        warning="This action cannot be undone."
+        confirmLabel="Delete"
+        onConfirm={() => brandToDelete && deleteBrand(brandToDelete.id)}
+      />
 
-            {/* Title */}
-            <h3 className="text-2xl font-black text-white mb-3 text-center">Delete Brand?</h3>
-            
-            {/* Message */}
-            <p className="text-white/70 text-center mb-2 leading-relaxed">
-              Are you sure you want to delete <span className="text-white font-bold">"{brandToDelete?.name}"</span>?
-            </p>
-            <p className="text-red-400 text-sm text-center mb-8 font-semibold">
-              This action cannot be undone!
-            </p>
+      <ConfirmDialog
+        open={!!emailToDelete}
+        onClose={() => setEmailToDelete(null)}
+        title="Delete email?"
+        description={<>Are you sure you want to delete <span className="font-semibold text-foreground">&quot;{emailToDelete?.subject_line || 'this email'}&quot;</span>?</>}
+        warning="This action cannot be undone."
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        busy={!!emailToDelete && deletingEmailId === emailToDelete.id}
+        onConfirm={() => emailToDelete && handleDeleteEmail(emailToDelete)}
+      />
 
-            {/* Buttons */}
-            <div className="flex gap-3">
-              <button
-                onClick={closeDeleteModal}
-                className="flex-1 px-6 py-3 rounded-xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 hover:border-white/30 transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => brandToDelete && deleteBrand(brandToDelete.id)}
-                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-pure-white font-bold hover:bg-red-600 transition-all"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Email Delete Confirmation Modal */}
-      {emailToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-pure-black/80 backdrop-blur-sm" onClick={() => setEmailToDelete(null)} />
-          <div className="relative bg-black border border-red-500/30 rounded-2xl shadow-xl shadow-pure-black/60 max-w-md w-full p-8">
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </div>
-            <h3 className="text-2xl font-black text-white mb-3 text-center">Delete Email?</h3>
-            <p className="text-white/70 text-center mb-2 leading-relaxed">
-              Are you sure you want to delete <span className="text-white font-bold">"{emailToDelete.subject_line || 'this email'}"</span>?
-            </p>
-            <p className="text-red-400 text-sm text-center mb-8 font-semibold">This action cannot be undone!</p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setEmailToDelete(null)}
-                className="flex-1 px-6 py-3 rounded-xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleDeleteEmail(emailToDelete)}
-                disabled={deletingEmailId === emailToDelete.id}
-                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-pure-white font-bold hover:bg-red-600 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {deletingEmailId === emailToDelete.id ? 'Deleting...' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Bulk Email Delete Confirmation Modal */}
-      {bulkDeleteConfirmOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-pure-black/80 backdrop-blur-sm" onClick={() => !bulkDeleting && setBulkDeleteConfirmOpen(false)} />
-          <div className="relative bg-black border border-red-500/30 rounded-2xl shadow-xl shadow-pure-black/60 max-w-md w-full p-8">
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </div>
-            <h3 className="text-2xl font-black text-white mb-3 text-center">
-              Delete {selectedEmailIds.size} {selectedEmailIds.size === 1 ? 'Email' : 'Emails'}?
-            </h3>
-            <p className="text-red-400 text-sm text-center mb-8 font-semibold">This action cannot be undone!</p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setBulkDeleteConfirmOpen(false)}
-                disabled={bulkDeleting}
-                className="flex-1 px-6 py-3 rounded-xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 transition-all disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleBulkDeleteEmails}
-                disabled={bulkDeleting}
-                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-pure-white font-bold hover:bg-red-600 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {bulkDeleting ? 'Deleting...' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={bulkDeleteConfirmOpen}
+        onClose={() => setBulkDeleteConfirmOpen(false)}
+        title={`Delete ${selectedEmailIds.size} ${selectedEmailIds.size === 1 ? 'email' : 'emails'}?`}
+        warning="This action cannot be undone."
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        busy={bulkDeleting}
+        onConfirm={handleBulkDeleteEmails}
+      />
 
       {upgradeModalMessage && (
         <UpgradeModal message={upgradeModalMessage} onClose={() => setUpgradeModalMessage(null)} />
       )}
 
-      {/* Cancel Subscription Confirmation Modal */}
-      {cancelModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-pure-black/80 backdrop-blur-sm"
-            onClick={() => { setCancelModalOpen(false); setCancelError(null); }}
-          />
-          <div className="relative bg-black border border-red-500/30 rounded-2xl shadow-xl shadow-pure-black/60 max-w-md w-full p-8">
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <h3 className="text-2xl font-black text-white mb-3 text-center">Cancel Subscription?</h3>
-            <p className="text-white/70 text-center mb-2 leading-relaxed">
-              You'll keep Professional access until the end of your current billing period. After that, your account reverts to the free trial plan.
-            </p>
-            {cancelError && (
-              <p className="text-red-400 text-sm text-center mb-2 font-semibold">{cancelError}</p>
-            )}
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => { setCancelModalOpen(false); setCancelError(null); }}
-                disabled={cancelingSubscription}
-                className="flex-1 px-6 py-3 rounded-xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 transition-all disabled:opacity-60"
-              >
-                Keep Subscription
-              </button>
-              <button
-                onClick={handleCancelSubscription}
-                disabled={cancelingSubscription}
-                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-pure-white font-bold hover:bg-red-600 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {cancelingSubscription ? 'Canceling...' : 'Cancel Subscription'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={cancelModalOpen}
+        onClose={() => { setCancelModalOpen(false); setCancelError(null); }}
+        title="Cancel subscription?"
+        description="You'll keep Professional access until the end of your current billing period. After that, your account reverts to the free trial plan."
+        warning={cancelError}
+        cancelLabel="Keep subscription"
+        confirmLabel="Cancel subscription"
+        busyLabel="Canceling..."
+        busy={cancelingSubscription}
+        onConfirm={handleCancelSubscription}
+      />
 
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
@@ -1053,14 +948,11 @@ export default function DashboardContent() {
 
         {/* Mobile header */}
         <div className="lg:hidden sticky top-0 z-30 bg-black border-b border-white/10 px-4 py-3 flex items-center justify-between">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 rounded-lg hover:bg-white/5 transition-colors"
-          >
-            <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">
+            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
-          </button>
+          </Button>
           <span className="text-white font-medium">
             {activeTab === 'new-email' && 'New Email'}
             {activeTab === 'brand' && 'Brand'}
@@ -1153,13 +1045,9 @@ export default function DashboardContent() {
                         <p className="text-sm font-semibold text-white">Have a website? Let us match your brand automatically.</p>
                         <p className="text-xs text-white/60 mt-0.5">We&apos;ll pull your colors, logo, and voice from your site so your first email is already on-brand.</p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={createNewBrand}
-                        className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-primary text-on-primary text-sm font-bold hover:shadow-lg hover:shadow-primary-bright/50 transition-all whitespace-nowrap"
-                      >
+                      <Button type="button" onClick={createNewBrand} className="w-full sm:w-auto">
                         Set up my brand
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -1189,169 +1077,114 @@ export default function DashboardContent() {
                         </span>
                         <span className="hidden sm:inline text-white/30">·</span>
                         <div className="flex items-center gap-2">
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setStyleDropdownOpen(!styleDropdownOpen)}
-                            className="flex items-center gap-2 bg-gradient-to-r from-white/10 to-white/5 border-2 border-white/20 rounded-lg pl-2.5 pr-2 py-1.5 text-xs font-medium text-white hover:border-white/40 hover:from-white/15 hover:to-white/10 transition-all min-w-[140px]"
-                          >
-                            <StyleSwatch styleValue={designStyle} size={24} />
-                            <span className="flex-1 text-left">
-                              {designStyle === 'simple' && 'Simple'}
-                              {designStyle === 'minimalist' && 'Minimalist'}
-                              {designStyle === 'editorial' && 'Editorial'}
-                              {designStyle === 'retro' && 'Retro'}
-                              {designStyle === 'brutalist' && 'Brutalist'}
-                              {designStyle === 'cyberpunk' && 'Cyberpunk'}
-                              {designStyle === 'handwritten' && 'Handwritten'}
-                              {designStyle === 'bauhaus' && 'Bauhaus'}
-                            </span>
-                            <svg className={`w-4 h-4 text-white/60 transition-transform ${styleDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                          </button>
-                          
-                          {styleDropdownOpen && (
-                            <>
-                              <div 
-                                className="fixed inset-0 z-10" 
-                                onClick={() => setStyleDropdownOpen(false)}
-                              />
-                              <div className="absolute left-0 top-full mt-2 w-48 max-h-[240px] bg-gradient-to-b from-black via-black to-black/95 border-2 border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 backdrop-blur-xl">
-                                {DESIGN_STYLE_OPTIONS.map((style) => (
-                                  <button
-                                    key={style.value}
-                                    type="button"
-                                    onClick={() => {
-                                      setDesignStyle(style.value);
-                                      setStyleDropdownOpen(false);
-                                    }}
-                                    className={`w-full px-4 py-3 text-left hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0 flex items-center gap-3 ${
-                                      designStyle === style.value ? 'bg-primary-bright/10 text-primary' : 'text-white'
-                                    }`}
-                                  >
-                                    <StyleSwatch styleValue={style.value} size={34} />
-                                    <div className="min-w-0">
-                                      <div className="font-medium text-sm">{style.label}</div>
-                                      <div className="text-xs text-white/50 mt-0.5">{style.desc}</div>
-                                    </div>
-                                  </button>
-                                ))}
-                              </div>
-                            </>
-                          )}
-                        </div>
+                        <DropdownMenu open={styleDropdownOpen} onOpenChange={setStyleDropdownOpen}>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="min-w-[140px] justify-start">
+                              <StyleSwatch styleValue={designStyle} size={20} />
+                              <span className="flex-1 text-left">
+                                {DESIGN_STYLE_OPTIONS.find((o) => o.value === designStyle)?.label ?? designStyle}
+                              </span>
+                              <svg className={`text-muted-foreground transition-transform ${styleDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-56 max-h-[280px]">
+                            {DESIGN_STYLE_OPTIONS.map((style) => (
+                              <DropdownMenuItem
+                                key={style.value}
+                                onSelect={() => setDesignStyle(style.value)}
+                                className={designStyle === style.value ? 'bg-accent' : undefined}
+                              >
+                                <StyleSwatch styleValue={style.value} size={30} />
+                                <div className="min-w-0">
+                                  <div className="font-medium">{style.label}</div>
+                                  <div className="text-xs text-muted-foreground">{style.desc}</div>
+                                </div>
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                         {/* Brand selector */}
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setBrandDropdownOpen(!brandDropdownOpen)}
-                            className="flex items-center gap-2 bg-gradient-to-r from-white/10 to-white/5 border-2 border-white/20 rounded-lg pl-2.5 pr-2 py-1.5 text-xs font-medium text-white hover:border-white/40 hover:from-white/15 hover:to-white/10 transition-all min-w-[130px]"
-                          >
-                            {(() => {
-                              const brand = brandProfiles.find(b => b.id === generateBrandId);
-                              return brand ? (
-                                <>
-                                  <span
-                                    className="w-3 h-3 rounded-full flex-shrink-0 border border-white/20"
-                                    style={{ backgroundColor: brand.primary_color }}
-                                  />
-                                  <span className="flex-1 text-left truncate">{brand.brand_name}</span>
-                                </>
-                              ) : (
-                                <>
-                                  <span className="flex-1 text-left text-white/50">No brand</span>
-                                </>
-                              );
-                            })()}
-                            <svg className={`w-4 h-4 text-white/60 flex-shrink-0 transition-transform ${brandDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                          </button>
-
-                          {brandDropdownOpen && (
-                            <>
-                              <div
-                                className="fixed inset-0 z-10"
-                                onClick={() => setBrandDropdownOpen(false)}
-                              />
-                              <div className="absolute left-0 top-full mt-2 w-52 max-h-[220px] bg-gradient-to-b from-black via-black to-black/95 border-2 border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 backdrop-blur-xl">
-                                {brandProfiles.length === 0 ? (
-                                  <div className="px-4 py-4 text-center">
-                                    <p className="text-xs text-white/40 mb-2">No brand profiles yet</p>
-                                    <button
-                                      type="button"
-                                      onClick={() => { setBrandDropdownOpen(false); createNewBrand(); }}
-                                      className="text-xs text-primary underline"
-                                    >
-                                      Create one →
-                                    </button>
-                                  </div>
-                                ) : (
+                        <DropdownMenu open={brandDropdownOpen} onOpenChange={setBrandDropdownOpen}>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="min-w-[130px] justify-start">
+                              {(() => {
+                                const brand = brandProfiles.find(b => b.id === generateBrandId);
+                                return brand ? (
                                   <>
-                                    <button
-                                      type="button"
-                                      onClick={() => { setGenerateBrandId(null); setBrandIdUserSet(true); setBrandDropdownOpen(false); }}
-                                      className={`w-full px-4 py-3 text-left hover:bg-white/10 transition-colors border-b border-white/5 ${
-                                        generateBrandId === null ? 'bg-primary-bright/10 text-primary' : 'text-white/50'
-                                      }`}
-                                    >
-                                      <div className="text-xs font-medium">No brand</div>
-                                      <div className="text-xs text-white/30 mt-0.5">Generic email</div>
-                                    </button>
-                                    {brandProfiles.map((brand) => (
-                                      <button
-                                        key={brand.id}
-                                        type="button"
-                                        onClick={() => { setGenerateBrandId(brand.id); setBrandIdUserSet(true); setBrandDropdownOpen(false); }}
-                                        className={`w-full px-4 py-3 text-left hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0 ${
-                                          generateBrandId === brand.id ? 'bg-primary-bright/10 text-primary' : 'text-white'
-                                        }`}
-                                      >
-                                        <div className="flex items-center gap-2">
-                                          <span
-                                            className="w-3 h-3 rounded-full flex-shrink-0 border border-white/20"
-                                            style={{ backgroundColor: brand.primary_color }}
-                                          />
-                                          <span className="font-medium text-sm truncate">{brand.brand_name}</span>
-                                          {brand.is_default && (
-                                            <span className="text-[10px] text-primary/70 border border-primary-bright/30 rounded px-1 ml-auto flex-shrink-0">default</span>
-                                          )}
-                                        </div>
-                                        {brand.industry && (
-                                          <div className="text-xs text-white/40 mt-0.5 pl-5">{brand.industry}</div>
-                                        )}
-                                      </button>
-                                    ))}
-                                    <button
-                                      type="button"
-                                      onClick={() => { setBrandDropdownOpen(false); createNewBrand(); }}
-                                      className="w-full px-4 py-3 text-left hover:bg-white/10 transition-colors flex items-center gap-2 text-primary text-xs font-medium"
-                                    >
-                                      <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                      </svg>
-                                      Create new brand
-                                    </button>
+                                    <span
+                                      className="size-3 rounded-full flex-shrink-0 border border-border"
+                                      style={{ backgroundColor: brand.primary_color }}
+                                    />
+                                    <span className="flex-1 text-left truncate">{brand.brand_name}</span>
                                   </>
-                                )}
-                              </div>
-                            </>
-                          )}
-                        </div>
+                                ) : (
+                                  <span className="flex-1 text-left text-muted-foreground">No brand</span>
+                                );
+                              })()}
+                              <svg className={`text-muted-foreground flex-shrink-0 transition-transform ${brandDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-56 max-h-[260px]">
+                            {brandProfiles.length > 0 && (
+                              <>
+                                <DropdownMenuItem
+                                  onSelect={() => { setGenerateBrandId(null); setBrandIdUserSet(true); }}
+                                  className={generateBrandId === null ? 'bg-accent' : undefined}
+                                >
+                                  <div>
+                                    <div className="font-medium">No brand</div>
+                                    <div className="text-xs text-muted-foreground">Generic email</div>
+                                  </div>
+                                </DropdownMenuItem>
+                                {brandProfiles.map((brand) => (
+                                  <DropdownMenuItem
+                                    key={brand.id}
+                                    onSelect={() => { setGenerateBrandId(brand.id); setBrandIdUserSet(true); }}
+                                    className={generateBrandId === brand.id ? 'bg-accent' : undefined}
+                                  >
+                                    <span
+                                      className="size-3 rounded-full flex-shrink-0 border border-border"
+                                      style={{ backgroundColor: brand.primary_color }}
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="font-medium truncate">{brand.brand_name}</div>
+                                      {brand.industry && <div className="text-xs text-muted-foreground">{brand.industry}</div>}
+                                    </div>
+                                    {brand.is_default && <Badge variant="outline">default</Badge>}
+                                  </DropdownMenuItem>
+                                ))}
+                                <DropdownMenuSeparator />
+                              </>
+                            )}
+                            {brandProfiles.length === 0 && (
+                              <p className="px-2 py-1.5 text-xs text-muted-foreground">No brand profiles yet</p>
+                            )}
+                            <DropdownMenuItem onSelect={() => createNewBrand()} className="text-primary">
+                              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className="text-primary">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                              </svg>
+                              Create new brand
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                         </div>
                         <span className="text-white/30 hidden xs:inline">·</span>
                         <span className="hidden xs:inline">
                           {planType === 'pro' ? 'Unlimited credits' : creditsRemaining !== null ? `${creditsRemaining} credits left` : 'Loading...'}
                         </span>
                       </div>
-                      <button
+                      <Button
+                        variant="ink"
                         onClick={handleGenerateEmail}
                         disabled={generating || !emailInput.trim()}
-                        className="w-full sm:w-auto rounded-full bg-white px-5 sm:px-6 py-2.5 text-sm font-medium text-black transition-all duration-300 hover:shadow-2xl hover:shadow-white/30 hover:-translate-y-1 hover:scale-105 active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:scale-100"
+                        className="w-full sm:w-auto"
                       >
                         {generating ? 'Generating...' : 'Generate Email'}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -1453,10 +1286,14 @@ export default function DashboardContent() {
                         setDesignStyle(template.style);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="p-4 rounded-lg border border-white/10 bg-black/60 backdrop-blur-sm hover:bg-black/70 hover:border-white/20 transition-all text-left group"
+                      className="text-left rounded-xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
-                      <h4 className="text-sm font-semibold text-white mb-1 group-hover:text-primary transition-colors">{template.title}</h4>
-                      <p className="text-xs text-white/60">{template.desc}</p>
+                      <Card className="gap-1 py-4 transition-colors hover:bg-accent">
+                        <CardHeader className="px-4">
+                          <CardTitle className="text-sm">{template.title}</CardTitle>
+                          <CardDescription className="text-xs">{template.desc}</CardDescription>
+                        </CardHeader>
+                      </Card>
                     </button>
                   ))}
                 </div>
@@ -1480,23 +1317,18 @@ export default function DashboardContent() {
                       </p>
                     </div>
                     {planType !== 'pro' && brandProfiles.length >= 1 ? (
-                      <a
-                        href="/#pricing"
-                        className="px-6 py-3 rounded-lg border border-white/20 text-white/70 hover:border-white/40 hover:text-white font-bold transition-all flex items-center gap-2 self-start sm:self-auto"
-                        title="Free trial includes 1 brand profile"
-                      >
-                        Upgrade to add more brands
-                      </a>
+                      <Button asChild variant="outline" className="self-start sm:self-auto">
+                        <a href="/#pricing" title="Free trial includes 1 brand profile">
+                          Upgrade to add more brands
+                        </a>
+                      </Button>
                     ) : (
-                      <button
-                        onClick={createNewBrand}
-                        className="px-6 py-3 rounded-lg bg-primary text-on-primary font-bold hover:shadow-lg hover:shadow-primary-bright/50 transition-all flex items-center gap-2 self-start sm:self-auto"
-                      >
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <Button onClick={createNewBrand} className="self-start sm:self-auto">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                         </svg>
                         New Brand
-                      </button>
+                      </Button>
                     )}
                   </div>
 
@@ -1528,12 +1360,9 @@ export default function DashboardContent() {
                         Add your brand profile to generate personalized, on-brand email content with AI. 
                         You can create multiple brands for different products or businesses.
                       </p>
-                      <button
-                        onClick={createNewBrand}
-                        className="px-8 py-4 rounded-full bg-primary text-on-primary font-bold hover:shadow-xl hover:shadow-primary-bright/50 transition-all text-lg"
-                      >
+                      <Button size="lg" onClick={createNewBrand}>
                         Get Started
-                      </button>
+                      </Button>
                     </div>
                     ) : (
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -1653,24 +1482,24 @@ export default function DashboardContent() {
                           {/* Card Footer - Actions */}
                           <div className="px-4 pb-4 pt-2 border-t border-white/10">
                             <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => editBrand(brand)}
-                                className="flex-1 px-3 py-2 rounded-lg bg-primary-bright/10 border border-primary-bright/30 text-white text-[11px] font-bold hover:bg-primary-bright/20 hover:border-primary-bright/50 transition-all"
-                              >
+                              <Button variant="outline" size="sm" className="flex-1" onClick={() => editBrand(brand)}>
                                 Edit
-                              </button>
-                              <button
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-destructive hover:text-destructive"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   openDeleteModal(brand);
                                 }}
-                                className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-[11px] font-bold hover:bg-red-500/20 hover:border-red-500/50 transition-all"
                                 title="Delete brand"
+                                aria-label="Delete brand"
                               >
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                 </svg>
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         </div>
@@ -1689,19 +1518,21 @@ export default function DashboardContent() {
                         {selectedBrand ? 'Update your brand information' : 'Add a new brand profile for your email campaigns'}
                       </p>
                     </div>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => {
                         setShowBrandForm(false);
                         setSelectedBrand(null);
                         resetBrandForm();
                       }}
-                      className="text-white/60 hover:text-white transition-colors p-2 hover:bg-white/10 rounded-lg"
                       title="Close"
+                      aria-label="Close"
                     >
-                      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                       </svg>
-                    </button>
+                    </Button>
                   </div>
 
                   {/* Success/Error Message */}
@@ -1717,9 +1548,9 @@ export default function DashboardContent() {
 
                   {/* Website URL with Auto-fill */}
                   <div>
-                    <label className="block text-sm font-medium text-white mb-2">Website URL</label>
+                    <Label className="mb-2">Website URL</Label>
                     <div className="flex gap-2">
-                      <input
+                      <Input
                         type="url"
                         placeholder="https://yourcompany.com"
                         value={brandForm.website_url}
@@ -1730,17 +1561,16 @@ export default function DashboardContent() {
                             analyzeBrandWebsite();
                           }
                         }}
-                        className="flex-1 px-4 py-3 rounded-lg bg-black border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="flex-1"
                       />
-                      <button
+                      <Button
                         type="button"
                         onClick={analyzeBrandWebsite}
                         disabled={analyzingWebsite || !brandForm.website_url.trim()}
-                        className="px-4 py-3 rounded-lg bg-primary text-on-primary font-medium hover:shadow-lg hover:shadow-primary-bright/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex items-center gap-2"
                       >
                         {analyzingWebsite ? (
                           <>
-                            <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                            <svg className="animate-spin" fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg>
@@ -1754,24 +1584,25 @@ export default function DashboardContent() {
                             Auto-fill
                           </>
                         )}
-                      </button>
+                      </Button>
                     </div>
                     <p className="mt-1 text-xs text-white/40">We'll automatically extract your brand colors, logo, and voice</p>
                   </div>
 
                   {/* Logo URL Input & Preview */}
                   <div>
-                    <label className="block text-sm font-medium text-white mb-2">Brand Logo (Optional)</label>
+                    <Label className="mb-2">Brand Logo (Optional)</Label>
                     <div className="flex gap-2 mb-2">
-                      <input
+                      <Input
                         type="url"
                         placeholder="https://example.com/logo.png or paste image URL"
                         value={brandForm.logo_url}
                         onChange={(e) => setBrandForm({ ...brandForm, logo_url: e.target.value })}
-                        className="flex-1 px-4 py-3 rounded-lg bg-black border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="flex-1"
                       />
-                      <label className="px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white font-medium hover:bg-white/20 transition-all cursor-pointer whitespace-nowrap flex items-center gap-2">
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <Button variant="outline" asChild>
+                      <label className="cursor-pointer">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                         Upload
@@ -1782,6 +1613,7 @@ export default function DashboardContent() {
                           className="hidden"
                         />
                       </label>
+                      </Button>
                     </div>
                     <p className="text-xs text-white/40">Enter a URL, upload an image (max 5MB), or use auto-fill from website analyzer</p>
                     
@@ -1816,36 +1648,38 @@ export default function DashboardContent() {
                             {brandForm.logo_url}
                           </p>
                         </div>
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
                           onClick={() => setBrandForm({ ...brandForm, logo_url: '' })}
-                          className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-medium hover:bg-red-500/20 transition-all flex-shrink-0"
                         >
                           Remove
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
 
                   {/* Brand Name */}
                   <div>
-                    <label className="block text-sm font-medium text-white mb-2">Brand Name *</label>
-                    <input
+                    <Label className="mb-2">Brand Name *</Label>
+                    <Input
                       type="text"
                       placeholder="Your Company Name"
                       value={brandForm.brand_name}
                       onChange={(e) => setBrandForm({ ...brandForm, brand_name: e.target.value })}
-                      className="w-full px-4 py-3 rounded-lg bg-black border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary"
+                      
                     />
                   </div>
 
                   {/* Industry */}
                   <div>
-                    <label className="block text-sm font-medium text-white mb-2">Industry</label>
-                    <select 
+                    <Label className="mb-2">Industry</Label>
+                    <NativeSelect 
                       value={brandForm.industry}
                       onChange={(e) => setBrandForm({ ...brandForm, industry: e.target.value })}
-                      className="w-full px-4 py-3 rounded-lg bg-black border border-white/20 text-white focus:outline-none focus:ring-2 focus:ring-primary"
+                      
                     >
                       <option value="">Select industry</option>
                       <optgroup label="Tech">
@@ -1883,12 +1717,12 @@ export default function DashboardContent() {
                         <option value="Beauty">Beauty &amp; Wellness</option>
                       </optgroup>
                       <option value="Other">Other</option>
-                    </select>
+                    </NativeSelect>
                   </div>
 
                   {/* Brand Voice */}
                   <div>
-                    <label className="block text-sm font-medium text-white mb-2">Brand Voice</label>
+                    <Label className="mb-2">Brand Voice</Label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {([
                         { value: 'professional', label: 'Professional', desc: 'Polished and business-like' },
@@ -1896,19 +1730,17 @@ export default function DashboardContent() {
                         { value: 'casual', label: 'Casual', desc: 'Relaxed, like a friend' },
                         { value: 'formal', label: 'Formal', desc: 'Official and authoritative' }
                       ] as { value: BrandVoice; label: string; desc: string }[]).map(({ value, label, desc }) => (
-                        <button
+                        <Button
                           key={value}
                           type="button"
+                          variant="outline"
+                          aria-pressed={brandForm.brand_voice === value}
                           onClick={() => setBrandForm({ ...brandForm, brand_voice: value })}
-                          className={`px-4 py-3 rounded-lg border text-left transition-all ${
-                            brandForm.brand_voice === value
-                              ? 'border-primary bg-primary-bright/10 text-white'
-                              : 'border-white/20 text-white/70 hover:border-primary hover:text-white hover:bg-white/5'
-                          }`}
+                          className="h-auto flex-col items-start gap-0.5 whitespace-normal py-2 text-left aria-pressed:border-primary aria-pressed:bg-primary/10"
                         >
-                          <div className="text-sm font-medium">{label}</div>
-                          <div className="text-xs text-white/40 mt-0.5">{desc}</div>
-                        </button>
+                          <span>{label}</span>
+                          <span className="text-xs font-normal text-muted-foreground">{desc}</span>
+                        </Button>
                       ))}
                     </div>
                   </div>
@@ -1917,7 +1749,7 @@ export default function DashboardContent() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Primary Color */}
                     <div>
-                      <label className="block text-sm font-medium text-white mb-2">Primary Color</label>
+                      <Label className="mb-2">Primary Color</Label>
                       <div className="flex gap-3 items-center">
                         <div className="relative flex-shrink-0">
                           <input
@@ -1931,7 +1763,7 @@ export default function DashboardContent() {
                             style={{ backgroundColor: brandForm.primary_color }}
                           />
                         </div>
-                        <input
+                        <Input
                           type="text"
                           value={brandForm.primary_color}
                           onChange={(e) => {
@@ -1940,14 +1772,14 @@ export default function DashboardContent() {
                           }}
                           maxLength={7}
                           placeholder="#5c5cf0"
-                          className="flex-1 min-w-0 px-4 py-3 rounded-lg bg-black border border-white/20 text-white font-mono text-sm placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-primary"
+                          className="flex-1 min-w-0 font-mono"
                         />
                       </div>
                     </div>
 
                     {/* Secondary Color */}
                     <div>
-                      <label className="block text-sm font-medium text-white mb-2">Secondary Color</label>
+                      <Label className="mb-2">Secondary Color</Label>
                       <div className="flex gap-3 items-center">
                         <div className="relative flex-shrink-0">
                           <input
@@ -1963,7 +1795,7 @@ export default function DashboardContent() {
                             }}
                           />
                         </div>
-                        <input
+                        <Input
                           type="text"
                           value={brandForm.secondary_color || ''}
                           onChange={(e) => {
@@ -1972,7 +1804,7 @@ export default function DashboardContent() {
                           }}
                           maxLength={7}
                           placeholder="#ffffff"
-                          className="flex-1 min-w-0 px-4 py-3 rounded-lg bg-black border border-white/20 text-white font-mono text-sm placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-primary"
+                          className="flex-1 min-w-0 font-mono"
                         />
                       </div>
                     </div>
@@ -1980,10 +1812,10 @@ export default function DashboardContent() {
 
                   {/* Background Color */}
                   <div>
-                    <label className="block text-sm font-medium text-white mb-2">
+                    <Label className="mb-2">
                       Background Color
-                      <span className="ml-2 text-xs text-white/40 font-normal">(used as email body background)</span>
-                    </label>
+                      <span className="text-xs text-muted-foreground font-normal">(used as email body background)</span>
+                    </Label>
                     <div className="flex gap-3 items-center">
                       <div className="relative flex-shrink-0">
                         <input
@@ -2000,7 +1832,7 @@ export default function DashboardContent() {
                           }}
                         />
                       </div>
-                      <input
+                      <Input
                         type="text"
                         value={brandForm.background_color || ''}
                         onChange={(e) => {
@@ -2009,29 +1841,29 @@ export default function DashboardContent() {
                         }}
                         maxLength={7}
                         placeholder="#f5f5f5"
-                        className="flex-1 min-w-0 px-4 py-3 rounded-lg bg-black border border-white/20 text-white font-mono text-sm placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="flex-1 min-w-0 font-mono"
                       />
                     </div>
                   </div>
 
                   {/* Brand Description */}
                   <div>
-                    <label className="block text-sm font-medium text-white mb-2">Brand Description</label>
-                    <textarea
+                    <Label className="mb-2">Brand Description</Label>
+                    <Textarea
                       placeholder="Describe your brand, products, and target audience..."
                       value={brandForm.brand_description}
                       onChange={(e) => setBrandForm({ ...brandForm, brand_description: e.target.value })}
-                      className="w-full h-32 px-4 py-3 rounded-lg bg-black border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+                      className="h-32 resize-none"
                     />
                   </div>
 
-                  <button
+                  <Button
+                    variant="ink"
                     onClick={saveBrandProfile}
                     disabled={brandSaving || !brandForm.brand_name || !brandForm.primary_color || !brandForm.secondary_color || !brandForm.background_color}
-                    className="px-6 py-3 rounded-full bg-white text-black font-medium hover:shadow-xl hover:shadow-white/30 transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
                   >
                     {brandSaving ? 'Saving...' : selectedBrand ? 'Update Brand' : 'Create Brand'}
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -2067,28 +1899,27 @@ export default function DashboardContent() {
                           <span className="text-sm text-white/40">{selectedEmailIds.size} selected</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <button
+                          <Button
+                            variant="destructive"
+                            size="sm"
                             onClick={() => setBulkDeleteConfirmOpen(true)}
                             disabled={selectedEmailIds.size === 0}
-                            className="px-4 py-2 rounded-lg bg-red-500/90 hover:bg-red-500 text-pure-white text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             Delete Selected
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
                             onClick={() => { setHistorySelectionMode(false); setSelectedEmailIds(new Set()); }}
-                            className="px-4 py-2 rounded-lg border border-white/20 text-white/70 hover:bg-white/5 hover:text-white text-sm transition-all"
                           >
                             Cancel
-                          </button>
+                          </Button>
                         </div>
                       </>
                     ) : (
-                      <button
-                        onClick={() => setHistorySelectionMode(true)}
-                        className="ml-auto px-4 py-2 rounded-lg border border-white/20 text-white/70 hover:bg-white/5 hover:text-white text-sm transition-all"
-                      >
+                      <Button variant="outline" size="sm" className="ml-auto" onClick={() => setHistorySelectionMode(true)}>
                         Select
-                      </button>
+                      </Button>
                     )}
                   </div>
 
@@ -2098,28 +1929,28 @@ export default function DashboardContent() {
                       <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
                       </svg>
-                      <input
+                      <Input
                         type="text"
                         value={historySearch}
                         onChange={(e) => setHistorySearch(e.target.value)}
                         placeholder="Search by subject..."
-                        className="w-full rounded-lg border border-white/10 bg-white/5 pl-10 pr-4 py-2.5 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary-bright/50 focus:border-primary-bright/50"
+                        className="pl-10"
                       />
                     </div>
-                    <select
+                    <NativeSelect
                       value={historyStyleFilter}
                       onChange={(e) => setHistoryStyleFilter(e.target.value as DesignStyle | 'all')}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary-bright/50 focus:border-primary-bright/50"
+                      className="w-auto"
                     >
-                      <option value="all" className="bg-black">All styles</option>
-                      <option value="minimalist" className="bg-black">Minimalist</option>
-                      <option value="editorial" className="bg-black">Editorial</option>
-                      <option value="retro" className="bg-black">Retro</option>
-                      <option value="brutalist" className="bg-black">Brutalist</option>
-                      <option value="cyberpunk" className="bg-black">Cyberpunk</option>
-                      <option value="handwritten" className="bg-black">Handwritten</option>
-                      <option value="bauhaus" className="bg-black">Bauhaus</option>
-                    </select>
+                      <option value="all">All styles</option>
+                      <option value="minimalist">Minimalist</option>
+                      <option value="editorial">Editorial</option>
+                      <option value="retro">Retro</option>
+                      <option value="brutalist">Brutalist</option>
+                      <option value="cyberpunk">Cyberpunk</option>
+                      <option value="handwritten">Handwritten</option>
+                      <option value="bauhaus">Bauhaus</option>
+                    </NativeSelect>
                   </div>
                 </div>
               )}
@@ -2138,24 +1969,18 @@ export default function DashboardContent() {
                   </div>
                   <h2 className="text-xl font-bold mb-2 text-white">No emails yet</h2>
                   <p className="text-white/60 mb-6">Your generated emails will appear here</p>
-                  <button
-                    onClick={() => handleTabChange('new-email')}
-                    className="px-6 py-3 rounded-full bg-white text-black font-medium hover:shadow-xl hover:shadow-white/30 transition-all hover:-translate-y-0.5"
-                  >
+                  <Button variant="ink" onClick={() => handleTabChange('new-email')}>
                     Create Your First Email
-                  </button>
+                  </Button>
                 </div>
               ) : filteredHistory.length === 0 ? (
                 /* No results for current search/filter */
                 <div className="p-12 rounded-xl border border-white/10 bg-white/5 text-center">
                   <h2 className="text-lg font-bold mb-2 text-white">No emails match your search</h2>
                   <p className="text-white/60 mb-6">Try a different subject or style filter</p>
-                  <button
-                    onClick={() => { setHistorySearch(''); setHistoryStyleFilter('all'); }}
-                    className="px-5 py-2.5 rounded-full border border-white/20 text-white text-sm hover:bg-white/5 transition-all"
-                  >
+                  <Button variant="outline" onClick={() => { setHistorySearch(''); setHistoryStyleFilter('all'); }}>
                     Clear filters
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 /* Email grid with previews */
@@ -2367,23 +2192,17 @@ export default function DashboardContent() {
 
                 <div className="flex flex-wrap gap-3 pt-1">
                   {planType !== 'pro' && (
-                    <a
-                      href="/#pricing"
-                      className="px-5 py-2.5 rounded-xl bg-primary text-on-primary font-bold text-sm hover:shadow-lg hover:shadow-primary-bright/30 hover:-translate-y-px transition-all"
-                    >
-                      Upgrade Plan
-                    </a>
+                    <Button asChild>
+                      <a href="/#pricing">Upgrade Plan</a>
+                    </Button>
                   )}
                   {planType === 'pro' && (
                     <>
                       <ManageBillingButton />
                       {!cancelAt && (
-                        <button
-                          onClick={() => setCancelModalOpen(true)}
-                          className="px-6 py-2.5 rounded-full border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-all text-sm"
-                        >
+                        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setCancelModalOpen(true)}>
                           Cancel Subscription
-                        </button>
+                        </Button>
                       )}
                     </>
                   )}
@@ -2409,12 +2228,9 @@ export default function DashboardContent() {
                   <p className="text-sm font-medium text-white">Sign out</p>
                   <p className="text-xs text-white/40 mt-0.5">You'll be redirected to the home page</p>
                 </div>
-                <button
-                  onClick={async () => { await signOut(); }}
-                  className="px-5 py-2 rounded-xl bg-white/10 text-white text-sm font-medium hover:bg-white/15 transition-all"
-                >
+                <Button variant="secondary" onClick={async () => { await signOut(); }}>
                   Sign Out
-                </button>
+                </Button>
               </div>
 
               {/* ── Support ──────────────────────────────────────────── */}
@@ -2423,12 +2239,9 @@ export default function DashboardContent() {
                   <p className="text-sm font-medium text-white">Need help?</p>
                   <p className="text-xs text-white/40 mt-0.5">Questions, bugs, or anything else, we actually read these</p>
                 </div>
-                <a
-                  href="mailto:support@emlet.app"
-                  className="px-5 py-2 rounded-xl bg-white/10 text-white text-sm font-medium hover:bg-white/15 transition-all"
-                >
-                  support@emlet.app
-                </a>
+                <Button asChild variant="secondary">
+                  <a href="mailto:support@emlet.app">support@emlet.app</a>
+                </Button>
               </div>
 
               {/* ── Danger zone ──────────────────────────────────────── */}
@@ -2437,12 +2250,9 @@ export default function DashboardContent() {
                   <p className="text-sm font-medium text-red-400">Delete account</p>
                   <p className="text-xs text-white/30 mt-0.5">Permanently remove your account and all data</p>
                 </div>
-                <a
-                  href="mailto:support@emlet.app?subject=Delete%20my%20Emlet%20account"
-                  className="px-5 py-2 rounded-xl border border-red-500/40 text-red-400 text-sm font-medium hover:bg-red-500/10 transition-all"
-                >
-                  support@emlet.app
-                </a>
+                <Button asChild variant="outline" className="text-destructive hover:text-destructive">
+                  <a href="mailto:support@emlet.app?subject=Delete%20my%20Emlet%20account">support@emlet.app</a>
+                </Button>
               </div>
             </div>
           )}

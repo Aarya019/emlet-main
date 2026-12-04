@@ -45,7 +45,7 @@ export async function GET(
     testSendCreditsRemaining: profile.test_send_credits_remaining,
   } : null;
 
-  return NextResponse.json({ generation, defaultColors, trialStatus });
+  return NextResponse.json({ generation, defaultColors, trialStatus, senderName: brand?.brand_name ?? null });
 }
 
 export async function DELETE(

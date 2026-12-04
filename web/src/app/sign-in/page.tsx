@@ -6,6 +6,9 @@ import PasswordInput from '@/components/PasswordInput';
 import { useState, useEffect, useRef } from 'react';
 import Turnstile, { type TurnstileHandle } from '@/components/Turnstile';
 import ThemeToggle from '@/components/ThemeToggle';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 
 const TURNSTILE_ENABLED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -175,11 +178,12 @@ export default function SignInPage() {
             )}
 
             {/* Google Sign In */}
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-white/20 rounded-lg text-white bg-white/5 hover:bg-white/10 transition-all duration-200 hover:border-white/40 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path
@@ -200,7 +204,7 @@ export default function SignInPage() {
                 />
               </svg>
               Continue with Google
-            </button>
+            </Button>
 
             {/* Divider */}
             <div className="relative">
@@ -215,30 +219,28 @@ export default function SignInPage() {
             {/* Email/Password Form */}
             <form action={handleSubmit} className="space-y-5">
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-white mb-2">
+                <Label htmlFor="email" className="mb-2">
                   Email address
-                </label>
-                <input
+                </Label>
+                <Input
                   id="email"
                   name="email"
                   type="email"
                   autoComplete="email"
                   required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
                   placeholder="you@example.com"
                 />
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-white mb-2">
+                <Label htmlFor="password" className="mb-2">
                   Password
-                </label>
+                </Label>
                 <PasswordInput
                   id="password"
                   name="password"
                   autoComplete="current-password"
                   required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
                   placeholder="••••••••"
                 />
               </div>
@@ -271,7 +273,7 @@ export default function SignInPage() {
                 className="flex justify-center"
               />
 
-              <SubmitButton loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Signing in..." className="w-full flex justify-center py-3 px-4 rounded-lg text-black bg-white font-medium hover:shadow-xl hover:shadow-white/20 hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">Sign in</SubmitButton>
+              <SubmitButton variant="ink" loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Signing in...">Sign in</SubmitButton>
             </form>
           </div>
         </div>

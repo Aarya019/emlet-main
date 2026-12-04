@@ -20,7 +20,14 @@ export const THEME_STORAGE_KEY = 'emlet_theme';
  */
 export const THEME_INIT_SCRIPT = THEME_SWITCHING_ENABLED
   ? `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}catch(e){}})()`
-  : `document.documentElement.setAttribute('data-theme','dark')`;
+  : `document.documentElement.setAttribute('data-theme',/^\\/dashboard\\/email\\/[^/]+\\/?$/.test(location.pathname)?'light':'dark')`;
+
+/**
+ * The email editor (/dashboard/email/[id]) is always light, whatever the rest of the site uses: the init script
+ * above picks light there before first paint, and the editor itself switches the page to light while it is open
+ * (for a move from the dashboard) and puts the previous theme back when it closes.
+ */
+export const EDITOR_THEME: Theme = 'light';
 
 export function readTheme(): Theme {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';

@@ -56,3 +56,23 @@ export async function getAllTemplatesMeta(): Promise<TemplateMeta[]> {
     .map((m) => m.meta)
     .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 }
+
+/**
+ * Draft templates' metadata, newest first, whatever the build. Only for showing the homepage gallery's
+ * design on a Vercel preview before any template is published; never use it on the live site.
+ */
+export async function getDraftTemplatesMeta(): Promise<TemplateMeta[]> {
+  const metas = await Promise.all(
+    listSlugs().map(async (slug) => {
+      try {
+        const mod = await import(`@/content/templates/${slug}`);
+        return mod.meta as TemplateMeta;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return metas
+    .filter((m): m is TemplateMeta => m !== null && Boolean(m.draft))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+}

@@ -6,6 +6,8 @@ import { useState, useRef } from 'react';
 import Turnstile, { type TurnstileHandle } from '@/components/Turnstile';
 import AuthBackground from '@/components/AuthBackground';
 import ThemeToggle from '@/components/ThemeToggle';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const TURNSTILE_ENABLED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -62,16 +64,15 @@ export default function ForgotPasswordPage() {
           ) : (
             <form action={handleSubmit} className="space-y-5">
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-white mb-2">
+                <Label htmlFor="email" className="mb-2">
                   Email address
-                </label>
-                <input
+                </Label>
+                <Input
                   id="email"
                   name="email"
                   type="email"
                   autoComplete="email"
                   required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
                   placeholder="you@example.com"
                 />
               </div>
@@ -84,7 +85,7 @@ export default function ForgotPasswordPage() {
                 className="flex justify-center"
               />
 
-              <SubmitButton loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Sending..." className="w-full flex justify-center py-3 px-4 rounded-lg text-black bg-white font-medium hover:shadow-xl hover:shadow-white/20 hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">Send reset link</SubmitButton>
+              <SubmitButton variant="ink" loading={loading} disabled={(TURNSTILE_ENABLED && !turnstileToken)} pendingText="Sending...">Send reset link</SubmitButton>
             </form>
           )}
 

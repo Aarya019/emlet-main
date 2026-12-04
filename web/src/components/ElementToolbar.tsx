@@ -2,6 +2,7 @@
 
 import type { ElementStyle } from '@/lib/ai/claude';
 import BorderControls from '@/components/BorderControls';
+import { ChevronRightIcon, XIcon } from '@/components/ui/icons';
 
 /** What the preview reports about the clicked element's current look (used to show real values when nothing is overridden). */
 export interface ComputedElementStyle {
@@ -113,7 +114,7 @@ export default function ElementToolbar({
   const showBorder = isButton || isBox || isImage;
 
   return (
-    <div className="sticky top-0 z-20 mb-4 rounded-lg border border-primary-bright/30 bg-surface/95 backdrop-blur p-3 shadow-xl">
+    <div className="rounded-lg border border-primary-bright/30 bg-primary-bright/[0.03] p-3">
       <div className="flex items-center justify-between gap-3 mb-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0" />
@@ -133,7 +134,7 @@ export default function ElementToolbar({
             </button>
           )}
           <button type="button" onClick={onClose} title="Deselect" className="text-white/40 hover:text-white transition-colors text-sm leading-none">
-            ✕
+            <XIcon className="size-4" />
           </button>
         </div>
       </div>
@@ -226,7 +227,7 @@ export default function ElementToolbar({
       {showBorder && (
         <details className="mt-3 group" open={!!style?.border}>
           <summary className="cursor-pointer select-none text-[11px] text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-            <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+            <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
             Border, corners &amp; shadow
           </summary>
           <div className="mt-3 max-w-md">

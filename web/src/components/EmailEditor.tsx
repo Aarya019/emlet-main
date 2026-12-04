@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { EmailGeneration } from '@/lib/db/types';
 import type { GeneratedEmail, EmailSection, FrameOverride, BorderOverride, ElementStyle } from '@/lib/ai/claude';
-import { FONT_REGISTRY, fontFamilyCSS, buildAllFontsGoogleUrl } from '@/lib/email/renderer';
+import { FONT_REGISTRY, fontFamilyCSS, buildAllFontsGoogleUrl, fontVariants } from '@/lib/email/renderer';
 import { runEmailChecklist } from '@/lib/email/checklist';
 import ImageUploadInput from '@/components/ImageUploadInput';
 import IconPicker from '@/components/IconPicker';
@@ -31,9 +31,71 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import ThemeToggle from '@/components/ThemeToggle';
+import { EDITOR_THEME, readTheme, applyTheme } from '@/lib/theme';
 import PublishToEspModal from '@/components/esp/PublishToEspModal';
 import { useEspConnections } from '@/components/esp/useEspConnections';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import {
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowUpIcon,
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  GripVerticalIcon,
+  KeyboardIcon,
+  LayersIcon,
+  MonitorIcon,
+  PlusIcon,
+  Redo2Icon,
+  RotateCcwIcon,
+  SmartphoneIcon,
+  Undo2Icon,
+  XIcon,
+  SendIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  Trash2Icon,
+  UploadIcon,
+} from '@/components/ui/icons';
+
+type PreviewWindow = Window & { __emSelect?: (si: number | null, id: string | null) => void };
+
+/** Where the selected block sits inside the desktop preview, for the floating block toolbar. */
+type SelectionRect = { index: number; top: number; left: number; width: number; height: number; frameWidth: number };
+
+/** Blocks the per-block AI rewrite doesn't apply to. */
+const NO_AI_REWRITE: EmailSection['type'][] = ['divider', 'header', 'social-links'];
+
+/** Shown in the shortcuts dialog (keys, what they do). They work when focus isn't in a text field. */
+const EDITOR_SHORTCUTS: Array<[string[], string]> = [
+  [['↑', '↓'], 'Select the block above or below'],
+  [['Alt', '↑', '↓'], 'Move the selected block up or down'],
+  [['Ctrl/⌘', 'D'], 'Duplicate the selected block'],
+  [['Del'], 'Delete the selected block'],
+  [['Esc'], 'Deselect'],
+  [['Ctrl/⌘', 'Z'], 'Undo'],
+  [['Ctrl/⌘', 'Shift', 'Z'], 'Redo'],
+  [['?'], 'Show these shortcuts'],
+];
+
+type ShortcutKey = { key: string; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean };
 
 interface EmailEditorProps {
   emailId: string;
@@ -50,8 +112,8 @@ const FIELD_SUPPORT: Record<'heading' | 'subheading' | 'button' | 'secondaryButt
 const supportsField = (type: EmailSection['type'], field: keyof typeof FIELD_SUPPORT) => FIELD_SUPPORT[field].includes(type);
 
 const layoutInputCls =
-  'w-full px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20';
-const layoutLabelCls = 'block text-[10px] text-white/30 mb-1 uppercase tracking-wider';
+  'w-full h-7 px-2 bg-surface border border-white/15 rounded-md text-white text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors placeholder-white/30';
+const layoutLabelCls = 'block text-[11px] font-medium text-white/55 mb-1';
 
 function LayoutNumber({ label, value, placeholder, min = 0, max = 999, onChange }: {
   label: string; value: number | undefined; placeholder: string; min?: number; max?: number; onChange: (v: number | undefined) => void;
@@ -211,6 +273,20 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  // Autosave bookkeeping: every edit bumps editSeqRef, so a save that finishes after newer
+  // edits leaves the email marked unsaved, and a failed save isn't retried until the next edit.
+  const editSeqRef = useRef(0);
+  const failedSeqRef = useRef<number | null>(null);
+  const savedHtmlRef = useRef<string | null>(null);
+  const [senderName, setSenderName] = useState<string | null>(null);
+  // Left panel: the email's blocks in order (Layers) or the palette to add one (Add block).
+  const [leftTab, setLeftTab] = useState<'layers' | 'add'>('layers');
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const canvasRef = useRef<HTMLElement | null>(null);
+  // Set when a selection comes from outside the canvas (Layers, a shortcut, a new block) so the canvas scrolls to it.
+  const revealSelectionRef = useRef(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [toast, setToast] = useState<{ id: number; message: string; actionLabel?: string; onAction?: () => void } | null>(null);
 
   // Undo/redo — a capped stack of full editedEmail snapshots. Rapid edits
   // (typing) are coalesced into one entry via debounce; structural actions
@@ -224,7 +300,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const forceImmediateHistoryRef = useRef(false);
   const historyDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
-  const [showAddBlock, setShowAddBlock] = useState(false);
   const [showSendModal, setShowSendModal] = useState(false);
   // Back from Mailchimp's OAuth screen (?esp_connected=… / ?esp_error=…): reopen the Publish modal.
   const [showPublishModal, setShowPublishModal] = useState(
@@ -237,7 +312,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [sendToEmail, setSendToEmail] = useState('');
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ success: boolean; message: string; isUpgradeError?: boolean } | null>(null);
-  const [previewKey, setPreviewKey] = useState(0);
   const [defaultColors, setDefaultColors] = useState<{ bodyBg: string; bodyColor: string; primaryColor: string; secondaryColor: string } | null>(null);
   const [regeneratingSection, setRegeneratingSection] = useState<number | null>(null);
   const [blockError, setBlockError] = useState<{ index: number; message: string; isUpgradeError?: boolean } | null>(null);
@@ -247,19 +321,38 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [selectedElement, setSelectedElement] = useState<{ sectionIndex: number; id: string; kind: string; computed: ComputedElementStyle | null } | null>(null);
   const selectedElementRef = useRef(selectedElement);
   useEffect(() => { selectedElementRef.current = selectedElement; }, [selectedElement]);
+  const selectedSectionRef = useRef(selectedSection);
+  useEffect(() => { selectedSectionRef.current = selectedSection; }, [selectedSection]);
+  const previewModeRef = useRef(previewMode);
+  useEffect(() => { previewModeRef.current = previewMode; }, [previewMode]);
+  const editedEmailRef = useRef(editedEmail);
+  useEffect(() => { editedEmailRef.current = editedEmail; }, [editedEmail]);
   const [aiOpenSection, setAiOpenSection] = useState<number | null>(null);
   const [headingFontDropdownOpen, setHeadingFontDropdownOpen] = useState(false);
   const [bodyFontDropdownOpen, setBodyFontDropdownOpen] = useState(false);
 
   // Always-current ref so the iframe onLoad handler reads latest sections without stale closure
 
-  // Live preview state
-  const [livePreviewHtml, setLivePreviewHtml] = useState<string | null>(null);
+  // Live preview state. The preview iframe is mounted once per view (desktop or mobile) from
+  // frameDoc; after that every re-render is swapped into the same document in place, so the
+  // scroll position and selection stay put and nothing flashes.
+  const [frameDoc, setFrameDoc] = useState<string | null>(null);
+  const latestHtmlRef = useRef<string | null>(null);
+  const lastHeadRef = useRef<string>('');
+  const [selRect, setSelRect] = useState<SelectionRect | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const previewDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewAbortRef = useRef<AbortController | null>(null);
   const sectionRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  // The editor is always light (orange on white), whatever the rest of the site uses. The theme script picks
+  // light before first paint on this page; this covers arriving from the dashboard and puts the theme back on leave.
+  useLayoutEffect(() => {
+    const previous = readTheme();
+    if (previous !== EDITOR_THEME) applyTheme(EDITOR_THEME, { persist: false });
+    return () => { if (previous !== EDITOR_THEME) applyTheme(previous, { persist: false }); };
+  }, []);
 
   const BLOCK_TYPES: Array<{ type: EmailSection['type']; label: string; description: string; icon: string }> = [
     { type: 'hero',          label: 'Hero',          description: 'Large banner with heading & image',   icon: 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z' },
@@ -431,6 +524,67 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     return () => window.removeEventListener('keydown', handler);
   }, [undo, redo]);
 
+  // Re-outlines the selection, fits the desktop iframe to its content and measures the selected
+  // block for the floating toolbar. Runs after every load, in-place swap, resize and selection change.
+  const syncFrame = useCallback(() => {
+    const iframe = iframeRef.current;
+    const doc = iframe?.contentDocument;
+    const win = iframe?.contentWindow as PreviewWindow | null | undefined;
+    if (!iframe || !doc?.body) return;
+    const el = selectedElementRef.current;
+    const si = el ? el.sectionIndex : selectedSectionRef.current;
+    win?.__emSelect?.(si ?? null, el ? el.id : null);
+    let next: SelectionRect | null = null;
+    if (previewModeRef.current === 'desktop') {
+      const cs = win?.getComputedStyle(doc.body);
+      const h = doc.body.offsetHeight + (cs ? (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) : 0);
+      if (h > 0) iframe.style.height = `${Math.max(480, Math.ceil(h))}px`;
+      if (si !== null && si !== undefined) {
+        const root = doc.querySelector(`[data-em-root="${si}"]`);
+        if (root) {
+          const r = root.getBoundingClientRect();
+          next = { index: si, top: r.top, left: r.left, width: r.width, height: r.height, frameWidth: iframe.clientWidth };
+        }
+      }
+    }
+    setSelRect(prev => {
+      if (prev === next) return prev;
+      if (prev && next && prev.index === next.index && prev.top === next.top && prev.left === next.left
+        && prev.width === next.width && prev.height === next.height && prev.frameWidth === next.frameWidth) return prev;
+      return next;
+    });
+  }, []);
+
+  // Swaps freshly rendered HTML into the mounted preview without reloading it.
+  const applyPreviewHtml = useCallback((html: string) => {
+    latestHtmlRef.current = html;
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc?.body || !doc.head || !doc.getElementById('em-editor-style')) {
+      setFrameDoc(html);
+      return;
+    }
+    try {
+      const next = new DOMParser().parseFromString(html, 'text/html');
+      const copyAttrs = (from: Element, to: Element) => {
+        Array.from(to.attributes).forEach(a => to.removeAttribute(a.name));
+        Array.from(from.attributes).forEach(a => to.setAttribute(a.name, a.value));
+      };
+      copyAttrs(next.documentElement, doc.documentElement);
+      const headHtml = next.head.innerHTML;
+      if (headHtml !== lastHeadRef.current) {
+        lastHeadRef.current = headHtml;
+        const editorStyle = doc.getElementById('em-editor-style');
+        doc.head.innerHTML = headHtml;
+        if (editorStyle) doc.head.appendChild(editorStyle);
+      }
+      copyAttrs(next.body, doc.body);
+      doc.body.innerHTML = next.body.innerHTML;
+      syncFrame();
+    } catch {
+      setFrameDoc(html);
+    }
+  }, [syncFrame]);
+
   // Debounced live preview: re-render on every edit with 700ms debounce
   useEffect(() => {
     if (!editedEmail) return;
@@ -449,8 +603,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         });
         if (res.ok) {
           const data = await res.json();
-          setLivePreviewHtml(data.html);
-          setPreviewKey(k => k + 1);
+          if (typeof data.html === 'string') applyPreviewHtml(data.html);
         }
       } catch (e) {
         if ((e as Error).name !== 'AbortError') console.error('Preview error:', e);
@@ -462,7 +615,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       if (previewDebounceRef.current) clearTimeout(previewDebounceRef.current);
       previewAbortRef.current?.abort();
     };
-  }, [editedEmail, emailId]);
+  }, [editedEmail, emailId, applyPreviewHtml]);
+
+  // Keep the outline and floating toolbar in step with the selection, and with the window size.
+  useEffect(() => { syncFrame(); }, [selectedElement, selectedSection, previewMode, syncFrame]);
+  useEffect(() => {
+    window.addEventListener('resize', syncFrame);
+    return () => window.removeEventListener('resize', syncFrame);
+  }, [syncFrame]);
+
+  // Toasts (block deleted · Undo) dismiss themselves after a few seconds.
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const loadEmail = async () => {
     setLoading(true);
@@ -480,6 +647,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       setEmail(data.generation);
       if (data.defaultColors) setDefaultColors(data.defaultColors);
       if (data.trialStatus) setTrialStatus(data.trialStatus);
+      if (typeof data.senderName === 'string') setSenderName(data.senderName);
+      savedHtmlRef.current = data.generation?.html_code ?? null;
+      // The preview iframe starts from the saved render; later edits are swapped in place.
+      setFrameDoc(data.generation?.html_code ?? null);
     } catch (err) {
       console.error('Error loading email:', err);
       setError('An error occurred while loading the email');
@@ -581,22 +752,27 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     const iframe = iframeRef.current;
     if (!iframe?.contentDocument?.body) return;
     const doc = iframe.contentDocument;
+    if (doc.getElementById('em-editor-style')) return;
+    // The head as the email renders it, so in-place swaps only rewrite it when it changes.
+    lastHeadRef.current = doc.head.innerHTML;
 
     const style = doc.createElement('style');
+    style.id = 'em-editor-style';
     style.textContent = `
       [data-em-root] { cursor: pointer !important; outline: 2px solid transparent !important; outline-offset: 2px !important; transition: outline 0.12s ease !important; }
-      [data-em-root]:hover { outline: 1px dashed rgba(150,150,150,0.5) !important; outline-offset: -1px !important; }
-      [data-em-root].em-selected { outline: 1px dashed rgba(180,180,180,0.8) !important; outline-offset: -1px !important; }
-      [data-em-el]:hover { outline: 1px solid rgba(96,165,250,0.5) !important; outline-offset: 1px !important; cursor: pointer !important; }
+      [data-em-root]:hover { outline: 1px solid rgba(234,88,12,0.55) !important; outline-offset: -1px !important; }
+      [data-em-root].em-selected, [data-em-root].em-selected:hover { outline: 2px solid #ea580c !important; outline-offset: -2px !important; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.9) !important; }
+      [data-em-el]:hover { outline: 1px dashed rgba(128,128,128,0.7) !important; outline-offset: 2px !important; cursor: pointer !important; }
       [data-em-field]:not([contenteditable="true"]):hover { cursor: text !important; }
-      .em-el-selected, .em-el-selected:hover { outline: 2px solid rgba(0,255,255,0.9) !important; outline-offset: 2px !important; }
-      [data-em-field][contenteditable="true"] { outline: 2px solid rgba(0,200,200,0.8) !important; outline-offset: 1px !important; border-radius: 2px !important; cursor: text !important; }
+      .em-el-selected, .em-el-selected:hover { outline: 2px solid #ea580c !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px rgba(255,255,255,0.9) !important; }
+      [data-em-field][contenteditable="true"] { outline: 2px solid #ea580c !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px rgba(255,255,255,0.9) !important; border-radius: 2px !important; cursor: text !important; }
     `;
     doc.head.appendChild(style);
 
     const script = doc.createElement('script');
     script.textContent = `(function() {
-  var roots = Array.from(document.querySelectorAll('[data-em-root]'));
+  // Blocks are looked up on every call: the editor swaps new HTML into this document in place.
+  function roots() { return Array.from(document.querySelectorAll('[data-em-root]')); }
 
   function toHex(c) {
     var m = (c || '').match(/[\\d.]+/g);
@@ -625,7 +801,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   // Called by the editor (also after every preview reload) to outline the selected element or block.
   window.__emSelect = function(si, id) {
     Array.from(document.querySelectorAll('.em-el-selected')).forEach(function(n) { n.classList.remove('em-el-selected'); });
-    roots.forEach(function(r) { r.classList.remove('em-selected'); });
+    roots().forEach(function(r) { r.classList.remove('em-selected'); });
     if (si === null || si === undefined) return;
     if (id) {
       var el = Array.from(document.querySelectorAll('[data-em-el]')).filter(function(n) {
@@ -633,7 +809,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       })[0];
       if (el) { el.classList.add('em-el-selected'); return; }
     }
-    roots.forEach(function(r) { if (r.getAttribute('data-em-root') === String(si)) r.classList.add('em-selected'); });
+    roots().forEach(function(r) { if (r.getAttribute('data-em-root') === String(si)) r.classList.add('em-selected'); });
   };
 
   // One delegated click handler: the innermost tagged element under the cursor is selected;
@@ -642,7 +818,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     if (document.querySelector('[contenteditable="true"]')) return;
     var target = e.target;
     var root = target.closest ? target.closest('[data-em-root]') : null;
-    if (!root) return;
+    if (!root) { window.parent.postMessage({ type: 'em-deselect' }, '*'); return; }
     var si = parseInt(root.getAttribute('data-em-root'), 10);
     if (isNaN(si)) return;
     e.preventDefault();
@@ -659,6 +835,18 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     }
     window.parent.postMessage({ type: 'section-click', index: si }, '*');
   }, true);
+
+  // Editor shortcuts still work after clicking into the email (but not while editing text in it).
+  document.addEventListener('keydown', function(e) {
+    if (document.querySelector('[contenteditable="true"]')) return;
+    var k = e.key;
+    var mod = e.metaKey || e.ctrlKey;
+    var wanted = k === 'Escape' || k === 'Delete' || k === 'Backspace' || k === 'ArrowUp' || k === 'ArrowDown' || k === '?' ||
+      (mod && (k === 'd' || k === 'D' || k === 'z' || k === 'Z'));
+    if (!wanted) return;
+    e.preventDefault();
+    window.parent.postMessage({ type: 'em-key', key: k, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey }, '*');
+  });
 
   function startEdit(el) {
     var field = el.getAttribute('data-em-field');
@@ -707,17 +895,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }
 })();`;
     doc.body.appendChild(script);
-    // The preview iframe is rebuilt on every edit, so re-outline whatever is selected.
-    const sel = selectedElementRef.current;
-    (iframe.contentWindow as (Window & { __emSelect?: (si: number | null, id: string | null) => void }) | null)
-      ?.__emSelect?.(sel ? sel.sectionIndex : null, sel ? sel.id : null);
-  }, []);
-
-  // Keep the preview's outline in sync when the selection changes without a reload.
-  useEffect(() => {
-    const win = iframeRef.current?.contentWindow as (Window & { __emSelect?: (si: number | null, id: string | null) => void }) | null | undefined;
-    win?.__emSelect?.(selectedElement ? selectedElement.sectionIndex : null, selectedElement ? selectedElement.id : null);
-  }, [selectedElement]);
+    // Refit whenever the email's height changes (images loading, blocks added or removed).
+    const RO = (iframe.contentWindow as (Window & typeof globalThis) | null)?.ResizeObserver;
+    if (RO) new RO(() => syncFrame()).observe(doc.body);
+    // A fresh mount (first load, or switching desktop/mobile): re-outline whatever is selected.
+    syncFrame();
+  }, [syncFrame]);
 
   const deleteSection = useCallback((index: number) => {
     forceImmediateHistoryRef.current = true;
@@ -763,14 +946,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setIsDirty(true);
   }, []);
 
-  const toggleCollapse = useCallback((index: number) => {
-    setCollapsedSections(prev => {
-      const next = new Set(prev);
-      next.has(index) ? next.delete(index) : next.add(index);
-      return next;
-    });
-  }, []);
-
   const reorderSections = useCallback((oldIndex: number, newIndex: number) => {
     forceImmediateHistoryRef.current = true;
     setSelectedElement(null);
@@ -801,35 +976,167 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setIsDirty(true);
   }, []);
 
-  const addSection = useCallback((type: EmailSection['type']) => {
+  // Puts a block back where it was (the Undo on the "Block deleted" toast).
+  const insertSectionAt = useCallback((index: number, section: EmailSection) => {
     forceImmediateHistoryRef.current = true;
-    const newSection: EmailSection = { type, ...DEFAULT_SECTION[type] } as EmailSection;
+    setSelectedElement(null);
     setEditedEmail(prev => {
       if (!prev) return prev;
-      return { ...prev, sections: [...prev.sections, newSection] };
+      const sections = [...prev.sections];
+      sections.splice(Math.min(index, sections.length), 0, section);
+      return { ...prev, sections };
     });
+    setCollapsedSections(prev => {
+      const next = new Set<number>();
+      prev.forEach(i => next.add(i >= index ? i + 1 : i));
+      next.add(index);
+      return next;
+    });
+    const shiftForInsert = (i: number | null) => i === null ? null : i >= index ? i + 1 : i;
+    setSelectedSection(shiftForInsert);
+    setAiOpenSection(shiftForInsert);
     setIsDirty(true);
-    setShowAddBlock(false);
   }, []);
 
-  const handleCancelChanges = useCallback(() => {
-    if (!email) return;
-    const reverted = JSON.parse(JSON.stringify(email.content_json)) as GeneratedEmail;
-    applyingHistoryRef.current = true;
-    setEditedEmail(reverted);
-    setIsDirty(false);
-    // Any selection/AI-panel state may reference sections that no longer
-    // exist (or moved) once the array reverts to the last-saved shape.
-    setSelectedSection(null);
+  // A new block goes below the selected one (or at the end) and is selected, so its settings open on the right.
+  const addSection = useCallback((type: EmailSection['type']) => {
+    const newSection: EmailSection = { type, ...DEFAULT_SECTION[type] } as EmailSection;
+    const sel = selectedSectionRef.current;
+    const count = editedEmailRef.current?.sections.length ?? 0;
+    const at = sel !== null && sel < count ? sel + 1 : count;
+    insertSectionAt(at, newSection);
+    revealSelectionRef.current = true;
+    setSelectedSection(at);
     setAiOpenSection(null);
-    setCollapsedSections(new Set());
-    // Reverting to the saved state discards whatever was undoable before it —
-    // it becomes the new baseline, same as a fresh load.
-    setHistoryState({ stack: [reverted], index: 0 });
-  }, [email]);
+  }, [insertSectionAt]);
+
+  // Deleting is instant; the toast offers an Undo instead of asking first.
+  const deleteSectionWithUndo = useCallback((index: number) => {
+    const removed = editedEmailRef.current?.sections[index];
+    deleteSection(index);
+    if (!removed) return;
+    const label = BLOCK_TYPES.find(b => b.type === removed.type)?.label ?? 'Block';
+    setToast({
+      id: Date.now(),
+      message: `${label} block deleted`,
+      actionLabel: 'Undo',
+      onAction: () => insertSectionAt(index, removed),
+    });
+  }, [deleteSection, insertSectionAt]);
+
+  // Selecting from Layers or the keyboard: open that block's settings and bring it into view on the canvas.
+  const selectBlock = useCallback((index: number) => {
+    revealSelectionRef.current = previewModeRef.current === 'desktop';
+    setSelectedSection(index);
+    setSelectedElement(null);
+    setAiOpenSection(prev => (prev === index ? prev : null));
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelectedSection(null);
+    setSelectedElement(null);
+    setAiOpenSection(null);
+  }, []);
+
+  // With nothing selected the right panel shows the email's own settings (subject, preview text, fonts, frame).
+  const openEmailSettings = clearSelection;
+
+  // Scroll the canvas to a block selected from outside it, once its position is measured.
+  useEffect(() => {
+    if (!revealSelectionRef.current || !selRect || selRect.index !== selectedSectionRef.current) return;
+    revealSelectionRef.current = false;
+    const canvas = canvasRef.current;
+    const iframe = iframeRef.current;
+    if (!canvas || !iframe) return;
+    const c = canvas.getBoundingClientRect();
+    const top = iframe.getBoundingClientRect().top - c.top + selRect.top;
+    if (top < 48 || top + Math.min(selRect.height, c.height / 2) > c.height - 24) {
+      canvas.scrollTo({ top: Math.max(0, canvas.scrollTop + top - 96), behavior: 'smooth' });
+    }
+  }, [selRect]);
+
+  // Editor shortcuts. Returns true when the key was used. Ctrl/Cmd+Z is handled by the undo effect for the page
+  // itself; from inside the email (fromFrame) it's handled here too.
+  const runShortcut = useCallback((k: ShortcutKey, fromFrame: boolean): boolean => {
+    const mod = k.metaKey || k.ctrlKey;
+    const key = k.key;
+    if (key === '?') { setShortcutsOpen(true); return true; }
+    if (fromFrame && mod && key.toLowerCase() === 'z') { if (k.shiftKey) redo(); else undo(); return true; }
+    const sel = selectedSectionRef.current;
+    const count = editedEmailRef.current?.sections.length ?? 0;
+    if (key === 'Escape') {
+      if (selectedElementRef.current) { setSelectedElement(null); return true; }
+      if (sel !== null) { clearSelection(); return true; }
+      return false;
+    }
+    const isVertical = key === 'ArrowUp' || key === 'ArrowDown';
+    if (sel === null || sel >= count) {
+      if (isVertical && !mod && !k.altKey && count > 0) { selectBlock(key === 'ArrowDown' ? 0 : count - 1); return true; }
+      return false;
+    }
+    if (key === 'Delete' || key === 'Backspace') { deleteSectionWithUndo(sel); return true; }
+    if (mod && key.toLowerCase() === 'd') {
+      duplicateSection(sel);
+      selectBlock(sel + 1);
+      return true;
+    }
+    if (isVertical && k.altKey && !mod) {
+      const to = key === 'ArrowUp' ? sel - 1 : sel + 1;
+      if (to >= 0 && to < count) { revealSelectionRef.current = previewModeRef.current === 'desktop'; reorderSections(sel, to); }
+      return true;
+    }
+    if (isVertical && !mod && !k.altKey) {
+      const to = key === 'ArrowUp' ? Math.max(0, sel - 1) : Math.min(count - 1, sel + 1);
+      selectBlock(to);
+      return true;
+    }
+    return false;
+  }, [undo, redo, clearSelection, selectBlock, deleteSectionWithUndo, duplicateSection, reorderSections]);
+  const runShortcutRef = useRef(runShortcut);
+  useEffect(() => { runShortcutRef.current = runShortcut; }, [runShortcut]);
+  const aiChatOpenRef = useRef(aiChatOpen);
+  useEffect(() => { aiChatOpenRef.current = aiChatOpen; }, [aiChatOpen]);
+
+  // Shortcuts on the page itself: skipped while typing, in menus, tabs and dialogs, and during a keyboard drag.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return;
+        if (target.closest('[role="dialog"], [role="menu"], [role="tablist"], [role="listbox"], [aria-roledescription="sortable"]')) return;
+      }
+      if (document.querySelector('[role="dialog"]') || aiChatOpenRef.current) return;
+      if (e.key.toLowerCase() === 'z' && (e.metaKey || e.ctrlKey)) return;
+      if (runShortcutRef.current(e, false)) e.preventDefault();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
+  // Messages from the email preview: a key pressed inside it, or a click on empty space around the blocks.
+  useEffect(() => {
+    const handler = (e: MessageEvent) => {
+      if (!iframeRef.current || e.source !== iframeRef.current.contentWindow) return;
+      if (e.data?.type === 'em-deselect') { setSelectedSection(null); setSelectedElement(null); setAiOpenSection(null); }
+      if (e.data?.type === 'em-key' && typeof e.data.key === 'string') {
+        if (document.querySelector('[role="dialog"]') || aiChatOpenRef.current) return;
+        runShortcutRef.current({
+          key: e.data.key,
+          metaKey: !!e.data.metaKey,
+          ctrlKey: !!e.data.ctrlKey,
+          shiftKey: !!e.data.shiftKey,
+          altKey: !!e.data.altKey,
+        }, true);
+      }
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, []);
 
   const handleSave = async (): Promise<boolean> => {
     if (!editedEmail) return false;
+    const seq = editSeqRef.current;
     setSaving(true);
     setSaveError(null);
     try {
@@ -839,22 +1146,63 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         body: JSON.stringify({ content_json: editedEmail }),
       });
       if (!res.ok) {
-        setSaveError('Failed to save changes');
+        failedSeqRef.current = seq;
+        setSaveError("Couldn't save");
         return false;
       }
       const data = await res.json();
       setEmail(data.generation);
-      setPreviewKey(k => k + 1);
-      setIsDirty(false);
+      savedHtmlRef.current = data.generation?.html_code ?? savedHtmlRef.current;
+      failedSeqRef.current = null;
+      // Edits made while this save was in flight still need saving.
+      if (editSeqRef.current === seq) setIsDirty(false);
       setLastSavedAt(new Date());
       return true;
     } catch (err) {
       console.error('Save error:', err);
-      setSaveError('An error occurred while saving');
+      failedSeqRef.current = seq;
+      setSaveError("Couldn't save");
       return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  // Autosave: a moment after the last edit, save quietly. A failed save waits for the next edit
+  // (or the Retry in the header) instead of retrying in a loop.
+  const handleSaveRef = useRef(handleSave);
+  handleSaveRef.current = handleSave;
+  useEffect(() => { editSeqRef.current += 1; }, [editedEmail]);
+  useEffect(() => {
+    if (!isDirty || saving) return;
+    if (failedSeqRef.current !== null && failedSeqRef.current === editSeqRef.current) return;
+    const t = setTimeout(() => { void handleSaveRef.current(); }, 1500);
+    return () => clearTimeout(t);
+  }, [editedEmail, isDirty, saving]);
+
+  // Export always downloads what's saved, so save any pending edits first.
+  const exportHtml = async () => {
+    if (isDirty || saving) {
+      const ok = await handleSave();
+      if (!ok) return;
+    }
+    const html = savedHtmlRef.current ?? email?.html_code;
+    if (!html) return;
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(editedEmail?.subject || email?.subject_line || 'email').replace(/[^a-z0-9]/gi, '_')}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const leaveEditor = async () => {
+    if (isDirty || saving) {
+      const ok = await handleSave();
+      if (!ok) { setLeaveConfirmOpen(true); return; }
+    }
+    router.push('/dashboard');
   };
 
   const handleAiEdit = async () => {
@@ -885,8 +1233,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       }
 
       setEditedEmail(data.content_json);
-      setLivePreviewHtml(data.html_code);
-      setPreviewKey(k => k + 1);
+      if (typeof data.html_code === 'string') {
+        applyPreviewHtml(data.html_code);
+        savedHtmlRef.current = data.html_code;
+      }
       // The server already persisted this result (built from our current edits,
       // not stale DB content — see currentContent above), so there's nothing
       // left unsaved; showing "Save Changes" here would just be a no-op save.
@@ -1042,20 +1392,34 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const regenerateLocked = isFreePlan && trialStatus!.creditsRemaining < 1;
   const testSendLocked = isFreePlan && trialStatus!.testSendCreditsRemaining < 1;
 
-  // Block type → accent color for left border
-  const BLOCK_COLORS: Record<string, string> = {
-    hero: '#a855f7', content: '#3b82f6', cta: 'var(--primary)', announcement: '#f59e0b',
-    'image-text': '#10b981', 'feature-list': '#6366f1', testimonial: '#ec4899',
-    testimonials: '#ec4899', stats: '#f97316', gallery: '#14b8a6', 'image-block': '#2dd4bf',
-    'pricing-table': '#8b5cf6', coupon: '#ef4444', columns: '#06b6d4',
-    'social-links': '#84cc16', header: '#94a3b8', footer: '#64748b',
-    divider: '#475569', quote: '#d946ef', 'code-block': '#22d3ee',
-  };
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <div className="flex min-h-screen flex-col bg-black lg:h-dvh lg:overflow-hidden" aria-busy="true" aria-label="Loading the editor">
+        <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-surface px-3">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-8" />
+            <Skeleton className="h-5 w-48" />
+          </div>
+          <Skeleton className="hidden h-8 w-40 md:block" />
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-28" />
+            <Skeleton className="h-8 w-24" />
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div className="space-y-2 border-b border-white/10 bg-surface p-3 lg:w-[272px] lg:border-b-0 lg:border-r">
+            <Skeleton className="mb-3 h-8 w-full" />
+            {Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+          </div>
+          <div className="flex-1 bg-surface-raised p-8">
+            <Skeleton className="mx-auto h-[600px] w-full max-w-[720px] rounded-xl" />
+          </div>
+          <div className="hidden space-y-3 border-l border-white/10 bg-surface p-4 lg:block lg:w-[340px]">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -1093,20 +1457,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           <p className="text-red-300 mb-6">{message}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             {(isFailed || isStuckGenerating) && email && (
-              <button
+              <Button
+                variant="outline"
+                className="text-destructive hover:text-destructive"
                 onClick={handleDeleteAndGoBack}
                 disabled={deletingThisEmail}
-                className="px-6 py-3 rounded-full border border-red-500/40 text-red-300 font-medium hover:bg-red-500/10 transition-all disabled:opacity-50"
               >
                 {deletingThisEmail ? 'Deleting…' : 'Delete this email'}
-              </button>
+              </Button>
             )}
-            <button
+            <Button
+              variant="ink"
               onClick={() => router.push('/dashboard')}
-              className="px-6 py-3 rounded-full bg-white text-black font-medium hover:shadow-xl transition-all"
             >
               Back to Dashboard
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -1114,132 +1479,114 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }
 
   return (
-    <div className="min-h-screen bg-black">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-black/95 backdrop-blur-sm">
-        <div className="max-w-full mx-auto px-4 sm:px-6 py-3 sm:py-4">
-          <div className="flex flex-wrap items-center justify-between gap-y-2">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => {
-                  if (isDirty && !window.confirm('You have unsaved changes. Leave without saving?')) return;
-                  router.push('/dashboard');
-                }}
-                className="flex items-center gap-2 text-white/70 hover:text-white transition-colors group"
-              >
-                <svg className="w-5 h-5 group-hover:-translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                <span className="font-medium">Dashboard</span>
+    <div className="flex min-h-screen flex-col bg-black text-white lg:h-dvh lg:overflow-hidden">
+      {/* Top bar: back, name and save state | desktop or mobile | undo, redo, AI, more and the one main action.
+          Edits save themselves, so there is no Save button. */}
+      <header className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b border-white/10 bg-surface px-2 sm:px-3">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <Button variant="ghost" size="icon" onClick={() => { void leaveEditor(); }} title="Back to dashboard" aria-label="Back to dashboard" className="group shrink-0">
+            <ArrowLeftIcon className="transition-transform group-hover:-translate-x-0.5" />
+          </Button>
+          <div className="h-5 w-px shrink-0 bg-white/10" aria-hidden />
+          <button
+            type="button"
+            onClick={openEmailSettings}
+            className="min-w-0 rounded-md px-2 py-1 text-left transition-colors hover:bg-white/5 cursor-pointer"
+            title="Edit the subject line, preview text and fonts"
+          >
+            <span className="block max-w-[150px] truncate text-sm font-semibold text-white sm:max-w-[260px]">
+              {editedEmail?.subject || emailContent?.subject || 'Untitled email'}
+            </span>
+          </button>
+          <span
+            className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex"
+            aria-live="polite"
+            title={lastSavedAt ? `Last saved at ${lastSavedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : undefined}
+          >
+            <span
+              className={`size-1.5 rounded-full transition-colors ${
+                saveError ? 'bg-destructive' : saving || isDirty ? 'bg-primary-bright animate-pulse' : 'bg-brand-lime-bright'
+              }`}
+              aria-hidden
+            />
+            {saveError ? (
+              <button type="button" onClick={() => { void handleSave(); }} className="text-destructive hover:underline cursor-pointer">
+                Couldn&apos;t save. Retry
               </button>
-              <div className="h-6 w-px bg-white/10"></div>
-              <h2 className="text-white font-semibold truncate max-w-[140px] sm:max-w-md">
-                {emailContent?.subject || 'Untitled Email'}
-              </h2>
-            </div>
+            ) : saving ? 'Saving…' : isDirty ? 'Editing…' : 'Saved'}
+          </span>
+        </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <ThemeToggle size="sm" />
-              <div className="flex items-center gap-1 mr-1">
-                <button
-                  onClick={undo}
-                  disabled={historyState.index <= 0}
-                  title="Undo (Ctrl+Z)"
-                  className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L4 10m0 0l5-5m-5 5h11a4 4 0 010 8h-1" />
-                  </svg>
-                </button>
-                <button
-                  onClick={redo}
-                  disabled={historyState.index >= historyState.stack.length - 1}
-                  title="Redo (Ctrl+Shift+Z)"
-                  className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l5-5m0 0l-5-5m5 5H9a4 4 0 000 8h1" />
-                  </svg>
-                </button>
-              </div>
-              {!isDirty && lastSavedAt && !saveError && (
-                <span className="text-white/30 text-xs whitespace-nowrap">
-                  Saved at {lastSavedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                </span>
-              )}
-              {saveError && (
-                <span className="text-red-400 text-xs">{saveError}</span>
-              )}
-              <div className="relative">
-                <span className="absolute -top-2 -right-2 z-10 px-2 py-0.5 rounded-full bg-[#fbbf24] text-pure-black text-[10px] font-extrabold tracking-wide shadow-sm">
-                  Beta
-                </span>
-                <button
-                  onClick={() => { setShowVerifyModal(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setAiChatOpen(true); }}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-primary to-brand-lime text-on-primary text-sm font-bold flex items-center gap-2 whitespace-nowrap hover:shadow-lg hover:shadow-primary-bright/30 transition-all"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8V4H8" />
-                              <rect x="4" y="8" width="16" height="12" rx="2" strokeWidth={2} />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2 14h2" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 14h2" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13v2" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13v2" />
-                  </svg>
-                  Edit with AI
-                </button>
-              </div>
-              {isDirty && (
-                <button
-                  onClick={handleCancelChanges}
-                  className="px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all border border-white/20 text-white/60 hover:border-white/40 hover:text-white/80"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                  Cancel
-                </button>
-              )}
-              <button
-                onClick={handleSave}
-                disabled={!isDirty || saving}
-                className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${
-                  isDirty
-                    ? 'bg-gradient-to-r from-primary to-brand-lime text-on-primary hover:shadow-lg hover:shadow-primary-bright/30'
-                    : 'border border-white/10 text-white/30 cursor-not-allowed'
-                }`}
-              >
-                {saving ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-black/30 border-t-black/80 rounded-full animate-spin" />
-                    Saving…
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    {isDirty ? 'Save Changes' : 'Saved'}
-                  </>
-                )}
-              </button>
-              <button
-                onClick={() => { if (aiLoading) return; setAiChatOpen(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setShowVerifyModal(true); }}
-                disabled={!editedEmail}
-                className="relative px-4 py-2 rounded-lg border border-white/20 text-white hover:bg-white/5 transition-all text-sm font-medium flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Verify
+        {/* Device toggle */}
+        <Tabs
+          value={previewMode}
+          onValueChange={(v) => {
+            // The other view mounts a fresh iframe: start it from the latest render.
+            setFrameDoc(prev => latestHtmlRef.current ?? prev);
+            setPreviewMode(v as 'desktop' | 'mobile');
+          }}
+          className="hidden md:flex"
+        >
+          <TabsList className="h-8">
+            <TabsTrigger value="desktop" className="px-2.5 text-xs" title="Desktop preview">
+              <MonitorIcon />
+              Desktop
+            </TabsTrigger>
+            <TabsTrigger value="mobile" className="px-2.5 text-xs" title="Mobile preview">
+              <SmartphoneIcon />
+              Mobile
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        <div className="flex flex-1 items-center justify-end gap-1">
+          <Button variant="ghost" size="icon" onClick={undo} disabled={historyState.index <= 0} title="Undo (Ctrl+Z)" aria-label="Undo">
+            <Undo2Icon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={redo}
+            disabled={historyState.index >= historyState.stack.length - 1}
+            title="Redo (Ctrl+Shift+Z)"
+            aria-label="Redo"
+          >
+            <Redo2Icon />
+          </Button>
+          <div className="mx-1 hidden h-5 w-px bg-white/10 sm:block" aria-hidden />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { setShowVerifyModal(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setAiChatOpen(true); }}
+            title="Edit the whole email with AI"
+          >
+            <SparklesIcon className="text-primary" />
+            <span className="hidden sm:inline">Edit with AI</span>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="More actions" title="More actions" className="relative">
+                <EllipsisIcon />
                 {verifyIssueCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-pure-white text-[10px] font-bold flex items-center justify-center">
-                    {verifyIssueCount}
-                  </span>
+                  <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive" aria-hidden />
                 )}
-              </button>
-              <button
-                onClick={() => {
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+              <DropdownMenuItem
+                disabled={!editedEmail}
+                onSelect={() => { if (aiLoading) return; setAiChatOpen(false); setShowSendModal(false); setShowPublishModal(false); setSendResult(null); setShowVerifyModal(true); }}
+              >
+                <CircleCheckIcon />
+                Check before sending
+                {verifyIssueCount > 0 && (
+                  <span className="ml-auto text-xs font-medium text-destructive">{verifyIssueCount} to fix</span>
+                )}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!email.html_code}
+                title={testSendLocked ? "You've used all 3 of your free test sends this month. Upgrade to Professional for unlimited use." : undefined}
+                onSelect={() => {
                   if (aiLoading) return;
                   setAiChatOpen(false);
                   setShowVerifyModal(false);
@@ -1248,378 +1595,636 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   setSendToEmail('');
                   setShowSendModal(true);
                 }}
-                disabled={!email.html_code}
-                title={testSendLocked ? "You've used all 3 of your free test sends this month — upgrade to Professional for unlimited use." : undefined}
-                className="px-4 py-2 rounded-lg border border-white/20 text-white hover:bg-white/5 transition-all text-sm font-medium flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
-                Send Test
-              </button>
-              <button
-                onClick={() => {
-                  if (!email.html_code) return;
-                  const blob = new Blob([email.html_code], { type: 'text/html' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `${emailContent.subject?.replace(/[^a-z0-9]/gi, '_') || 'email'}.html`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-                disabled={!email.html_code}
-                className="px-4 py-2 rounded-lg border border-white/20 text-white hover:bg-white/5 transition-all text-sm font-medium flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                Export HTML
-              </button>
+                <SendIcon />
+                Send a test email
+              </DropdownMenuItem>
               {esp.available && (
-                <button
-                  onClick={() => {
-                    if (aiLoading) return;
-                    setAiChatOpen(false);
-                    setShowVerifyModal(false);
-                    setShowSendModal(false);
-                    setSendResult(null);
-                    setShowPublishModal(true);
-                  }}
-                  disabled={!email.html_code}
-                  title="Push this email into Mailchimp, Klaviyo, Brevo or MailerLite"
-                  className="px-4 py-2 rounded-lg bg-white text-black hover:shadow-lg hover:shadow-white/20 transition-all text-sm font-bold flex items-center gap-2 whitespace-nowrap disabled:opacity-40"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                  </svg>
-                  Publish
-                </button>
+                <DropdownMenuItem disabled={!email.html_code} onSelect={() => { void exportHtml(); }}>
+                  <DownloadIcon />
+                  Export HTML
+                </DropdownMenuItem>
               )}
-            </div>
-          </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+                <KeyboardIcon />
+                Keyboard shortcuts
+                <span className="ml-auto text-xs text-muted-foreground">?</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {esp.available ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                if (aiLoading) return;
+                setAiChatOpen(false);
+                setShowVerifyModal(false);
+                setShowSendModal(false);
+                setSendResult(null);
+                setShowPublishModal(true);
+              }}
+              disabled={!email.html_code}
+              title="Push this email into Mailchimp, Klaviyo, Brevo or MailerLite"
+            >
+              <UploadIcon />
+              Publish
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => { void exportHtml(); }} disabled={!email.html_code}>
+              <DownloadIcon />
+              <span className="hidden sm:inline">Export HTML</span>
+              <span className="sm:hidden">Export</span>
+            </Button>
+          )}
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="relative">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-0">
-          
-          {/* Editor Panel - LEFT (1/3 width) */}
-          <div className="lg:col-span-1 relative border-r border-white/10">
-            <div className="h-[calc(100vh-73px)] overflow-y-auto p-6 space-y-4">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-white">Blocks</h2>
-                    {editedEmail && (
-                      <span className="px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[10px] font-bold text-white/50 uppercase tracking-wide">
-                        {editedEmail.sections.length} blocks
-                      </span>
-                    )}
+      <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {/* LEFT: layers (the email's blocks, in order) and the block palette */}
+        <aside className="flex shrink-0 flex-col border-b border-white/10 bg-surface max-lg:max-h-[45vh] lg:w-[272px] lg:border-b-0 lg:border-r">
+          <div className="border-b border-white/10 p-2">
+            <Tabs value={leftTab} onValueChange={(v) => setLeftTab(v as 'layers' | 'add')}>
+              <TabsList className="grid h-8 w-full grid-cols-2">
+                <TabsTrigger value="layers" className="text-xs">
+                  <LayersIcon />
+                  Layers
+                  {editedEmail && <span className="text-[10px] font-normal text-muted-foreground">{editedEmail.sections.length}</span>}
+                </TabsTrigger>
+                <TabsTrigger value="add" className="text-xs">
+                  <PlusIcon />
+                  Add block
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            {editedEmail && leftTab === 'layers' && (
+              editedEmail.sections.length === 0 ? (
+                <div className="mx-1 mt-2 rounded-lg border border-dashed border-white/15 px-4 py-8 text-center animate-in fade-in-0 duration-200">
+                  <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-primary-bright/10 text-primary">
+                    <LayersIcon className="size-5" />
                   </div>
-                  <p className="text-xs text-white/40 mt-0.5">
-                    {isDirty ? (
-                      <span className="text-yellow-400 flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 inline-block" />
-                        Unsaved changes
+                  <p className="text-sm font-medium text-white">No blocks yet</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Add a hero, some text or a button to start your email.</p>
+                  <Button size="sm" className="mt-4" onClick={() => setLeftTab('add')}>
+                    <PlusIcon />
+                    Add a block
+                  </Button>
+                </div>
+              ) : (
+                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                  <SortableContext items={editedEmail.sections.map((_, i) => i)} strategy={verticalListSortingStrategy}>
+                    <div className="space-y-0.5" aria-label="Blocks in this email">
+                      {editedEmail.sections.map((section, index) => {
+                        const isSelected = selectedSection === index;
+                        const blockMeta = BLOCK_TYPES.find(b => b.type === section.type);
+                        const preview = section.heading || section.quote || section.text || '';
+                        return (
+                          <SortableSectionItem key={index} id={index}>
+                            {(dragHandleProps) => (
+                              <div
+                                ref={el => { if (el) sectionRefs.current.set(index, el); else sectionRefs.current.delete(index); }}
+                                role="button"
+                                tabIndex={0}
+                                aria-pressed={isSelected}
+                                onClick={() => selectBlock(index)}
+                                onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectBlock(index); } }}
+                                className={`group relative flex items-center gap-1.5 rounded-md py-1.5 pl-0.5 pr-1 text-left transition-colors cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                                  isSelected ? 'bg-primary-bright/10' : 'hover:bg-white/5'
+                                }`}
+                              >
+                                {isSelected && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
+                                <span
+                                  {...dragHandleProps}
+                                  onClick={e => e.stopPropagation()}
+                                  title="Drag to reorder"
+                                  aria-label={`Drag ${blockMeta?.label ?? section.type} block`}
+                                  className="flex h-7 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded text-white/30 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
+                                >
+                                  <GripVerticalIcon className="size-3.5" />
+                                </span>
+                                <span className={`flex size-6 shrink-0 items-center justify-center rounded transition-colors ${isSelected ? 'bg-primary-bright/15 text-primary' : 'bg-white/[0.06] text-white/55'}`}>
+                                  <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={blockMeta?.icon ?? 'M4 6h16M4 12h16M4 18h16'} />
+                                  </svg>
+                                </span>
+                                <span className="min-w-0 flex-1 pl-0.5">
+                                  <span className={`block truncate text-[13px] font-medium leading-tight ${isSelected ? 'text-primary' : 'text-white/85'}`}>
+                                    {blockMeta?.label ?? section.type}
+                                  </span>
+                                  {preview && <span className="block truncate text-[11px] leading-tight text-muted-foreground">{preview}</span>}
+                                </span>
+                                {section.sectionPrompt && !isSelected && (
+                                  <SparklesIcon className="size-3 shrink-0 text-primary group-hover:hidden" aria-label="Has AI instructions" />
+                                )}
+                                <span className="hidden shrink-0 items-center group-hover:flex group-focus-within:flex" onClick={e => e.stopPropagation()}>
+                                  <button
+                                    type="button"
+                                    onClick={() => duplicateSection(index)}
+                                    className="flex size-6 items-center justify-center rounded text-white/45 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                                    title="Duplicate (Ctrl+D)"
+                                    aria-label="Duplicate block"
+                                  >
+                                    <CopyIcon className="size-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteSectionWithUndo(index)}
+                                    className="flex size-6 items-center justify-center rounded text-white/45 transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                                    title="Delete (Del)"
+                                    aria-label="Delete block"
+                                  >
+                                    <Trash2Icon className="size-3.5" />
+                                  </button>
+                                </span>
+                              </div>
+                            )}
+                          </SortableSectionItem>
+                        );
+                      })}
+                    </div>
+                  </SortableContext>
+                </DndContext>
+              )
+            )}
+
+            {leftTab === 'add' && (
+              <div className="animate-in fade-in-0 duration-200">
+                <p className="px-1 pb-2 text-[11px] text-muted-foreground">
+                  {selectedSection !== null && editedEmail?.sections[selectedSection]
+                    ? `Adds below block ${selectedSection + 1}`
+                    : 'Adds at the end of the email'}
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {BLOCK_TYPES.map(({ type, label, description, icon }) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => addSection(type)}
+                      disabled={!editedEmail}
+                      title={description}
+                      className="group flex flex-col items-center gap-1.5 rounded-lg border border-white/10 bg-surface px-2 py-3 text-center transition-all hover:-translate-y-px hover:border-primary-bright/50 hover:shadow-sm active:translate-y-0 cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      <span className="flex size-8 items-center justify-center rounded-md bg-white/[0.05] text-white/55 transition-colors group-hover:bg-primary-bright/10 group-hover:text-primary">
+                        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icon} />
+                        </svg>
                       </span>
-                    ) : 'Drag to reorder · click to edit'}
-                  </p>
+                      <span className="text-xs font-medium leading-tight text-white/85">{label}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
+            )}
+          </div>
 
-              {editedEmail && (
-                <>
-                  {/* Subject Line */}
-                  <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
-                    <label className="block text-xs font-medium text-white/40 mb-2 uppercase tracking-wider">Subject Line</label>
-                    <input
-                      type="text"
-                      value={editedEmail.subject || ''}
-                      onChange={e => updateEmailField('subject', e.target.value)}
-                      className="w-full px-0 py-1 bg-transparent border-0 text-white text-base font-semibold focus:outline-none focus:ring-0 placeholder-white/30"
-                      placeholder="Enter subject line…"
-                    />
-                  </div>
+          <div className="border-t border-white/10 p-2">
+            <button
+              type="button"
+              onClick={openEmailSettings}
+              disabled={!editedEmail}
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-2 text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                selectedSection === null ? 'bg-primary-bright/10 text-primary' : 'text-white/70 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <SlidersHorizontalIcon className="size-4" />
+              Email settings
+            </button>
+          </div>
 
-                  {/* Preview Text */}
-                  <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
-                    <label className="block text-xs font-medium text-white/40 mb-2 uppercase tracking-wider">Preview Text</label>
-                    <input
-                      type="text"
-                      value={editedEmail.previewText || ''}
-                      onChange={e => updateEmailField('previewText', e.target.value)}
-                      className="w-full px-0 py-1 bg-transparent border-0 text-white focus:outline-none focus:ring-0 placeholder-white/30"
-                      placeholder="Enter preview text…"
-                    />
-                  </div>
+            {/* Send Test Email Modal */}
+            <Dialog
+              open={showSendModal}
+              onOpenChange={(open) => { if (!open && !sending) { setShowSendModal(false); setSendResult(null); } }}
+            >
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Send Test Email</DialogTitle>
+                  <DialogDescription>Send a preview of this email to any inbox to see how it looks.</DialogDescription>
+                </DialogHeader>
 
-                  {/* Email Type */}
-                  <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
-                    <label className="block text-xs font-medium text-white/40 mb-2 uppercase tracking-wider">Email Type</label>
-                    <select
-                      value={editedEmail.emailType || 'other'}
-                      onChange={e => updateEmailField('emailType', e.target.value)}
-                      className="w-full px-0 py-1 bg-transparent border-0 text-white focus:outline-none focus:ring-0"
-                    >
-                      {['promotional', 'newsletter', 'educational', 'transactional', 'other'].map(t => (
-                        <option key={t} value={t} className="bg-surface capitalize">{t}</option>
-                      ))}
-                    </select>
-                  </div>
+            {/* Result Banner */}
+            {sendResult && (
+              <div className={`mb-4 px-4 py-3 rounded-lg text-sm font-medium ${sendResult.success ? 'bg-brand-mint-bright/10 border border-brand-mint-bright/30 text-brand-mint' : 'bg-red-500/10 border border-red-500/30 text-red-400'}`}>
+                {sendResult.message}
+                {sendResult.isUpgradeError && (
+                  <>
+                    {' '}
+                    <Link href="/#pricing" className="underline font-semibold text-red-300 hover:text-white transition-colors">
+                      Upgrade to Professional →
+                    </Link>
+                  </>
+                )}
+              </div>
+            )}
 
-                  {/* Font Picker */}
-                  {(() => {
-                    const fontNames = Object.keys(FONT_REGISTRY);
-                    const currentHeading = editedEmail.fontPairing?.heading ?? '';
-                    const currentBody    = editedEmail.fontPairing?.body    ?? '';
-                    const setPairing = (heading: string, body: string) => {
-                      setEditedEmail(prev => prev ? { ...prev, fontPairing: { heading, body }, fontVariant: undefined } : prev);
-                      setIsDirty(true);
-                    };
+                <div className="grid gap-2">
+                  <Label htmlFor="send-test-email">Recipient email address</Label>
+                  <Input
+                    id="send-test-email"
+                    type="email"
+                    value={sendToEmail}
+                    onChange={(e) => setSendToEmail(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !sending) handleSendTestEmail(); }}
+                    placeholder="you@example.com"
+                    disabled={sending}
+                  />
+                </div>
 
-                    const FontDropdown = ({
-                      label, value, onSelect, isOpen, setIsOpen,
-                    }: {
-                      label: string;
-                      value: string;
-                      onSelect: (name: string) => void;
-                      isOpen: boolean;
-                      setIsOpen: (open: boolean) => void;
-                    }) => (
-                      <div>
-                        <span className="block text-[11px] text-white/40 mb-1">{label}</span>
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    onClick={() => { setShowSendModal(false); setSendResult(null); }}
+                    disabled={sending}
+                  >
+                    Cancel
+                  </Button>
+                  <Button onClick={handleSendTestEmail} disabled={sending || !sendToEmail.trim()}>
+                    {sending ? (
+                      <>
+                        <svg className="animate-spin" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        Sending...
+                      </>
+                    ) : (
+                      'Send Email'
+                    )}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            {/* Publish to email tool (ESP) Modal */}
+            {showPublishModal && esp.available && (
+              <div className="fixed inset-0 z-50">
+              <PublishToEspModal
+                emailId={email.id}
+                connections={esp.connections}
+                mailchimpEnabled={esp.mailchimpEnabled}
+                refreshConnections={esp.refresh}
+                ensureSaved={async () => (isDirty ? handleSave() : true)}
+                onClose={() => setShowPublishModal(false)}
+              />
+              </div>
+            )}
+
+            {/* Verify Email Modal */}
+            {showVerifyModal && editedEmail && defaultColors && (
+              <EmailVerifyModal
+                email={editedEmail}
+                colors={defaultColors}
+                htmlCode={email?.html_code ?? null}
+                onClose={() => setShowVerifyModal(false)}
+              />
+            )}
+
+            {upgradeModalMessage && (
+              <UpgradeModal message={upgradeModalMessage} onClose={() => setUpgradeModalMessage(null)} />
+            )}
+
+        </aside>
+
+        {/* CENTRE: the canvas. Click empty space to deselect. */}
+        <section
+          ref={canvasRef}
+          data-canvas-bg
+          onClick={e => { if ((e.target as HTMLElement).closest('[data-canvas-bg]') === e.target) clearSelection(); }}
+          className="relative min-h-[70vh] min-w-0 flex-1 overflow-y-auto bg-surface-raised px-4 py-6 sm:px-8 sm:py-8 lg:min-h-0"
+          style={{ backgroundImage: 'radial-gradient(circle, color-mix(in oklab, var(--color-white) 13%, transparent) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
+        >
+          {/* Device toggle for small screens (the top bar has it from md up) */}
+          <div data-canvas-bg className="mb-4 flex justify-center md:hidden">
+            <Tabs
+              value={previewMode}
+              onValueChange={(v) => { setFrameDoc(prev => latestHtmlRef.current ?? prev); setPreviewMode(v as 'desktop' | 'mobile'); }}
+            >
+              <TabsList className="h-8">
+                <TabsTrigger value="desktop" className="px-2.5 text-xs"><MonitorIcon />Desktop</TabsTrigger>
+                <TabsTrigger value="mobile" className="px-2.5 text-xs"><SmartphoneIcon />Mobile</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+
+          {editedEmail && editedEmail.sections.length === 0 && (
+            <div data-canvas-bg className="mx-auto mb-6 max-w-[720px] rounded-xl border border-dashed border-white/20 bg-surface/80 px-6 py-10 text-center animate-in fade-in-0 duration-300">
+              <p className="text-sm font-semibold text-white">This email is empty</p>
+              <p className="mt-1 text-xs text-muted-foreground">Pick a block on the left to add it, or ask AI to write the email for you.</p>
+              <div className="mt-4 flex justify-center gap-2">
+                <Button size="sm" onClick={() => setLeftTab('add')}><PlusIcon />Add a block</Button>
+                <Button size="sm" variant="outline" onClick={() => setAiChatOpen(true)}><SparklesIcon className="text-primary" />Edit with AI</Button>
+              </div>
+            </div>
+          )}
+
+              <div data-canvas-bg className={`mx-auto transition-all duration-300 ${
+                previewMode === 'mobile' ? 'max-w-[375px]' : 'max-w-full'
+              }`}>
+                {email.html_code ? (
+                  previewMode === 'desktop' ? (
+                    // Desktop: the email at its real width on a plain canvas, under an inbox header.
+                    <div data-canvas-bg className="relative">
+                      {previewing && (
+                        <div className="absolute inset-x-0 top-0 h-0.5 bg-primary/70 animate-pulse" role="progressbar" aria-label="Updating preview" />
+                      )}
+                      <div className="mx-auto max-w-[720px] overflow-hidden rounded-xl border border-white/10 bg-surface shadow-lg">
+                        <button
+                          type="button"
+                          onClick={openEmailSettings}
+                          className="flex w-full items-start gap-3 border-b border-white/10 px-5 py-4 text-left transition-colors hover:bg-white/[0.03] cursor-pointer"
+                          title="Edit the subject line and preview text"
+                        >
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-semibold text-white/80">
+                            {(senderName || 'Y').trim().charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-3">
+                              <span className="truncate text-sm font-semibold text-white">{senderName || 'Your brand'}</span>
+                              <span className="shrink-0 text-xs text-muted-foreground">Now</span>
+                            </div>
+                            <p className="truncate text-sm text-white">{editedEmail?.subject || 'No subject line yet'}</p>
+                            <p className="truncate text-xs text-muted-foreground">{editedEmail?.previewText || 'No preview text yet'}</p>
+                          </div>
+                        </button>
                         <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setIsOpen(!isOpen)}
-                            className="w-full flex items-center justify-between bg-black/30 border border-white/10 rounded px-2 py-1.5 text-xs text-white hover:border-white/30 focus:outline-none focus:border-white/30"
-                          >
-                            <span className="truncate" style={{ fontFamily: value ? fontFamilyCSS(value) : undefined }}>
-                              {value || '— style default —'}
-                            </span>
-                            <svg className={`w-3.5 h-3.5 text-white/40 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                          </button>
-                          {isOpen && (
-                            <>
-                              <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
-                              <div className="absolute left-0 top-full mt-1 w-full max-h-[260px] bg-gradient-to-b from-black via-black to-black/95 border border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 backdrop-blur-xl">
-                                <button
-                                  type="button"
-                                  onClick={() => { onSelect(''); setIsOpen(false); }}
-                                  className={`w-full px-3 py-2 text-left text-xs hover:bg-white/10 transition-colors border-b border-white/5 ${value === '' ? 'text-primary bg-primary-bright/10' : 'text-white/50'}`}
+                          <iframe
+                            ref={iframeRef}
+                            srcDoc={frameDoc ?? email.html_code}
+                            title="Email Preview"
+                            className="w-full border-0 block"
+                            style={{ height: '700px' }}
+                            sandbox="allow-same-origin allow-scripts"
+                            onLoad={handleIframeLoad}
+                          />
+                          {selRect && editedEmail?.sections[selRect.index] && (() => {
+                            const i = selRect.index;
+                            const section = editedEmail.sections[i];
+                            const label = BLOCK_TYPES.find(b => b.type === section.type)?.label ?? section.type;
+                            const canRewrite = !NO_AI_REWRITE.includes(section.type);
+                            // Beside the block when there's room, otherwise just inside its right edge.
+                            const barWidth = 46;
+                            const right = selRect.left + selRect.width;
+                            const barLeft = right + 6 + barWidth <= selRect.frameWidth ? right + 6 : Math.max(0, right - barWidth - 6);
+                            return (
+                              <>
+                                <div
+                                  className="pointer-events-none absolute z-10 rounded-sm bg-primary px-1.5 py-0.5 text-[11px] font-medium text-on-primary shadow-sm"
+                                  style={{ top: Math.max(0, selRect.top - 22), left: Math.max(0, selRect.left) }}
                                 >
-                                  — style default —
-                                </button>
-                                {fontNames.map(name => (
-                                  <button
-                                    key={name}
-                                    type="button"
-                                    onClick={() => { onSelect(name); setIsOpen(false); }}
-                                    className={`w-full px-3 py-2 text-left text-sm hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0 ${value === name ? 'text-primary bg-primary-bright/10' : 'text-white'}`}
-                                    style={{ fontFamily: fontFamilyCSS(name) }}
+                                  {label}
+                                </div>
+                                <div
+                                  className="absolute z-10 flex flex-col gap-0.5 rounded-md border border-border bg-popover p-1 shadow-md"
+                                  style={{ top: Math.max(0, selRect.top), left: barLeft }}
+                                  role="toolbar"
+                                  aria-label={`${label} block`}
+                                >
+                                  <Button variant="ghost" size="icon" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
+                                    <ArrowUpIcon />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" title="Move down" aria-label="Move block down" disabled={i >= editedEmail.sections.length - 1} onClick={() => reorderSections(i, i + 1)}>
+                                    <ArrowDownIcon />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" title="Duplicate" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
+                                    <CopyIcon />
+                                  </Button>
+                                  {canRewrite && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      title="Rewrite with AI"
+                                      aria-label="Rewrite block with AI"
+                                      onClick={() => {
+                                        setSelectedSection(i);
+                                        setAiOpenSection(i);
+                                      }}
+                                    >
+                                      <SparklesIcon />
+                                    </Button>
+                                  )}
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title="Delete"
+                                    aria-label="Delete block"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => { setSelectedSection(null); deleteSectionWithUndo(i); }}
                                   >
-                                    {name}
-                                  </button>
-                                ))}
+                                    <Trash2Icon />
+                                  </Button>
+                                </div>
+                              </>
+                            );
+                          })()}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    // Mobile: iPhone 15 Pro frame
+                    <div data-theme="dark" className="mx-auto select-none" style={{ width: '390px' }}>
+                      {/* Outer shell */}
+                      <div className="relative rounded-[3rem] bg-gradient-to-b from-[#2a2a2a] to-[#1a1a1a] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.8),inset_0_0_0_1px_rgba(255,255,255,0.05)]" style={{ padding: '14px' }}>
+
+                        {/* Side buttons — volume up */}
+                        <div className="absolute rounded-l-sm bg-[#2e2e2e]" style={{ left: '-3px', top: '108px', width: '3px', height: '32px' }} />
+                        {/* Side buttons — volume down */}
+                        <div className="absolute rounded-l-sm bg-[#2e2e2e]" style={{ left: '-3px', top: '152px', width: '3px', height: '32px' }} />
+                        {/* Side buttons — action button */}
+                        <div className="absolute rounded-l-sm bg-[#2e2e2e]" style={{ left: '-3px', top: '72px', width: '3px', height: '24px' }} />
+                        {/* Side buttons — power/lock */}
+                        <div className="absolute rounded-r-sm bg-[#2e2e2e]" style={{ right: '-3px', top: '120px', width: '3px', height: '56px' }} />
+
+                        {/* Inner screen bezel */}
+                        <div className="rounded-[2.4rem] overflow-hidden bg-black relative" style={{ height: '814px' }}>
+
+                          {/* Status bar */}
+                          <div className="flex items-center justify-between bg-black px-6 pt-3 pb-1" style={{ height: '50px' }}>
+                            <span className="text-white text-xs font-semibold" style={{ fontSize: '13px' }}>9:41</span>
+                            {/* Dynamic Island */}
+                            <div className="absolute left-1/2 -translate-x-1/2 top-3 bg-black rounded-full z-10 flex items-center justify-center gap-2" style={{ width: '120px', height: '34px', boxShadow: '0 0 0 1px rgba(255,255,255,0.08)' }}>
+                              {/* Camera dot */}
+                              <div className="rounded-full bg-[#1c1c1e]" style={{ width: '11px', height: '11px' }} />
+                              {/* FaceID sensors */}
+                              <div className="rounded-full bg-[#2a2a2c]" style={{ width: '8px', height: '8px' }} />
+                            </div>
+                            {/* Status icons */}
+                            <div className="flex items-center gap-1.5">
+                              {/* Signal */}
+                              <svg width="17" height="12" viewBox="0 0 17 12" fill="white">
+                                <rect x="0" y="7" width="3" height="5" rx="0.5" opacity="0.4"/>
+                                <rect x="4.5" y="5" width="3" height="7" rx="0.5" opacity="0.6"/>
+                                <rect x="9" y="2.5" width="3" height="9.5" rx="0.5" opacity="0.8"/>
+                                <rect x="13.5" y="0" width="3" height="12" rx="0.5"/>
+                              </svg>
+                              {/* WiFi */}
+                              <svg width="16" height="12" viewBox="0 0 16 12" fill="white">
+                                <path d="M8 9.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/>
+                                <path d="M3.5 6.5a6.5 6.5 0 019 0" stroke="white" strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.6"/>
+                                <path d="M1 4A9.8 9.8 0 0115 4" stroke="white" strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.3"/>
+                              </svg>
+                              {/* Battery */}
+                              <div className="flex items-center gap-0.5">
+                                <div className="rounded-sm border border-white/70 relative flex items-center" style={{ width: '24px', height: '12px', padding: '2px' }}>
+                                  <div className="bg-white rounded-sm h-full" style={{ width: '70%' }} />
+                                </div>
+                                <div className="rounded-r-sm bg-white/50" style={{ width: '2px', height: '5px' }} />
                               </div>
-                            </>
+                            </div>
+                          </div>
+
+                          {/* Scrollable email content */}
+                          <div className="overflow-hidden" style={{ height: '764px' }}>
+                            <iframe
+                              ref={iframeRef}
+                              srcDoc={frameDoc ?? email.html_code}
+                              title="Email Preview"
+                              className="w-full border-0 block"
+                              style={{ height: '764px' }}
+                              sandbox="allow-same-origin allow-scripts"
+                              onLoad={handleIframeLoad}
+                            />
+                          </div>
+
+                          {/* Home indicator */}
+                          <div className="absolute bottom-2 left-0 right-0 flex justify-center">
+                            <div className="rounded-full bg-white/40" style={{ width: '120px', height: '4px' }} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                ) : (
+                  // Fallback: manual render from JSON
+                  <div className="bg-white rounded-lg overflow-hidden shadow-2xl border-4 border-black">
+                    <div className="p-8 space-y-6">
+                      <div className="text-xs text-gray-500 border-b border-gray-200 pb-4">
+                        <div className="font-bold text-gray-900 mb-1">{emailContent.subject}</div>
+                        <div>{emailContent.previewText}</div>
+                      </div>
+                      {emailContent.sections.map((section, index) => (
+                        <div key={index} className="space-y-3">
+                          {section.type === 'hero' && (
+                            <div className="text-center">
+                              {section.imageUrl && <img src={section.imageUrl} alt={section.imageAlt} className="w-full mb-4 rounded" />}
+                              {section.heading && <h1 className="text-3xl font-black text-gray-900 mb-2">{section.heading}</h1>}
+                              {section.subheading && <p className="text-lg text-gray-600">{section.subheading}</p>}
+                            </div>
+                          )}
+                          {section.type === 'content' && (
+                            <div>
+                              {section.heading && <h2 className="text-2xl font-black text-gray-900 mb-2">{section.heading}</h2>}
+                              {section.text && <p className="text-gray-700 leading-relaxed">{section.text}</p>}
+                            </div>
+                          )}
+                          {section.type === 'cta' && (
+                            <div className="text-center py-6">
+                              {section.heading && <h3 className="text-xl font-black text-gray-900 mb-2">{section.heading}</h3>}
+                              {section.text && <p className="text-gray-600 mb-4">{section.text}</p>}
+                              {section.buttonText && (
+                                <a href={section.buttonUrl || '#'} className="inline-block px-8 py-4 bg-black text-white font-bold text-lg rounded">
+                                  {section.buttonText}
+                                </a>
+                              )}
+                            </div>
+                          )}
+                          {section.type === 'footer' && (
+                            <div className="text-center text-sm text-gray-500 border-t border-gray-200 pt-4">
+                              {section.text && <p>{section.text}</p>}
+                            </div>
                           )}
                         </div>
-                      </div>
-                    );
-
-                    return (
-                      <div className="p-4 rounded-lg border border-white/10 bg-white/5 space-y-3">
-                        <label className="block text-xs font-medium text-white/40 uppercase tracking-wider">Fonts</label>
-                        <FontDropdown
-                          label="Heading"
-                          value={currentHeading}
-                          onSelect={name => setPairing(name, currentBody || name)}
-                          isOpen={headingFontDropdownOpen}
-                          setIsOpen={setHeadingFontDropdownOpen}
-                        />
-                        <FontDropdown
-                          label="Body"
-                          value={currentBody}
-                          onSelect={name => setPairing(currentHeading || name, name)}
-                          isOpen={bodyFontDropdownOpen}
-                          setIsOpen={setBodyFontDropdownOpen}
-                        />
-                        {(currentHeading || currentBody) && (
-                          <button
-                            onClick={() => {
-                              setEditedEmail(prev => prev ? { ...prev, fontPairing: undefined, fontVariant: 0 } : prev);
-                              setIsDirty(true);
-                            }}
-                            className="text-[11px] text-white/30 hover:text-white/60 transition-colors"
-                          >
-                            ✕ reset to style default
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {/* Email frame (outer border, corners, shadow, top bar) */}
-                  <details className="rounded-lg border border-white/10 bg-white/5 group" open={!!editedEmail.frame}>
-                    <summary className="cursor-pointer select-none px-4 py-3 text-xs font-medium text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-                      <span className="inline-block transition-transform group-open:rotate-90">▸</span>
-                      Email frame
-                      {editedEmail.frame && <span className="normal-case text-primary/60 font-normal">· customised</span>}
-                    </summary>
-                    <div className="px-4 pb-4">
-                      <div className="grid grid-cols-2 gap-3 mb-4">
-                        <div>
-                          <label className={layoutLabelCls}>Page background</label>
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="color"
-                              value={/^#[0-9a-f]{6}$/i.test(editedEmail.frame?.pageColor || '') ? editedEmail.frame!.pageColor : (defaultColors?.bodyBg ?? '#ffffff')}
-                              onChange={e => updateFrame(mergeFrame(editedEmail.frame, { pageColor: e.target.value }))}
-                              className="w-7 h-7 rounded cursor-pointer border border-white/20 bg-transparent p-0.5 flex-shrink-0"
-                            />
-                            <input
-                              type="text"
-                              value={editedEmail.frame?.pageColor || ''}
-                              placeholder="default"
-                              onChange={e => updateFrame(mergeFrame(editedEmail.frame, { pageColor: e.target.value || undefined }))}
-                              className={layoutInputCls}
-                            />
-                          </div>
-                        </div>
-                        <LayoutNumber label="Email width (px)" value={editedEmail.frame?.width} placeholder="600" min={320} max={760}
-                          onChange={v => updateFrame(mergeFrame(editedEmail.frame, { width: v }))} />
-                      </div>
-                      <BorderControls value={editedEmail.frame} onChange={updateFrame} allowAccentBar />
+                      ))}
                     </div>
-                  </details>
+                  </div>
+                )}
+              </div>
 
-                  {/* Sections */}
-                  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                    <SortableContext items={editedEmail.sections.map((_, i) => i)} strategy={verticalListSortingStrategy}>
-                  <div className="space-y-3">
-                    {editedEmail.sections.map((section, index) => {
-                      const isCollapsed = collapsedSections.has(index);
-                      const isSelected = selectedSection === index;
-                      const blockColor = BLOCK_COLORS[section.type] ?? '#94a3b8';
-                      const blockMeta = BLOCK_TYPES.find(b => b.type === section.type);
-                      return (
-                        <SortableSectionItem key={index} id={index}>
-                          {(dragHandleProps) => (
-                        <div
-                          ref={el => { if (el) sectionRefs.current.set(index, el); else sectionRefs.current.delete(index); }}
-                          className={`group rounded-lg border bg-white/5 transition-all ${
-                            isSelected
-                              ? 'border-white/40 shadow-[0_0_0_1px_rgba(255,255,255,0.1)]'
-                              : 'border-white/10 hover:border-white/20'
-                          }`}
-                          style={{ borderLeftColor: blockColor, borderLeftWidth: '3px' }}
-                        >
-                          {/* Section header */}
-                          <div
-                            className="flex items-center justify-between p-3 cursor-pointer select-none"
-                            onClick={() => { toggleCollapse(index); setSelectedSection(index); }}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              {/* Drag handle */}
-                              <div
-                                {...dragHandleProps}
-                                className="flex-shrink-0 cursor-grab active:cursor-grabbing p-1 -m-1 rounded text-white/20 hover:text-white/50 transition-colors touch-none"
-                                onClick={e => e.stopPropagation()}
-                                title="Drag to reorder"
-                              >
-                                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-                                  <path d="M8 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm8-12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/>
-                                </svg>
-                              </div>
-                              {/* Block type icon */}
-                              {blockMeta && (
-                                <div className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${blockColor}20` }}>
-                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{ color: blockColor }}>
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={blockMeta.icon} />
-                                  </svg>
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-bold text-white/80 uppercase tracking-wide">{blockMeta?.label ?? section.type}</span>
-                                  <span className="text-[10px] text-white/25 font-normal">#{index + 1}</span>
-                                </div>
-                                {(section.heading || section.quote || section.text) && (
-                                  <span className="text-[11px] text-white/35 truncate block max-w-[130px]">
-                                    {section.heading || section.quote || section.text}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
-                              {/* AI Rewrite button */}
-                              {!['divider', 'header', 'social-links'].includes(section.type) && (
-                                <div className="relative group/ai">
-                                  <button
-                                    onClick={() => setAiOpenSection(prev => prev === index ? null : index)}
-                                    className={`p-1.5 rounded transition-all ${
-                                      regeneratingSection === index
-                                        ? 'text-primary cursor-wait'
-                                        : aiOpenSection === index || section.sectionPrompt
-                                          ? 'text-primary bg-primary-bright/10'
-                                          : 'text-white/25 hover:text-primary hover:bg-primary-bright/10 opacity-0 group-hover:opacity-100'
-                                    }`}
-                                    title="Rewrite with AI"
-                                  >
-                                    {regeneratingSection === index ? (
-                                      <div className="w-3.5 h-3.5 border-2 border-primary-bright/30 border-t-primary-bright rounded-full animate-spin" />
-                                    ) : (
-                                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                                      </svg>
-                                    )}
-                                  </button>
-                                  {/* Hover tooltip */}
-                                  <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 z-30 opacity-0 group-hover/ai:opacity-100 transition-opacity duration-150">
-                                    <div className="px-2 py-1 rounded bg-surface-raised border border-white/10 text-[10px] text-white/70 shadow-md whitespace-nowrap shadow-lg">
-                                      {section.sectionPrompt ? 'Edit AI instructions' : 'Rewrite with AI'}
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-                              <button
-                                onClick={() => duplicateSection(index)}
-                                className="p-1.5 rounded text-white/20 hover:text-primary hover:bg-primary-bright/10 transition-all opacity-0 group-hover:opacity-100"
-                                title="Duplicate section"
-                              >
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                </svg>
-                              </button>
-                              <button
-                                onClick={() => { if (window.confirm('Delete this section?')) deleteSection(index); }}
-                                className="p-1.5 rounded text-white/20 hover:text-red-400 hover:bg-red-500/10 transition-all opacity-0 group-hover:opacity-100"
-                                title="Delete section"
-                              >
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                              </button>
-                              <button
-                                onClick={() => { toggleCollapse(index); setSelectedSection(index); }}
-                                className="p-1.5 rounded text-white/30 hover:text-white hover:bg-white/10 transition-all ml-1"
-                                title={isCollapsed ? 'Expand section' : 'Collapse section'}
-                              >
-                                <svg
-                                  className={`w-3.5 h-3.5 transition-transform ${isCollapsed ? '' : 'rotate-180'}`}
-                                  fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                                >
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                </svg>
-                              </button>
-                            </div>
-                          </div>
+          <p data-canvas-bg className="mt-6 text-center text-[11px] text-muted-foreground">
+            Click a block to select it, click text to edit it.{' '}
+            <button type="button" onClick={() => setShortcutsOpen(true)} className="underline-offset-2 hover:text-white hover:underline cursor-pointer">
+              Press ? for shortcuts
+            </button>
+          </p>
+        </section>
 
+        {/* RIGHT: properties for whatever is selected; the email's own settings when nothing is */}
+        <aside className="relative flex shrink-0 flex-col border-t border-white/10 bg-surface lg:w-[340px] lg:border-l lg:border-t-0">
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {editedEmail && selectedSection !== null && editedEmail.sections[selectedSection] ? (() => {
+              const i = selectedSection;
+              const section = editedEmail.sections[i];
+              const meta = BLOCK_TYPES.find(b => b.type === section.type);
+              const canRewrite = !NO_AI_REWRITE.includes(section.type);
+              return (
+                <div key={`block-${i}`} className="animate-in fade-in-0 slide-in-from-right-1 duration-200">
+                  <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-white/10 bg-surface/95 px-3 py-2.5 backdrop-blur">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary-bright/10 text-primary">
+                      <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={meta?.icon ?? 'M4 6h16M4 12h16M4 18h16'} />
+                      </svg>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-white">{meta?.label ?? section.type}</p>
+                      <p className="text-[11px] text-muted-foreground">Block {i + 1} of {editedEmail.sections.length}</p>
+                    </div>
+                    {canRewrite && (
+                      <Button
+                        variant={aiOpenSection === i ? 'secondary' : 'ghost'}
+                        size="icon"
+                        title={section.sectionPrompt ? 'Edit AI instructions' : 'Rewrite with AI'}
+                        aria-label="Rewrite block with AI"
+                        onClick={() => setAiOpenSection(prev => prev === i ? null : i)}
+                        className={aiOpenSection === i || section.sectionPrompt ? 'text-primary' : undefined}
+                      >
+                        {regeneratingSection === i
+                          ? <span className="size-3.5 rounded-full border-2 border-primary-bright/30 border-t-primary-bright animate-spin" />
+                          : <SparklesIcon />}
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
+                      <CopyIcon />
+                    </Button>
+                    <Button variant="ghost" size="icon" title="Delete (Del)" aria-label="Delete block" className="hover:text-destructive" onClick={() => deleteSectionWithUndo(i)}>
+                      <Trash2Icon />
+                    </Button>
+                    <Button variant="ghost" size="icon" title="Close (Esc)" aria-label="Close block settings" onClick={clearSelection}>
+                      <XIcon />
+                    </Button>
+                  </div>
+
+                  {selectedElement && selectedElement.sectionIndex === i && (
+                    <div className="px-3 pt-3">
+              {selectedElement && editedEmail?.sections[selectedElement.sectionIndex] && (() => {
+                const { sectionIndex, id, kind, computed } = selectedElement;
+                const section = editedEmail.sections[sectionIndex];
+                const wild = wildcardOf(id);
+                const exact = section.styles?.[id];
+                const wildStyle = wild ? section.styles?.[wild] : undefined;
+                const appliesToAll = !!wildStyle && !exact;
+                const blockLabel = BLOCK_TYPES.find(b => b.type === section.type)?.label ?? section.type;
+                return (
+                  <ElementToolbar
+                    label={`${describeElement(appliesToAll && wild ? wild : id)} · ${blockLabel}`}
+                    kind={kind}
+                    style={appliesToAll ? wildStyle : exact}
+                    computed={computed}
+                    appliesToAll={appliesToAll}
+                    canApplyToAll={!!wild}
+                    onChange={patch => setElementStyle(sectionIndex, id, patch)}
+                    onToggleAll={on => toggleElementApplyAll(sectionIndex, id, on)}
+                    onReset={() => resetElementStyle(sectionIndex, id)}
+                    onClose={() => setSelectedElement(null)}
+                  />
+                );
+              })()}
+                    </div>
+                  )}
+
+                  {editedEmail.sections.map((section, index) => index !== i ? null : (
+                    <div key={index}>
                           {/* AI rewrite panel */}
                           {aiOpenSection === index && !['divider', 'header', 'social-links'].includes(section.type) && (
                             <div className="px-3 py-2.5 border-t border-primary-bright/20 bg-primary-bright/[0.04]">
@@ -1678,9 +2283,9 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         // reflect that immediately instead of waiting for a second
                                         // attempt to 402.
                                         setTrialStatus(prev => prev ? { ...prev, creditsRemaining: Math.max(0, prev.creditsRemaining - 1) } : prev);
-                                        if (data.html_code) {
-                                          setLivePreviewHtml(data.html_code);
-                                          setPreviewKey(k => k + 1);
+                                        if (typeof data.html_code === 'string') {
+                                          applyPreviewHtml(data.html_code);
+                                          savedHtmlRef.current = data.html_code;
                                         }
                                         setAiOpenSection(null);
                                       } catch (err) {
@@ -1725,56 +2330,56 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           )}
 
                           {/* Section fields */}
-                          {!isCollapsed && (
+                          {(
                             <div className="px-4 pb-4 space-y-3 border-t border-white/10 pt-3">
 
                               {/* ── Common fields ── */}
                               {['hero','content','cta','announcement','feature-list','testimonial','quote'].includes(section.type) && (
                                 <div>
-                                  <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Eyebrow <span className="normal-case text-white/20 font-normal">(small label above heading)</span></label>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Eyebrow <span className="normal-case text-white/20 font-normal">(small label above heading)</span></label>
                                   <input type="text" value={section.eyebrow || ''} onChange={e => updateSection(index, { eyebrow: e.target.value })}
-                                    className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. New Feature, Announcement…" />
+                                    className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. New Feature, Announcement…" />
                                 </div>
                               )}
                               {(section.heading !== undefined || supportsField(section.type, 'heading')) && (
                                 <div>
-                                  <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Heading</label>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Heading</label>
                                   <input type="text" value={section.heading || ''} onChange={e => updateSection(index, { heading: e.target.value })}
-                                    className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white font-bold focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Enter heading…" />
+                                    className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white font-bold focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Enter heading…" />
                                 </div>
                               )}
                               {(section.subheading !== undefined || supportsField(section.type, 'subheading')) && (
                                 <div>
-                                  <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Subheading</label>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Subheading</label>
                                   <input type="text" value={section.subheading || ''} onChange={e => updateSection(index, { subheading: e.target.value })}
-                                    className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Enter subheading…" />
+                                    className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Enter subheading…" />
                                 </div>
                               )}
                               {['hero','content','cta','announcement'].includes(section.type) && (
                                 <div>
-                                  <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Intro <span className="normal-case text-white/20 font-normal">(large lead paragraph)</span></label>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Intro <span className="normal-case text-white/20 font-normal">(large lead paragraph)</span></label>
                                   <textarea value={section.intro || ''} onChange={e => updateSection(index, { intro: e.target.value })} rows={2}
-                                    className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Opening statement or key summary…" />
+                                    className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Opening statement or key summary…" />
                                 </div>
                               )}
                               {section.text !== undefined && !['footer', 'divider', 'social-links', 'hero', 'testimonial', 'testimonials', 'feature-list', 'pricing-table', 'stats', 'gallery', 'image-block', 'header', 'columns'].includes(section.type) && (
                                 <div>
-                                  <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Content</label>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Content</label>
                                   <textarea value={section.text || ''} onChange={e => updateSection(index, { text: e.target.value })} rows={3}
-                                    className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Enter content…" />
+                                    className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Enter content…" />
                                 </div>
                               )}
                               {(section.buttonText !== undefined || supportsField(section.type, 'button')) && (
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Button Text</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Button Text</label>
                                     <input type="text" value={section.buttonText || ''} onChange={e => updateSection(index, { buttonText: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Click here" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Click here" />
                                   </div>
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Button URL</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Button URL</label>
                                     <input type="text" value={section.buttonUrl || ''} onChange={e => updateSection(index, { buttonUrl: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
                                     <UrlWarning url={section.buttonUrl} />
                                   </div>
                                 </div>
@@ -1782,14 +2387,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {supportsField(section.type, 'secondaryButton') && (
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Secondary Button</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Secondary Button</label>
                                     <input type="text" value={section.secondaryButtonText || ''} onChange={e => updateSection(index, { secondaryButtonText: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Learn more" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Learn more" />
                                   </div>
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Secondary URL</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Secondary URL</label>
                                     <input type="text" value={section.secondaryButtonUrl || ''} onChange={e => updateSection(index, { secondaryButtonUrl: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
                                     <UrlWarning url={section.secondaryButtonUrl} />
                                   </div>
                                 </div>
@@ -1805,14 +2410,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {(section.imageUrl !== undefined || supportsField(section.type, 'image')) && (
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Image Alt Text</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Image Alt Text</label>
                                     <input type="text" value={section.imageAlt || ''} onChange={e => updateSection(index, { imageAlt: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Describe the image…" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Describe the image…" />
                                   </div>
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Pexels Keyword <span className="normal-case text-white/20 font-normal">(auto-fetch)</span></label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Pexels Keyword <span className="normal-case text-white/20 font-normal">(auto-fetch)</span></label>
                                     <input type="text" value={section.imageKeyword || ''} onChange={e => updateSection(index, { imageKeyword: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. coffee shop, team meeting…" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. coffee shop, team meeting…" />
                                   </div>
                                 </div>
                               )}
@@ -1828,24 +2433,24 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   />
                                   {section.backgroundImageUrl && (
                                     <div className="mt-2">
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Background Keyword <span className="normal-case text-white/20 font-normal">(auto-fetch)</span></label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Background Keyword <span className="normal-case text-white/20 font-normal">(auto-fetch)</span></label>
                                       <input type="text" value={section.backgroundImageKeyword || ''} onChange={e => updateSection(index, { backgroundImageKeyword: e.target.value || undefined })}
-                                        className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. mountain sunrise horizon…" />
+                                        className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. mountain sunrise horizon…" />
                                       <p className="text-[11px] text-white/25 mt-1">Regenerate to fetch a new photo, or paste a URL above.</p>
                                     </div>
                                   )}
                                   {section.backgroundImageUrl && (
                                     <div className="mt-2">
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Overlay <span className="normal-case text-white/20 font-normal">(CSS color/rgba over the photo)</span></label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Overlay <span className="normal-case text-white/20 font-normal">(CSS color/rgba over the photo)</span></label>
                                       <input type="text" value={section.backgroundImageOverlay || ''} onChange={e => updateSection(index, { backgroundImageOverlay: e.target.value || undefined })}
-                                        className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white font-mono text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="default dark gradient — e.g. rgba(0,0,0,0.55)" />
+                                        className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white font-mono text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="default dark gradient — e.g. rgba(0,0,0,0.55)" />
                                     </div>
                                   )}
                                   {!section.backgroundImageUrl && (
                                     <div className="mt-2">
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Background Keyword <span className="normal-case text-white/20 font-normal">(auto-fetch)</span></label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Background Keyword <span className="normal-case text-white/20 font-normal">(auto-fetch)</span></label>
                                       <input type="text" value={section.backgroundImageKeyword || ''} onChange={e => updateSection(index, { backgroundImageKeyword: e.target.value || undefined })}
-                                        className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. city lights panorama…" />
+                                        className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. city lights panorama…" />
                                       <p className="text-[11px] text-white/25 mt-1">A Pexels photo will be used as the full-width background with a dark gradient overlay for readability.</p>
                                     </div>
                                   )}
@@ -1856,7 +2461,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {section.type === 'image-text' && (
                                 <>
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Image Position</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Image Position</label>
                                     <div className="flex gap-2">
                                       {(['left', 'right'] as const).map(pos => (
                                         <button key={pos} onClick={() => updateSection(index, { imagePosition: pos })}
@@ -1868,14 +2473,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   </div>
                                   <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Byline <span className="normal-case text-white/20 font-normal">(optional)</span></label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Byline <span className="normal-case text-white/20 font-normal">(optional)</span></label>
                                       <input type="text" value={section.author || ''} onChange={e => updateSection(index, { author: e.target.value })}
-                                        className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Name" />
+                                        className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Name" />
                                     </div>
                                     <div>
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Byline Title</label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Byline Title</label>
                                       <input type="text" value={section.authorTitle || ''} onChange={e => updateSection(index, { authorTitle: e.target.value })}
-                                        className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Title, Company" />
+                                        className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Title, Company" />
                                     </div>
                                   </div>
                                 </>
@@ -1884,7 +2489,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {/* ── code-block ── */}
                               {section.type === 'code-block' && (
                                 <div>
-                                  <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Language</label>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Language</label>
                                   <select value={section.language || 'javascript'} onChange={e => updateSection(index, { language: e.target.value })}
                                     className="w-full px-2 py-1.5 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors">
                                     {['javascript','typescript','python','bash','json','html','css','sql','yaml','rust','go'].map(lang => (
@@ -1904,19 +2509,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     onRemove={section.logoUrl ? () => updateSection(index, { logoUrl: '' }) : undefined}
                                   />
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Logo Alt Text</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Logo Alt Text</label>
                                     <input type="text" value={section.logoAlt || ''} onChange={e => updateSection(index, { logoAlt: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Brand name" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Brand name" />
                                   </div>
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Tagline</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Tagline</label>
                                     <input type="text" value={section.tagline || ''} onChange={e => updateSection(index, { tagline: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Optional tagline…" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Optional tagline…" />
                                     <p className="text-[11px] text-white/25 mt-1">Hidden if nav links are added below.</p>
                                   </div>
                                   <div>
                                     <div className="flex items-center justify-between mb-1.5">
-                                      <label className="block text-xs text-white/40 uppercase tracking-wider">Nav Links</label>
+                                      <label className="block text-xs font-medium text-white/65">Nav Links</label>
                                       <button
                                         onClick={() => updateSection(index, { columns: [...(section.columns || []), { heading: 'Link', buttonUrl: 'https://' }] })}
                                         className="text-[11px] text-primary/70 hover:text-primary transition-colors"
@@ -1955,20 +2560,20 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {section.type === 'testimonial' && (
                                 <>
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Quote</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Quote</label>
                                     <textarea value={section.quote || ''} onChange={e => updateSection(index, { quote: e.target.value })} rows={3}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Customer quote…" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Customer quote…" />
                                   </div>
                                   <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Author Name</label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Author Name</label>
                                       <input type="text" value={section.author || ''} onChange={e => updateSection(index, { author: e.target.value })}
-                                        className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Jane Doe" />
+                                        className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Jane Doe" />
                                     </div>
                                     <div>
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Author Title</label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Author Title</label>
                                       <input type="text" value={section.authorTitle || ''} onChange={e => updateSection(index, { authorTitle: e.target.value })}
-                                        className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="CEO, Acme" />
+                                        className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="CEO, Acme" />
                                     </div>
                                   </div>
                                   <ImageUploadInput
@@ -1984,9 +2589,9 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {section.type === 'testimonials' && (
                                 <div className="space-y-2">
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Subheading</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Subheading</label>
                                     <input type="text" value={section.subheading || ''} onChange={e => updateSection(index, { subheading: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Optional subheading…" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Optional subheading…" />
                                   </div>
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Quotes</label>
@@ -2009,7 +2614,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         </div>
                                       </div>
                                       <textarea value={t.quote} onChange={e => { const arr = (section.testimonials || []).map((x, i) => i === ti ? { ...x, quote: e.target.value } : x); updateSection(index, { testimonials: arr }); }} rows={2}
-                                        className="w-full px-0 py-1 bg-transparent border-0 border-b border-white/10 text-white text-xs focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Quote…" />
+                                        className="w-full px-2 py-1 bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white text-xs focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Quote…" />
                                       <div className="grid grid-cols-2 gap-1.5">
                                         <input type="text" value={t.author} onChange={e => { const arr = (section.testimonials || []).map((x, i) => i === ti ? { ...x, author: e.target.value } : x); updateSection(index, { testimonials: arr }); }}
                                           className="px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Author name" />
@@ -2036,14 +2641,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {section.type === 'quote' && (
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Author Name</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Author Name</label>
                                     <input type="text" value={section.author || ''} onChange={e => updateSection(index, { author: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Jane Doe" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Jane Doe" />
                                   </div>
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Author Title</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Author Title</label>
                                     <input type="text" value={section.authorTitle || ''} onChange={e => updateSection(index, { authorTitle: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="CEO, Acme" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="CEO, Acme" />
                                   </div>
                                 </div>
                               )}
@@ -2052,14 +2657,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {section.type === 'coupon' && (
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Promo Code</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Promo Code</label>
                                     <input type="text" value={section.code || ''} onChange={e => updateSection(index, { code: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white font-mono focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="SAVE20" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white font-mono focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="SAVE20" />
                                   </div>
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Expiry Text</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Expiry Text</label>
                                     <input type="text" value={section.expiryText || ''} onChange={e => updateSection(index, { expiryText: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Expires soon" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Expires soon" />
                                   </div>
                                 </div>
                               )}
@@ -2101,7 +2706,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 <div className="space-y-2">
                                   <div className="flex items-center gap-4 pb-1">
                                     <div>
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Layout</label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Layout</label>
                                       <div className="flex gap-1.5">
                                         {(['list', 'grid'] as const).map(opt => (
                                           <button key={opt} onClick={() => updateSection(index, { layout: opt })}
@@ -2112,7 +2717,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       </div>
                                     </div>
                                     <div>
-                                      <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Style</label>
+                                      <label className="block text-xs font-medium text-white/65 mb-1.5">Style</label>
                                       <div className="flex gap-1.5">
                                         <button onClick={() => updateSection(index, { numbered: false })}
                                           className={`px-2.5 py-1 rounded text-xs font-medium border transition-colors ${!section.numbered ? 'border-primary text-primary bg-primary-bright/10' : 'border-white/10 text-white/40 hover:text-white'}`}>
@@ -2150,7 +2755,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         </button>
                                       </div>
                                       <input type="text" value={feat.description} onChange={e => { const f = (section.features || []).map((x, i) => i === fi ? { ...x, description: e.target.value } : x); updateSection(index, { features: f }); }}
-                                        className="w-full px-0 py-1 bg-transparent border-0 border-b border-white/10 text-white/70 text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Description…" />
+                                        className="w-full px-2 py-1 bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white/70 text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Description…" />
                                     </div>
                                   ))}
                                 </div>
@@ -2344,7 +2949,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                           className="flex-1 px-0 py-1 bg-transparent border-0 border-b border-white/10 text-white text-xs font-bold focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Column heading" />
                                       </div>
                                       <textarea value={col.text || ''} onChange={e => { const c = (section.columns || []).map((x, i) => i === ci ? { ...x, text: e.target.value } : x); updateSection(index, { columns: c }); }} rows={2}
-                                        className="w-full px-0 py-1 bg-transparent border-0 border-b border-white/10 text-white/70 text-xs focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Column text…" />
+                                        className="w-full px-2 py-1 bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white/70 text-xs focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Column text…" />
                                       <ImageUploadInput
                                         label=""
                                         value={col.imageUrl || ''}
@@ -2434,9 +3039,9 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {/* ── divider: optional centered label ── */}
                               {section.type === 'divider' && (
                                 <div>
-                                  <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Label <span className="normal-case text-white/20 font-normal">(optional, shown centered under the rule)</span></label>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Label <span className="normal-case text-white/20 font-normal">(optional, shown centered under the rule)</span></label>
                                   <input type="text" value={section.text || ''} onChange={e => updateSection(index, { text: e.target.value })}
-                                    className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. OR, AND MORE…" />
+                                    className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="e.g. OR, AND MORE…" />
                                 </div>
                               )}
 
@@ -2450,15 +3055,15 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     onRemove={section.logoUrl ? () => updateSection(index, { logoUrl: '' }) : undefined}
                                   />
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Footer Text</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Footer Text</label>
                                     <textarea value={section.text || ''} onChange={e => updateSection(index, { text: e.target.value })} rows={2}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Company Name · 123 Street, City" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Company Name · 123 Street, City" />
                                   </div>
                                   {/* Extra link Button Text/URL fields are rendered by the common block below */}
                                   <div>
-                                    <label className="block text-xs text-white/40 mb-1.5 uppercase tracking-wider">Unsubscribe URL</label>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Unsubscribe URL</label>
                                     <input type="text" value={section.unsubscribeUrl || ''} onChange={e => updateSection(index, { unsubscribeUrl: e.target.value })}
-                                      className="w-full px-0 py-1.5 bg-transparent border-0 border-b border-white/10 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://yourapp.com/unsubscribe" />
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://yourapp.com/unsubscribe" />
                                     <UrlWarning url={section.unsubscribeUrl} />
                                     <p className="text-[11px] text-white/25 mt-1">Leave blank to use your ESP's merge tag</p>
                                   </div>
@@ -2470,7 +3075,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {/* ── Layout, spacing & wording ── */}
                               <details className="pt-3 mt-1 border-t border-white/10 group">
                                 <summary className="cursor-pointer select-none text-xs text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-                                  <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+                                  <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
                                   Layout, spacing &amp; wording
                                 </summary>
                                 <div className="mt-3 grid grid-cols-2 gap-3">
@@ -2570,7 +3175,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {section.type !== 'divider' && (
                                 <details className="pt-3 mt-1 border-t border-white/10 group">
                                   <summary className="cursor-pointer select-none text-xs text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-                                    <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+                                    <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
                                     Block defaults <span className="normal-case text-white/20 font-normal">(background, text, accent)</span>
                                   </summary>
                                   <p className="text-[11px] text-white/30 mt-2 mb-3">
@@ -2680,7 +3285,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {/* ── Borders & effects ── */}
                               <details className="pt-3 mt-1 border-t border-white/10 group" open={!!section.border}>
                                 <summary className="cursor-pointer select-none text-xs text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
-                                  <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+                                  <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
                                   Borders &amp; effects
                                   {section.border && <span className="normal-case text-primary/60 font-normal">· customised</span>}
                                 </summary>
@@ -2696,210 +3301,198 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
 
                             </div>
                           )}
-                        </div>
-                          )}
-                        </SortableSectionItem>
-                      );
-                    })}
-                  </div>
-                    </SortableContext>
-                  </DndContext>
-
-                  {/* Add Block button */}
-                  <button
-                    onClick={() => setShowAddBlock(true)}
-                    className="w-full py-2.5 rounded-lg border border-dashed border-white/20 text-white/50 hover:border-primary-bright/50 hover:text-primary transition-all text-sm font-medium flex items-center justify-center gap-2"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                    </svg>
-                    Add Block
-                  </button>
-
-                  {/* Save button at bottom for convenience */}
-                  {isDirty && (
-                    <button
-                      onClick={handleSave}
-                      disabled={saving}
-                      className="w-full py-3 rounded-lg bg-gradient-to-r from-primary to-brand-lime text-on-primary font-bold text-sm flex items-center justify-center gap-2 hover:shadow-lg hover:shadow-primary-bright/30 transition-all"
-                    >
-                      {saving ? (
-                        <>
-                          <div className="w-4 h-4 border-2 border-black/30 border-t-black/80 rounded-full animate-spin" />
-                          Saving & refreshing preview…
-                        </>
-                      ) : (
-                        <>
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                          Save & Refresh Preview
-                        </>
-                      )}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Add Block Modal */}
-            {showAddBlock && (
-              <>
-                <div
-                  className="absolute inset-0 bg-pure-black/70 backdrop-blur-sm z-10"
-                  onClick={() => setShowAddBlock(false)}
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-surface border border-white/10 rounded-t-2xl z-20 max-h-[80%] flex flex-col">
-                  <div className="flex items-center justify-between p-4 border-b border-white/10 flex-shrink-0">
-                    <h3 className="text-base font-bold text-white">Add a Block</h3>
-                    <button onClick={() => setShowAddBlock(false)} className="text-white/40 hover:text-white transition-colors">
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                  </div>
-                  <div className="overflow-y-auto p-4 grid grid-cols-2 gap-2">
-                    {BLOCK_TYPES.map(({ type, label, description, icon }) => (
-                      <button
-                        key={type}
-                        onClick={() => addSection(type)}
-                        className="flex items-start gap-3 p-3 rounded-xl border border-white/10 bg-white/5 hover:border-primary-bright/40 hover:bg-primary-bright/5 transition-all text-left group"
-                      >
-                        <div className="w-8 h-8 rounded-lg bg-primary-bright/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary-bright/20">
-                          <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icon} />
-                          </svg>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-white group-hover:text-primary transition-colors">{label}</p>
-                          <p className="text-[11px] text-white/40 leading-snug mt-0.5">{description}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* Send Test Email Modal */}
-            {showSendModal && (
-              <>
-                <div
-                  className="absolute inset-0 bg-pure-black/70 backdrop-blur-sm z-10 animate-in fade-in duration-200"
-                  onClick={() => { setShowSendModal(false); setSendResult(null); }}
-                />
-                <div className="absolute inset-0 z-20 flex items-center justify-center p-6 animate-in fade-in zoom-in-95 duration-200">
-                  <div className="w-full max-w-md bg-surface border border-white/10 rounded-2xl p-6 shadow-2xl">
-                    {/* Modal Header */}
-                    <div className="flex items-center justify-between mb-5">
-                      <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-brand-mint flex items-center justify-center flex-shrink-0">
-                          <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                          </svg>
-                        </div>
-                        Send Test Email
-                      </h3>
-                      <button
-                        onClick={() => { setShowSendModal(false); setSendResult(null); }}
-                        className="text-white/40 hover:text-white transition-colors"
-                      >
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
                     </div>
+                  ))}
+                </div>
+              );
+            })() : editedEmail ? (
+              <div key="settings" className="animate-in fade-in-0 duration-200">
+                <div className="sticky top-0 z-10 border-b border-white/10 bg-surface/95 px-4 py-3 backdrop-blur">
+                  <p className="text-sm font-semibold text-white">Email settings</p>
+                  <p className="text-[11px] text-muted-foreground">Select a block on the canvas or in Layers to edit it.</p>
+                </div>
+                <div className="space-y-4 p-4">
+                  {/* Subject Line */}
+                  <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
+                    <label className="block text-xs font-medium text-white/65 mb-1.5">Subject Line</label>
+                    <input
+                      type="text"
+                      value={editedEmail.subject || ''}
+                      onChange={e => updateEmailField('subject', e.target.value)}
+                      className="w-full px-0 py-1 bg-transparent border-0 text-white text-base font-semibold focus:outline-none focus:ring-0 placeholder-white/30"
+                      placeholder="Enter subject line…"
+                    />
+                  </div>
 
-                    <p className="text-sm text-white/60 mb-4">
-                      Send a preview of this email to any inbox to see how it looks.
-                    </p>
+                  {/* Preview Text */}
+                  <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
+                    <label className="block text-xs font-medium text-white/65 mb-1.5">Preview Text</label>
+                    <input
+                      type="text"
+                      value={editedEmail.previewText || ''}
+                      onChange={e => updateEmailField('previewText', e.target.value)}
+                      className="w-full px-0 py-1 bg-transparent border-0 text-white focus:outline-none focus:ring-0 placeholder-white/30"
+                      placeholder="Enter preview text…"
+                    />
+                  </div>
 
-                    {/* Result Banner */}
-                    {sendResult && (
-                      <div className={`mb-4 px-4 py-3 rounded-lg text-sm font-medium ${sendResult.success ? 'bg-brand-mint-bright/10 border border-brand-mint-bright/30 text-brand-mint' : 'bg-red-500/10 border border-red-500/30 text-red-400'}`}>
-                        {sendResult.message}
-                        {sendResult.isUpgradeError && (
-                          <>
-                            {' '}
-                            <Link href="/#pricing" className="underline font-semibold text-red-300 hover:text-white transition-colors">
-                              Upgrade to Professional →
-                            </Link>
-                          </>
+                  {/* Email Type */}
+                  <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
+                    <label className="block text-xs font-medium text-white/65 mb-1.5">Email Type</label>
+                    <select
+                      value={editedEmail.emailType || 'other'}
+                      onChange={e => updateEmailField('emailType', e.target.value)}
+                      className="w-full px-0 py-1 bg-transparent border-0 text-white focus:outline-none focus:ring-0"
+                    >
+                      {['promotional', 'newsletter', 'educational', 'transactional', 'other'].map(t => (
+                        <option key={t} value={t} className="bg-surface capitalize">{t}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Font Picker */}
+                  {(() => {
+                    const fontNames = Object.keys(FONT_REGISTRY);
+                    const currentHeading = editedEmail.fontPairing?.heading ?? '';
+                    const currentBody    = editedEmail.fontPairing?.body    ?? '';
+                    const setPairing = (heading: string, body: string) => {
+                      setEditedEmail(prev => prev ? { ...prev, fontPairing: { heading, body }, fontVariant: undefined } : prev);
+                      setIsDirty(true);
+                    };
+
+                    const styleFonts = fontVariants[email.design_style] || fontVariants.minimalist;
+                    const styleDefaultName = styleFonts?.[editedEmail.fontVariant ?? 0]?.label ?? styleFonts?.[0]?.label;
+                    const defaultLabel = styleDefaultName ? `Style default (${styleDefaultName})` : 'Style default';
+
+                    const FontDropdown = ({
+                      label, value, onSelect, isOpen, setIsOpen,
+                    }: {
+                      label: string;
+                      value: string;
+                      onSelect: (name: string) => void;
+                      isOpen: boolean;
+                      setIsOpen: (open: boolean) => void;
+                    }) => (
+                      <div>
+                        <span className="block text-[11px] text-white/40 mb-1">{label}</span>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setIsOpen(!isOpen)}
+                            className="w-full flex items-center justify-between bg-black/30 border border-white/10 rounded px-2 py-1.5 text-xs text-white hover:border-white/30 focus:outline-none focus:border-white/30"
+                          >
+                            <span className="truncate" style={{ fontFamily: value ? fontFamilyCSS(value) : undefined }}>
+                              {value || defaultLabel}
+                            </span>
+                            <svg className={`w-3.5 h-3.5 text-white/40 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                          </button>
+                          {isOpen && (
+                            <>
+                              <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
+                              <div className="absolute left-0 top-full mt-1 w-full max-h-[260px] bg-gradient-to-b from-black via-black to-black/95 border border-white/20 rounded-lg shadow-2xl shadow-pure-black/50 overflow-y-auto z-20 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 backdrop-blur-xl">
+                                <button
+                                  type="button"
+                                  onClick={() => { onSelect(''); setIsOpen(false); }}
+                                  className={`w-full px-3 py-2 text-left text-xs hover:bg-white/10 transition-colors border-b border-white/5 ${value === '' ? 'text-primary bg-primary-bright/10' : 'text-white/50'}`}
+                                >
+                                  {defaultLabel}
+                                </button>
+                                {fontNames.map(name => (
+                                  <button
+                                    key={name}
+                                    type="button"
+                                    onClick={() => { onSelect(name); setIsOpen(false); }}
+                                    className={`w-full px-3 py-2 text-left text-sm hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0 ${value === name ? 'text-primary bg-primary-bright/10' : 'text-white'}`}
+                                    style={{ fontFamily: fontFamilyCSS(name) }}
+                                  >
+                                    {name}
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+
+                    return (
+                      <div className="p-4 rounded-lg border border-white/10 bg-white/5 space-y-3">
+                        <label className="block text-xs font-medium text-white/65">Fonts</label>
+                        <FontDropdown
+                          label="Heading"
+                          value={currentHeading}
+                          onSelect={name => setPairing(name, currentBody || name)}
+                          isOpen={headingFontDropdownOpen}
+                          setIsOpen={setHeadingFontDropdownOpen}
+                        />
+                        <FontDropdown
+                          label="Body"
+                          value={currentBody}
+                          onSelect={name => setPairing(currentHeading || name, name)}
+                          isOpen={bodyFontDropdownOpen}
+                          setIsOpen={setBodyFontDropdownOpen}
+                        />
+                        {(currentHeading || currentBody) && (
+                          <button
+                            onClick={() => {
+                              setEditedEmail(prev => prev ? { ...prev, fontPairing: undefined, fontVariant: 0 } : prev);
+                              setIsDirty(true);
+                            }}
+                            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-white transition-colors cursor-pointer"
+                          >
+                            <RotateCcwIcon className="size-3" />
+                            Reset to {defaultLabel.charAt(0).toLowerCase() + defaultLabel.slice(1)}
+                          </button>
                         )}
                       </div>
-                    )}
+                    );
+                  })()}
 
-                    {/* Email Input */}
-                    <div className="mb-4">
-                      <label className="block text-xs font-medium text-white/50 mb-1.5">Recipient email address</label>
-                      <input
-                        type="email"
-                        value={sendToEmail}
-                        onChange={(e) => setSendToEmail(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' && !sending) handleSendTestEmail(); }}
-                        placeholder="you@example.com"
-                        className="w-full px-4 py-2.5 rounded-lg bg-white/5 border border-white/10 text-white placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
-                        disabled={sending}
-                      />
+                  {/* Email frame (outer border, corners, shadow, top bar) */}
+                  <details className="rounded-lg border border-white/10 bg-white/5 group" open={!!editedEmail.frame}>
+                    <summary className="cursor-pointer select-none px-4 py-3 text-xs font-medium text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
+                      <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
+                      Email frame
+                      {editedEmail.frame && <span className="normal-case text-primary/60 font-normal">· customised</span>}
+                    </summary>
+                    <div className="px-4 pb-4">
+                      <div className="grid grid-cols-2 gap-3 mb-4">
+                        <div>
+                          <label className={layoutLabelCls}>Page background</label>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="color"
+                              value={/^#[0-9a-f]{6}$/i.test(editedEmail.frame?.pageColor || '') ? editedEmail.frame!.pageColor : (defaultColors?.bodyBg ?? '#ffffff')}
+                              onChange={e => updateFrame(mergeFrame(editedEmail.frame, { pageColor: e.target.value }))}
+                              className="w-7 h-7 rounded cursor-pointer border border-white/20 bg-transparent p-0.5 flex-shrink-0"
+                            />
+                            <input
+                              type="text"
+                              value={editedEmail.frame?.pageColor || ''}
+                              placeholder="default"
+                              onChange={e => updateFrame(mergeFrame(editedEmail.frame, { pageColor: e.target.value || undefined }))}
+                              className={layoutInputCls}
+                            />
+                          </div>
+                        </div>
+                        <LayoutNumber label="Email width (px)" value={editedEmail.frame?.width} placeholder="600" min={320} max={760}
+                          onChange={v => updateFrame(mergeFrame(editedEmail.frame, { width: v }))} />
+                      </div>
+                      <BorderControls value={editedEmail.frame} onChange={updateFrame} allowAccentBar />
                     </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex gap-3">
-                      <button
-                        onClick={() => { setShowSendModal(false); setSendResult(null); }}
-                        className="flex-1 px-4 py-2.5 rounded-lg border border-white/10 text-white/60 hover:text-white hover:border-white/30 transition-all text-sm font-medium"
-                        disabled={sending}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={handleSendTestEmail}
-                        disabled={sending || !sendToEmail.trim()}
-                        className="flex-1 px-4 py-2.5 rounded-lg bg-gradient-to-r from-primary to-brand-mint text-on-primary font-semibold text-sm hover:shadow-lg hover:shadow-primary-bright/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                      >
-                        {sending ? (
-                          <>
-                            <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                            </svg>
-                            Sending...
-                          </>
-                        ) : (
-                          'Send Email'
-                        )}
-                      </button>
-                    </div>
-                  </div>
+                  </details>
                 </div>
-              </>
+              </div>
+            ) : (
+              <div className="space-y-3 p-4" aria-busy="true">
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-full" />
+              </div>
             )}
-
-            {/* Publish to email tool (ESP) Modal */}
-            {showPublishModal && esp.available && (
-              <PublishToEspModal
-                emailId={email.id}
-                connections={esp.connections}
-                mailchimpEnabled={esp.mailchimpEnabled}
-                refreshConnections={esp.refresh}
-                ensureSaved={async () => (isDirty ? handleSave() : true)}
-                onClose={() => setShowPublishModal(false)}
-              />
-            )}
-
-            {/* Verify Email Modal */}
-            {showVerifyModal && editedEmail && defaultColors && (
-              <EmailVerifyModal
-                email={editedEmail}
-                colors={defaultColors}
-                htmlCode={email?.html_code ?? null}
-                onClose={() => setShowVerifyModal(false)}
-              />
-            )}
-
-            {upgradeModalMessage && (
-              <UpgradeModal message={upgradeModalMessage} onClose={() => setUpgradeModalMessage(null)} />
-            )}
+          </div>
 
             {/* AI Chat Panel - OVERLAY */}
             {aiChatOpen && (
@@ -2929,15 +3522,17 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           </div>
                           Leo
                         </h3>
-                        <button 
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Close"
                           onClick={() => { if (!aiLoading) setAiChatOpen(false); }}
-                          className="text-white/40 hover:text-white transition-colors disabled:opacity-30"
                           disabled={aiLoading}
                         >
-                          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                           </svg>
-                        </button>
+                        </Button>
                       </div>
                       <p className="text-xs text-white/60">
                         Want to change something? Just tell Leo, and he&apos;ll take care of it.
@@ -3069,36 +3664,37 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                         </div>
                       ) : (
                         <div className="flex gap-2">
-                          <input
+                          <Input
                             ref={aiInputRef}
                             type="text"
                             value={aiMessage}
                             onChange={(e) => setAiMessage(e.target.value)}
                             placeholder="Describe what to change..."
                             disabled={aiLoading}
-                            className="flex-1 px-4 py-2.5 rounded-lg bg-white/5 border border-white/10 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary text-sm disabled:opacity-50"
+                            className="flex-1"
                             onKeyDown={async (e) => {
                               if (e.key === 'Enter' && aiMessage.trim() && !aiLoading) {
                                 await handleAiEdit();
                               }
                             }}
                           />
-                          <button
+                          <Button
+                            size="icon"
+                            aria-label="Send"
                             disabled={!aiMessage.trim() || aiLoading}
                             onClick={handleAiEdit}
-                            className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-primary to-brand-lime text-on-primary font-medium hover:shadow-lg hover:shadow-primary-bright/50 transition-all flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
                           >
                             {aiLoading ? (
-                              <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                              <svg className="animate-spin" fill="none" viewBox="0 0 24 24">
                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                               </svg>
                             ) : (
-                              <svg className="w-5 h-5 rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <svg className="rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                               </svg>
                             )}
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -3106,241 +3702,60 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 </div>
               </>
             )}
-          </div>
-
-          {/* Preview Panel - RIGHT (2/3 width) */}
-          <div className="lg:col-span-2 relative">
-            <div className="h-[calc(100vh-73px)] overflow-y-auto p-6">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold text-white">Live Preview</h3>
-                    {previewing && (
-                      <span className="flex items-center gap-1 text-xs text-cyan-400 animate-pulse">
-                        <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" />
-                        Updating…
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-white/40 mt-0.5">Click any element to style it, click text to edit it</p>
-                </div>
-
-                {/* View Mode Toggle */}
-                <div className="flex items-center gap-2 p-1 rounded-lg bg-white/5 border border-white/10">
-                  <button
-                    onClick={() => setPreviewMode('desktop')}
-                    className={`px-3 py-1.5 rounded text-xs font-medium transition-all flex items-center gap-1.5 ${
-                      previewMode === 'desktop'
-                        ? 'bg-white text-black'
-                        : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
-                    Desktop
-                  </button>
-                  <button
-                    onClick={() => setPreviewMode('mobile')}
-                    className={`px-3 py-1.5 rounded text-xs font-medium transition-all flex items-center gap-1.5 ${
-                      previewMode === 'mobile'
-                        ? 'bg-white text-black'
-                        : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                    </svg>
-                    Mobile
-                  </button>
-                </div>
-              </div>
-
-              {selectedElement && editedEmail?.sections[selectedElement.sectionIndex] && (() => {
-                const { sectionIndex, id, kind, computed } = selectedElement;
-                const section = editedEmail.sections[sectionIndex];
-                const wild = wildcardOf(id);
-                const exact = section.styles?.[id];
-                const wildStyle = wild ? section.styles?.[wild] : undefined;
-                const appliesToAll = !!wildStyle && !exact;
-                const blockLabel = BLOCK_TYPES.find(b => b.type === section.type)?.label ?? section.type;
-                return (
-                  <ElementToolbar
-                    label={`${describeElement(appliesToAll && wild ? wild : id)} · ${blockLabel}`}
-                    kind={kind}
-                    style={appliesToAll ? wildStyle : exact}
-                    computed={computed}
-                    appliesToAll={appliesToAll}
-                    canApplyToAll={!!wild}
-                    onChange={patch => setElementStyle(sectionIndex, id, patch)}
-                    onToggleAll={on => toggleElementApplyAll(sectionIndex, id, on)}
-                    onReset={() => resetElementStyle(sectionIndex, id)}
-                    onClose={() => setSelectedElement(null)}
-                  />
-                );
-              })()}
-
-              <div className={`mx-auto transition-all duration-300 ${
-                previewMode === 'mobile' ? 'max-w-[375px]' : 'max-w-full'
-              }`}>
-                {email.html_code ? (
-                  previewMode === 'desktop' ? (
-                    // Desktop: browser chrome frame
-                    <div data-theme="dark" className="rounded-xl overflow-hidden shadow-2xl border border-white/10 bg-[#1c1c1e]">
-                      {/* Chrome bar */}
-                      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/[0.07] bg-[#2a2a2d]">
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-3 h-3 rounded-full bg-[#ff5f57]" />
-                          <div className="w-3 h-3 rounded-full bg-[#ffbd2e]" />
-                          <div className="w-3 h-3 rounded-full bg-[#28c840]" />
-                        </div>
-                        <div className="flex-1 mx-3">
-                          <div className="flex items-center gap-1.5 px-3 py-1 bg-[#1c1c1e] rounded-md border border-white/[0.07]">
-                            <svg className="w-3 h-3 text-white/30 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                            </svg>
-                            <span className="text-[11px] text-white/30 truncate">Email Preview</span>
-                          </div>
-                        </div>
-                        {previewing && (
-                          <div className="w-3 h-3 border-2 border-white/20 border-t-white/60 rounded-full animate-spin flex-shrink-0" />
-                        )}
-                      </div>
-                      <iframe
-                        ref={iframeRef}
-                        key={previewKey}
-                        srcDoc={livePreviewHtml ?? email.html_code}
-                        title="Email Preview"
-                        className="w-full border-0 block"
-                        style={{ height: '700px' }}
-                        sandbox="allow-same-origin allow-scripts"
-                        onLoad={handleIframeLoad}
-                      />
-                    </div>
-                  ) : (
-                    // Mobile: iPhone 15 Pro frame
-                    <div data-theme="dark" className="mx-auto select-none" style={{ width: '390px' }}>
-                      {/* Outer shell */}
-                      <div className="relative rounded-[3rem] bg-gradient-to-b from-[#2a2a2a] to-[#1a1a1a] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.8),inset_0_0_0_1px_rgba(255,255,255,0.05)]" style={{ padding: '14px' }}>
-
-                        {/* Side buttons — volume up */}
-                        <div className="absolute rounded-l-sm bg-[#2e2e2e]" style={{ left: '-3px', top: '108px', width: '3px', height: '32px' }} />
-                        {/* Side buttons — volume down */}
-                        <div className="absolute rounded-l-sm bg-[#2e2e2e]" style={{ left: '-3px', top: '152px', width: '3px', height: '32px' }} />
-                        {/* Side buttons — action button */}
-                        <div className="absolute rounded-l-sm bg-[#2e2e2e]" style={{ left: '-3px', top: '72px', width: '3px', height: '24px' }} />
-                        {/* Side buttons — power/lock */}
-                        <div className="absolute rounded-r-sm bg-[#2e2e2e]" style={{ right: '-3px', top: '120px', width: '3px', height: '56px' }} />
-
-                        {/* Inner screen bezel */}
-                        <div className="rounded-[2.4rem] overflow-hidden bg-black relative" style={{ height: '814px' }}>
-
-                          {/* Status bar */}
-                          <div className="flex items-center justify-between bg-black px-6 pt-3 pb-1" style={{ height: '50px' }}>
-                            <span className="text-white text-xs font-semibold" style={{ fontSize: '13px' }}>9:41</span>
-                            {/* Dynamic Island */}
-                            <div className="absolute left-1/2 -translate-x-1/2 top-3 bg-black rounded-full z-10 flex items-center justify-center gap-2" style={{ width: '120px', height: '34px', boxShadow: '0 0 0 1px rgba(255,255,255,0.08)' }}>
-                              {/* Camera dot */}
-                              <div className="rounded-full bg-[#1c1c1e]" style={{ width: '11px', height: '11px' }} />
-                              {/* FaceID sensors */}
-                              <div className="rounded-full bg-[#2a2a2c]" style={{ width: '8px', height: '8px' }} />
-                            </div>
-                            {/* Status icons */}
-                            <div className="flex items-center gap-1.5">
-                              {/* Signal */}
-                              <svg width="17" height="12" viewBox="0 0 17 12" fill="white">
-                                <rect x="0" y="7" width="3" height="5" rx="0.5" opacity="0.4"/>
-                                <rect x="4.5" y="5" width="3" height="7" rx="0.5" opacity="0.6"/>
-                                <rect x="9" y="2.5" width="3" height="9.5" rx="0.5" opacity="0.8"/>
-                                <rect x="13.5" y="0" width="3" height="12" rx="0.5"/>
-                              </svg>
-                              {/* WiFi */}
-                              <svg width="16" height="12" viewBox="0 0 16 12" fill="white">
-                                <path d="M8 9.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/>
-                                <path d="M3.5 6.5a6.5 6.5 0 019 0" stroke="white" strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.6"/>
-                                <path d="M1 4A9.8 9.8 0 0115 4" stroke="white" strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.3"/>
-                              </svg>
-                              {/* Battery */}
-                              <div className="flex items-center gap-0.5">
-                                <div className="rounded-sm border border-white/70 relative flex items-center" style={{ width: '24px', height: '12px', padding: '2px' }}>
-                                  <div className="bg-white rounded-sm h-full" style={{ width: '70%' }} />
-                                </div>
-                                <div className="rounded-r-sm bg-white/50" style={{ width: '2px', height: '5px' }} />
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Scrollable email content */}
-                          <div className="overflow-hidden" style={{ height: '764px' }}>
-                            <iframe
-                              ref={iframeRef}
-                              key={previewKey}
-                              srcDoc={livePreviewHtml ?? email.html_code}
-                              title="Email Preview"
-                              className="w-full border-0 block"
-                              style={{ height: '764px' }}
-                              sandbox="allow-same-origin allow-scripts"
-                              onLoad={handleIframeLoad}
-                            />
-                          </div>
-
-                          {/* Home indicator */}
-                          <div className="absolute bottom-2 left-0 right-0 flex justify-center">
-                            <div className="rounded-full bg-white/40" style={{ width: '120px', height: '4px' }} />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                ) : (
-                  // Fallback: manual render from JSON
-                  <div className="bg-white rounded-lg overflow-hidden shadow-2xl border-4 border-black">
-                    <div className="p-8 space-y-6">
-                      <div className="text-xs text-gray-500 border-b border-gray-200 pb-4">
-                        <div className="font-bold text-gray-900 mb-1">{emailContent.subject}</div>
-                        <div>{emailContent.previewText}</div>
-                      </div>
-                      {emailContent.sections.map((section, index) => (
-                        <div key={index} className="space-y-3">
-                          {section.type === 'hero' && (
-                            <div className="text-center">
-                              {section.imageUrl && <img src={section.imageUrl} alt={section.imageAlt} className="w-full mb-4 rounded" />}
-                              {section.heading && <h1 className="text-3xl font-black text-gray-900 mb-2">{section.heading}</h1>}
-                              {section.subheading && <p className="text-lg text-gray-600">{section.subheading}</p>}
-                            </div>
-                          )}
-                          {section.type === 'content' && (
-                            <div>
-                              {section.heading && <h2 className="text-2xl font-black text-gray-900 mb-2">{section.heading}</h2>}
-                              {section.text && <p className="text-gray-700 leading-relaxed">{section.text}</p>}
-                            </div>
-                          )}
-                          {section.type === 'cta' && (
-                            <div className="text-center py-6">
-                              {section.heading && <h3 className="text-xl font-black text-gray-900 mb-2">{section.heading}</h3>}
-                              {section.text && <p className="text-gray-600 mb-4">{section.text}</p>}
-                              {section.buttonText && (
-                                <a href={section.buttonUrl || '#'} className="inline-block px-8 py-4 bg-black text-white font-bold text-lg rounded">
-                                  {section.buttonText}
-                                </a>
-                              )}
-                            </div>
-                          )}
-                          {section.type === 'footer' && (
-                            <div className="text-center text-sm text-gray-500 border-t border-gray-200 pt-4">
-                              {section.text && <p>{section.text}</p>}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        </aside>
       </main>
+
+      {/* Keyboard shortcuts */}
+      <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Keyboard shortcuts</DialogTitle>
+            <DialogDescription>They work when you&apos;re not typing in a field.</DialogDescription>
+          </DialogHeader>
+          <dl className="divide-y divide-white/10 text-sm">
+            {EDITOR_SHORTCUTS.map(([keys, what]) => (
+              <div key={what} className="flex items-center justify-between gap-4 py-2">
+                <dt className="text-white/80">{what}</dt>
+                <dd className="flex shrink-0 gap-1">
+                  {keys.map(k => (
+                    <kbd key={k} className="min-w-6 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-center font-sans text-[11px] text-white/70">{k}</kbd>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </DialogContent>
+      </Dialog>
+
+
+      <ConfirmDialog
+        open={leaveConfirmOpen}
+        onClose={() => setLeaveConfirmOpen(false)}
+        title="Leave without saving?"
+        description="Your latest changes couldn't be saved. If you leave now, they'll be lost."
+        confirmLabel="Leave anyway"
+        cancelLabel="Stay"
+        onConfirm={() => { setLeaveConfirmOpen(false); router.push('/dashboard'); }}
+      />
+
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-md border border-border bg-popover px-4 py-2.5 text-sm text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
+        >
+          <span>{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { const act = toast.onAction; setToast(null); act?.(); }}
+            >
+              {toast.actionLabel}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { SOURCE_COOKIE, parseAttribution } from '@/lib/attribution';
 
@@ -11,7 +11,18 @@ function authErrorMessage(message: string): string {
   return /captcha/i.test(message) ? 'Verification failed. Please refresh the page and try again.' : message;
 }
 
-function getSiteUrl() {
+async function getSiteUrl() {
+  // On a Vercel preview deployment, auth links must come back to the preview the person is on, not to
+  // production: the Google sign-in keeps its PKCE code verifier in a cookie on the site where it started,
+  // so a callback on another domain can't finish it. Only *.vercel.app hosts are trusted here, and Supabase
+  // still checks every redirect against its Redirect URLs allow list.
+  if (process.env.VERCEL_ENV === 'preview') {
+    const h = await headers();
+    const host = (h.get('x-forwarded-host') || h.get('host') || '').split(',')[0].trim().toLowerCase();
+    if (/^[a-z0-9-]+\.vercel\.app$/.test(host)) return `https://${host}`;
+    const fallback = process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
+    if (fallback) return `https://${fallback}`;
+  }
   // SITE_URL is a server-only env var (set in Vercel without NEXT_PUBLIC_ prefix)
   // Falls back to NEXT_PUBLIC_SITE_URL for local dev
   return process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
@@ -54,7 +65,7 @@ export async function signUp(formData: FormData) {
     email: data.email,
     password: data.password,
     options: {
-      emailRedirectTo: `${getSiteUrl()}/auth/callback`,
+      emailRedirectTo: `${await getSiteUrl()}/auth/callback`,
       captchaToken,
       data: signupSource ? { signup_source: signupSource } : undefined,
     },
@@ -90,7 +101,7 @@ export async function requestPasswordReset(formData: FormData) {
   const supabase = await createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${getSiteUrl()}/auth/callback/reset-password`,
+    redirectTo: `${await getSiteUrl()}/auth/callback/reset-password`,
     captchaToken,
   });
   // Only a failed bot check is reported; every other outcome looks the same so the form can't be
@@ -125,7 +136,7 @@ export async function resendConfirmationEmail(email: string, captchaToken?: stri
     type: 'signup',
     email,
     options: {
-      emailRedirectTo: `${getSiteUrl()}/auth/callback`,
+      emailRedirectTo: `${await getSiteUrl()}/auth/callback`,
       captchaToken: captchaToken || undefined,
     },
   });
@@ -155,7 +166,7 @@ export async function signInWithGoogle() {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: `${getSiteUrl()}/auth/callback`,
+      redirectTo: `${await getSiteUrl()}/auth/callback`,
     },
   });
 
