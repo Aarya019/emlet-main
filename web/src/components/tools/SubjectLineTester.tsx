@@ -1,7 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Field, Panel, SeverityBadge, buttonClass, inputClass, primaryButtonClass } from '@/components/tools/ui';
+import { Field, Panel, SeverityBadge } from '@/components/tools/ui';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { analyzePreview, analyzeSubject, summarizeAlternative } from '@/lib/tools/subject-line';
 import { startGenerating } from '@/lib/start-generating';
 
@@ -115,36 +118,35 @@ export default function SubjectLineTester() {
         <Panel title="Your email">
           <div className="space-y-4">
             <Field label="From name" htmlFor="sl-sender" hint="People see this before the subject. A real name or a brand they know usually beats a no-reply address.">
-              <input id="sl-sender" className={inputClass} value={sender} onChange={(e) => setSender(e.target.value)} placeholder="Your brand or name" />
+              <Input id="sl-sender" value={sender} onChange={(e) => setSender(e.target.value)} placeholder="Your brand or name" />
             </Field>
             <Field label="Subject line" htmlFor="sl-subject">
-              <input id="sl-subject" className={inputClass} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="What is this email about?" />
+              <Input id="sl-subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="What is this email about?" />
               <p className="mt-1.5 text-xs text-white/35">
                 {subjectResult.chars} characters · {subjectResult.words} {subjectResult.words === 1 ? 'word' : 'words'}
               </p>
             </Field>
             <Field label="Preview text" htmlFor="sl-preview">
-              <input id="sl-preview" className={inputClass} value={preview} onChange={(e) => setPreview(e.target.value)} placeholder="The line of text shown after the subject" />
+              <Input id="sl-preview" value={preview} onChange={(e) => setPreview(e.target.value)} placeholder="The line of text shown after the subject" />
               <p className="mt-1.5 text-xs text-white/35">{previewResult.chars} characters</p>
             </Field>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={buttonClass} onClick={() => { setSender(''); setSubject(''); setPreview(''); setAlternatives(''); }}>
+              <Button variant="outline" type="button" onClick={() => { setSender(''); setSubject(''); setPreview(''); setAlternatives(''); }}>
                 Clear
-              </button>
-              <button
+              </Button>
+              <Button variant="outline"
                 type="button"
-                className={buttonClass}
                 onClick={() => { setSender(EXAMPLE.sender); setSubject(EXAMPLE.subject); setPreview(EXAMPLE.preview); setAlternatives(EXAMPLE.alternatives); }}
               >
                 Reset example
-              </button>
+              </Button>
             </div>
           </div>
         </Panel>
 
         <Panel title="Compare other subject lines">
           <Field label="One per line" htmlFor="sl-alts" hint={`Up to ${MAX_ALTERNATIVES}. Handy for choosing between two or three ideas before you send.`}>
-            <textarea id="sl-alts" rows={5} className={inputClass} value={alternatives} onChange={(e) => setAlternatives(e.target.value)} placeholder={'Another idea\nAnd another'} />
+            <Textarea id="sl-alts" rows={5} className="field-sizing-fixed" value={alternatives} onChange={(e) => setAlternatives(e.target.value)} placeholder={'Another idea\nAnd another'} />
           </Field>
         </Panel>
       </div>
@@ -207,9 +209,9 @@ export default function SubjectLineTester() {
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled={!subject.trim()} onClick={() => void startGenerating(prompt)} className={primaryButtonClass}>
+          <Button type="button" disabled={!subject.trim()} onClick={() => void startGenerating(prompt)}>
             Write this email with Emlet
-          </button>
+          </Button>
           <span className="text-xs text-white/35">Free account, 5 AI actions a month.</span>
         </div>
       </div>

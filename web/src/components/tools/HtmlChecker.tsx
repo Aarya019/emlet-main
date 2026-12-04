@@ -2,7 +2,9 @@
 
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import CopyButton from '@/components/tools/CopyButton';
-import { Panel, SeverityBadge, buttonClass, inputClass, primaryButtonClass } from '@/components/tools/ui';
+import { Panel, SeverityBadge, primaryButtonClass } from '@/components/tools/ui';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { SAMPLE_BROKEN_EMAIL, checkEmailHtml } from '@/lib/tools/html-checker';
 import { inlineCss, type InlineResult } from '@/lib/tools/inline-css';
 
@@ -53,30 +55,30 @@ export default function HtmlChecker() {
     <div className="space-y-6">
       <Panel title="Your email HTML">
         <label htmlFor="hc-input" className="sr-only">Email HTML</label>
-        <textarea
+        <Textarea
           id="hc-input"
           rows={14}
           spellCheck={false}
-          className={`${inputClass} font-mono text-xs leading-relaxed`}
+          className="field-sizing-fixed font-mono text-xs leading-relaxed md:text-xs"
           placeholder="Paste the full HTML of your email here, or choose a file."
           value={html}
           onChange={(e) => update(e.target.value.slice(0, MAX_BYTES))}
         />
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" className={primaryButtonClass} disabled={!html.trim()} onClick={runInline}>
+          <Button type="button" disabled={!html.trim()} onClick={runInline}>
             Inline CSS
-          </button>
-          <button type="button" className={buttonClass} onClick={() => update(SAMPLE_BROKEN_EMAIL)}>
+          </Button>
+          <Button variant="outline" type="button" onClick={() => update(SAMPLE_BROKEN_EMAIL)}>
             Try a broken example
-          </button>
-          <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()}>
+          </Button>
+          <Button variant="outline" type="button" onClick={() => fileInput.current?.click()}>
             Choose a .html file
-          </button>
+          </Button>
           <input ref={fileInput} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
           {html && (
-            <button type="button" className={buttonClass} onClick={() => update('')}>
+            <Button variant="outline" type="button" onClick={() => update('')}>
               Clear
-            </button>
+            </Button>
           )}
           <span className="ml-auto text-xs text-white/35">Checked in your browser. Nothing is uploaded.</span>
         </div>
@@ -97,19 +99,19 @@ export default function HtmlChecker() {
               ))}
             </ul>
           )}
-          <textarea
+          <Textarea
             readOnly
             aria-label="Inlined HTML"
             rows={12}
             value={inlined.html}
             onFocus={(e) => e.currentTarget.select()}
-            className="w-full resize-y rounded-lg border border-white/15 bg-black/50 p-3 font-mono text-xs leading-relaxed text-white/75 outline-none focus:border-primary-bright/60"
+            className="field-sizing-fixed resize-y font-mono text-xs leading-relaxed md:text-xs"
           />
           <div className="mt-3 flex flex-wrap gap-2">
             <CopyButton getText={() => inlined.html} label="Copy inlined HTML" className={primaryButtonClass} />
-            <button type="button" className={buttonClass} onClick={() => update(inlined.html)}>
+            <Button variant="outline" type="button" onClick={() => update(inlined.html)}>
               Check this version
-            </button>
+            </Button>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-white/35">
             This copies each rule onto the elements it matches. It does not add Outlook-specific extras (such as VML or width and bgcolor attributes), so keep your original too and test the result.

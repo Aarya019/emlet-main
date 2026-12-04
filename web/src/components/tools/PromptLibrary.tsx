@@ -2,7 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import CopyButton from '@/components/tools/CopyButton';
-import { buttonClass, inputClass, primaryButtonClass } from '@/components/tools/ui';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   EMAIL_PROMPTS,
   PROMPT_CATEGORIES,
@@ -37,14 +41,14 @@ function PromptCard({ item }: { item: EmailPrompt }) {
   const gaps = countPlaceholders(text);
 
   return (
-    <article className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-widest text-primary/60">{categoryLabel(item.category)}</p>
+    <Card className="gap-0 p-5 transition-shadow hover:shadow-md">
+      <Badge variant="secondary" className="mb-2">{categoryLabel(item.category)}</Badge>
       <h3 className="mb-3 text-lg font-bold leading-snug text-white">{item.title}</h3>
 
       {editing ? (
-        <textarea
+        <Textarea
           aria-label={`Edit prompt: ${item.title}`}
-          className={`${inputClass} mb-3 min-h-[9rem] flex-1 leading-relaxed`}
+          className="mb-3 min-h-[9rem] flex-1 leading-relaxed"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -62,14 +66,14 @@ function PromptCard({ item }: { item: EmailPrompt }) {
 
       <div className="flex flex-wrap gap-2">
         <CopyButton getText={() => text} label="Copy prompt" />
-        <button type="button" className={buttonClass} onClick={() => setEditing((v) => !v)} aria-pressed={editing}>
+        <Button variant="outline" type="button" onClick={() => setEditing((v) => !v)} aria-pressed={editing}>
           {editing ? 'Done' : 'Edit'}
-        </button>
-        <button type="button" className={primaryButtonClass} onClick={() => void startGenerating(text)}>
+        </Button>
+        <Button type="button" onClick={() => void startGenerating(text)}>
           Make this email
-        </button>
+        </Button>
       </div>
-    </article>
+    </Card>
   );
 }
 
@@ -79,26 +83,25 @@ export default function PromptLibrary() {
   const results = useMemo(() => promptsMatching(query, category), [query, category]);
 
   const chip = (id: string | null, label: string) => (
-    <button
+    <Button
       key={id ?? 'all'}
       type="button"
+      size="sm"
+      variant={category === id ? 'default' : 'outline'}
       onClick={() => setCategory(id)}
       aria-pressed={category === id}
-      className={`rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
-        category === id ? 'border-white bg-white text-black' : 'border-white/15 text-white/70 hover:border-white/40 hover:text-white'
-      }`}
+      className="rounded-full"
     >
       {label}
-    </button>
+    </Button>
   );
 
   return (
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
-        <input
+        <Input
           type="search"
-          aria-label="Search prompts"
-          className={`${inputClass} sm:max-w-xs`}
+          aria-label="Search prompts" className="sm:max-w-xs"
           placeholder="Search, e.g. event, discount, SaaS"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

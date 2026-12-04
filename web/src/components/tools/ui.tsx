@@ -1,23 +1,23 @@
 import type { ReactNode } from 'react';
 import type { Severity } from '@/lib/tools/severity';
+import { buttonVariants } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
-/** Shared look for the free tools' forms and panels. Presentational only (works in server and client components). */
+/** Shared look for the free tools' forms and panels, on shadcn/ui. Presentational only (works in server and client components). */
 
-export const inputClass =
-  'w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white placeholder-white/30 outline-none transition-colors focus:border-primary-bright/60';
-
-export const buttonClass =
-  'inline-flex items-center justify-center rounded-lg border border-white/20 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10 disabled:opacity-50';
-
-export const primaryButtonClass =
-  'inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary transition-all hover:-translate-y-px hover:shadow-lg hover:shadow-primary-bright/30 disabled:opacity-50';
+/** shadcn Button looks, as class strings, for elements that can't be a <Button> (CopyButton's own button, links). */
+export const buttonClass = buttonVariants({ variant: 'outline' });
+export const primaryButtonClass = buttonVariants();
 
 export function Panel({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-white/10 bg-white/[0.04] p-5 ${className}`}>
-      {title && <h2 className="mb-4 text-sm font-bold uppercase tracking-wide text-white/70">{title}</h2>}
+    <Card className={cn('gap-0 p-5', className)}>
+      {title && <h2 className="mb-4 text-sm font-semibold tracking-tight text-white">{title}</h2>}
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -34,11 +34,11 @@ export function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-white/50">
+      <Label htmlFor={htmlFor} className="mb-1.5 text-muted-foreground">
         {label}
-      </label>
+      </Label>
       {children}
-      {hint && <p className="mt-1.5 text-xs text-white/35">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -54,8 +54,8 @@ const SEVERITY_LABELS: Record<Severity, string> = { good: 'Good', info: 'Note', 
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
   return (
-    <span className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${SEVERITY_STYLES[severity]}`}>
+    <Badge variant="outline" className={cn('font-semibold', SEVERITY_STYLES[severity])}>
       {SEVERITY_LABELS[severity]}
-    </span>
+    </Badge>
   );
 }
