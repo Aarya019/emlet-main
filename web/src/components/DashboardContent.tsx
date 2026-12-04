@@ -25,6 +25,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import ThemeToggle from '@/components/ThemeToggle';
 import { THEME_SWITCHING_ENABLED } from '@/lib/theme';
 import EspIntegrations from '@/components/esp/EspIntegrations';
+import { InteractiveGrid } from '@/components/magicui/interactive-grid';
+import { TypingPlaceholder } from '@/components/dashboard/TypingPlaceholder';
 import { FONT_REGISTRY, fontFamilyCSS } from '@/lib/email/renderer';
 import { useEspConnections } from '@/components/esp/useEspConnections';
 
@@ -163,6 +165,9 @@ export default function DashboardContent() {
   const [blankState, blankAction] = useActionState<StartBlankEmailState, FormData>(startBlankEmail, null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [emailInput, setEmailInput] = useState('');
+  // The prompt box's moving placeholder holds still while the box is hovered or focused.
+  const [promptHovered, setPromptHovered] = useState(false);
+  const [promptFocused, setPromptFocused] = useState(false);
   const [designStyle, setDesignStyle] = useState<DesignStyle>('minimalist');
 
   // Brand profile state
@@ -1069,9 +1074,26 @@ export default function DashboardContent() {
                   </div>
                 )}
 
-                <div className="relative group">
+                <div
+                  className="relative group"
+                  onPointerEnter={() => setPromptHovered(true)}
+                  onPointerLeave={() => setPromptHovered(false)}
+                >
+                  {/* A faint grid behind the prompt box; squares light up in orange under the cursor, like the homepage. */}
+                  <div aria-hidden className="pointer-events-none absolute -inset-x-10 -inset-y-10 -z-10 opacity-80 sm:-inset-x-20 sm:-inset-y-14">
+                    <InteractiveGrid cellSize={34} className="[mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_72%)]" />
+                  </div>
                   <div className="relative rounded-xl sm:rounded-2xl border border-white/10 bg-black/80 p-1 sm:p-1.5 shadow-2xl backdrop-blur-sm transition-[border-color,box-shadow] group-hover:border-primary-bright/50 group-focus-within:border-primary-bright/60 group-focus-within:ring-4 group-focus-within:ring-primary-bright/15">
+                    {/* Example prompts that type themselves out while the box is empty and idle */}
+                    <TypingPlaceholder
+                      paused={promptHovered || promptFocused}
+                      hidden={emailInput.length > 0}
+                      className="absolute inset-x-1 top-1 z-10 px-4 py-3 text-sm text-white/40 sm:inset-x-1.5 sm:top-1.5 sm:px-5 sm:py-4 sm:text-base"
+                    />
                     <textarea
+                      aria-label="Describe the email you want to create"
+                      onFocus={() => setPromptFocused(true)}
+                      onBlur={() => setPromptFocused(false)}
                       value={emailInput}
                       onChange={(e) => setEmailInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -1080,7 +1102,6 @@ export default function DashboardContent() {
                           if (!generating && emailInput.trim()) handleGenerateEmail();
                         }
                       }}
-                      placeholder="Describe the email you want to create... (e.g., Product launch announcement with 30% discount for existing customers)"
                       className="w-full resize-none rounded-lg sm:rounded-xl border-0 bg-black/60 px-4 py-3 sm:px-5 sm:py-4 text-sm sm:text-base text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:text-white min-h-[140px] sm:min-h-[160px]"
                     />
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-3 py-2.5 sm:px-4 sm:py-3.5">
