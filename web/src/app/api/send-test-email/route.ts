@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getEmailGeneration, getOrCreateProfile, deductTestSendCredit } from '@/lib/db/queries';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 import { Resend } from 'resend';
+import { fillFirstNameFallback } from '@/lib/esp/merge-tags';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -57,7 +58,8 @@ export async function POST(request: NextRequest) {
     const subject = generation.subject_line || 'Test Email from Emlet';
 
     // Generate plain-text fallback by stripping HTML tags — critical for inbox placement
-    const plainText = generation.html_code
+    const html = fillFirstNameFallback(generation.html_code);
+    const plainText = html
       .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
       .replace(/<[^>]+>/g, ' ')
@@ -73,7 +75,7 @@ export async function POST(request: NextRequest) {
       from: fromEmail,
       to: [toEmail],
       subject: `Preview: ${subject}`,
-      html: generation.html_code,
+      html,
       text: plainText,
     });
 

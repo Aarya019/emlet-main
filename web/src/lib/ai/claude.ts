@@ -68,7 +68,7 @@ export interface FrameOverride extends BorderOverride {
 }
 
 export interface EmailSection {
-  type: 'hero' | 'content' | 'cta' | 'footer' | 'testimonial' | 'testimonials' | 'feature-list' | 'pricing-table' | 'gallery' | 'image-block' | 'stats' | 'announcement' | 'header' | 'image-text' | 'coupon' | 'social-links' | 'columns' | 'divider' | 'quote' | 'code-block';
+  type: 'hero' | 'content' | 'cta' | 'footer' | 'testimonial' | 'testimonials' | 'feature-list' | 'pricing-table' | 'gallery' | 'image-block' | 'stats' | 'announcement' | 'header' | 'image-text' | 'coupon' | 'social-links' | 'columns' | 'divider' | 'quote' | 'code-block' | 'product' | 'button' | 'spacer' | 'video' | 'table' | 'poll' | 'html';
   heading?: string;
   subheading?: string;
   /** Large lead paragraph rendered at a bigger, bolder size above the body text. Use for strong opening statements or key summaries. */
@@ -161,6 +161,39 @@ export interface EmailSection {
   language?: string;
   // For footer sections
   unsubscribeUrl?: string;
+  /** For footer sections: the sender's postal address (marketing law in most countries expects one). */
+  address?: string;
+  // For product sections: 1 product shows large; 2–4 sit side by side, 2 per row (3 per row for 3, 5 or 6).
+  products?: Array<{
+    name: string;
+    imageUrl?: string;
+    /** Price as shown, e.g. "$24.00". */
+    price?: string;
+    /** Original price shown struck through, e.g. "$32.00". */
+    oldPrice?: string;
+    description?: string;
+    /** Product page link. */
+    url?: string;
+    /** Button label, default "Shop now". */
+    buttonText?: string;
+    /** 5–8 word Pexels description of the product photo. */
+    keyword?: string;
+  }>;
+  /** For button sections: stretch the button to the full width. */
+  buttonFullWidth?: boolean;
+  /** For spacer sections: empty space in px (default 32). */
+  spacerHeight?: number;
+  /** For video sections: link to the video (YouTube, Vimeo, ...). The thumbnail is imageUrl, or YouTube's own when empty. */
+  videoUrl?: string;
+  /** For table sections: rows of cells; the first row is a header row unless tableHeader is false. */
+  tableRows?: string[][];
+  tableHeader?: boolean;
+  /** For poll sections: the answers (the question is the heading). pollId/pollEmailId are set by the editor. */
+  pollOptions?: string[];
+  pollId?: string;
+  pollEmailId?: string;
+  /** For html sections: the user's own HTML, inserted as is (scripts and event handlers are removed). */
+  html?: string;
   // For social-links sections
   socialLinks?: Array<{
     platform: string;
@@ -825,6 +858,11 @@ Return a JSON object with this exact structure:
   ]
 }
 
+MORE SECTION EXAMPLES (use when they fit):
+{ "type": "product", "heading": "New this week", "products": [{ "name": "Linen apron", "price": "$28", "oldPrice": "$35", "url": "https://example.com/apron", "buttonText": "Shop now", "keyword": "linen kitchen apron hanging rustic wall" }] }
+{ "type": "button", "buttonText": "See the full menu", "buttonUrl": "https://example.com/menu" }
+{ "type": "table", "heading": "Holiday hours", "tableRows": [["Day", "Hours"], ["Dec 24", "9am – 2pm"], ["Dec 25", "Closed"]] }
+
 SECTION TYPES:
 - header: Brand logo bar with optional tagline — ALWAYS the very first section. Optionally supply 'columns' as an array of nav links [{heading:'About', buttonUrl:'/about'}, ...] to add a centered nav row below the logo.
 - hero: Main banner — the first thing readers see. Two treatments (see HERO TREATMENT rule): PHOTO HERO sets backgroundImageKeyword + a minimal eyebrow/heading/subheading/one button (no imageKeyword — the background photo is the visual). GRADIENT HERO sets backgroundGradient (e.g. "linear-gradient(135deg, #0d1117 0%, #1a1a2e 100%)") + textColor: "#ffffff" and the full eyebrow + heading + intro + subheading + buttonText + buttonUrl, optionally with secondaryButtonText+secondaryButtonUrl for a ghost/text secondary action, and optionally imageKeyword for a small supporting image rendered above the copy (use sparingly — see HERO TREATMENT rule).
@@ -845,7 +883,12 @@ SECTION TYPES:
 - quote: Pull-quote block — a memorable single sentence or excerpt set in large italic type with a coloured left border. Use 'text' for the quote text (no explicit quotation marks needed), and optionally 'author' + 'authorTitle' for attribution.
 - code-block: Syntax-highlighted code snippet. Use 'text' for the raw code, 'language' for the language (e.g. 'javascript', 'typescript', 'python', 'bash', 'json', 'html', 'sql'), 'heading' for an optional label above the block, and 'subheading' for an optional caption/explanation below.
 - cta: Call-to-action with heading + button. MUST set backgroundColor (brand primary or dark color) and textColor: "#ffffff". Add secondaryButtonText+secondaryButtonUrl for a secondary link below the main button.
-- footer: Footer with company details, address, and unsubscribe notice
+- footer: Footer with company details and unsubscribe notice. Put the sender's postal address in 'address' when the brand gives one.
+- product: Product cards for shops. 'products' is 1–6 items, each { name, price, oldPrice (optional, shown struck through), description (optional, one short line), url (the product page, else the brand's website_url), buttonText (default "Shop now"), keyword (5–8 word Pexels description of the product photo) }. Optional 'heading' above. Use it for sales, new arrivals and restocks.
+- button: A single centered button on its own (buttonText + buttonUrl). Use between content blocks when a second click target helps; set 'align' to left/center/right if needed.
+- video: A clickable video thumbnail. Set 'videoUrl' only when the brand or prompt gives a real video link; otherwise do not use this block. Optional 'heading', 'text', and 'buttonText' (default "Watch the video").
+- table: A simple table, e.g. opening hours, sizes or a schedule. 'tableRows' is an array of rows (arrays of short strings); the first row is the header. Optional 'heading'.
+- spacer: Empty vertical space ('spacerHeight' in px, default 32). Rarely needed.
 
 SECTION USAGE GUIDELINES (full-length templates for a STANDARD/RICH email — trim down per the LENGTH rule below when the request calls for something shorter):
 - Product launch: header + hero + announcement (launch news) + feature-list + image-text + image-text (reversed) + stats + testimonials + pricing-table + cta + social-links + footer
@@ -998,6 +1041,13 @@ export async function regenerateSingleSection(
     divider:        'text',
     quote:          'text, author, authorTitle',
     'code-block':   'heading, subheading',
+    product:        'heading, products (each: name, description)',
+    button:         'buttonText',
+    video:          'heading, text, buttonText',
+    table:          'heading',
+    poll:           'heading, text',
+    spacer:         '',
+    html:           '',
   };
 
   const fieldsToReturn = typeFieldGuide[section.type] || 'heading, text';

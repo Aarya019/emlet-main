@@ -7,6 +7,7 @@ import type { EmailGeneration } from '@/lib/db/types';
 import type { GeneratedEmail, EmailSection, FrameOverride, BorderOverride, ElementStyle } from '@/lib/ai/claude';
 import { FONT_REGISTRY, fontFamilyCSS, buildAllFontsGoogleUrl, fontVariants } from '@/lib/email/renderer';
 import { runEmailChecklist } from '@/lib/email/checklist';
+import PollResults from '@/components/PollResults';
 import ImageUploadInput from '@/components/ImageUploadInput';
 import IconPicker from '@/components/IconPicker';
 import EmailVerifyModal from '@/components/EmailVerifyModal';
@@ -82,10 +83,19 @@ type PreviewWindow = Window & {
 };
 
 /** Where the selected block sits inside the desktop preview, for the floating block toolbar. */
+/** What a drag onto the email canvas carries. */
+type CanvasDragPayload =
+  | { kind: 'new'; type: EmailSection['type'] }
+  | { kind: 'saved'; saved: SavedBlock }
+  | { kind: 'move'; from: number };
+
 type SelectionRect = { index: number; top: number; left: number; width: number; height: number; frameWidth: number };
 
 /** Blocks the per-block AI rewrite doesn't apply to. */
-const NO_AI_REWRITE: EmailSection['type'][] = ['divider', 'header', 'social-links'];
+const NO_AI_REWRITE: EmailSection['type'][] = ['divider', 'header', 'social-links', 'spacer', 'html'];
+
+/** A short random id for a poll block; its answer links carry it so each poll counts its own answers. */
+const newPollId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, '').slice(0, 12);
 
 /** Shown in the shortcuts dialog (keys, what they do). They work when focus isn't in a text field. */
 /** Inbox previews the canvas can approximate. These are simulations in the browser, not renders from the real apps. */
@@ -176,6 +186,13 @@ type PanelSide = keyof typeof PANEL_LIMITS;
 /** The canvas never gets narrower than this when the panels are widened (the email itself is 600px). */
 const MIN_CANVAS_WIDTH = 520;
 const PANEL_WIDTHS_KEY = 'emlet.editor.panelWidths';
+const ZOOM_KEY = 'emlet.editor.zoom';
+/** Canvas zoom levels for the desktop preview. */
+const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5];
+function stepZoom(z: number, dir: 1 | -1): number {
+  if (dir > 0) return ZOOM_STEPS.find(s => s > z + 0.001) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+  return [...ZOOM_STEPS].reverse().find(s => s < z - 0.001) ?? ZOOM_STEPS[0];
+}
 
 function clampPanel(side: PanelSide, w: number): number {
   const { min, max } = PANEL_LIMITS[side];
@@ -268,6 +285,10 @@ const EDITOR_SHORTCUTS: Array<[string[], string]> = [
   [['Esc'], 'Deselect'],
   [['Ctrl/⌘', 'Z'], 'Undo'],
   [['Ctrl/⌘', 'Shift', 'Z'], 'Redo'],
+  [['Ctrl/⌘', 'S'], 'Save'],
+  [['Ctrl/⌘', '+'], 'Zoom in'],
+  [['Ctrl/⌘', '−'], 'Zoom out'],
+  [['Ctrl/⌘', '0'], 'Zoom to 100%'],
   [['?'], 'Show these shortcuts'],
 ];
 
@@ -279,13 +300,45 @@ interface EmailEditorProps {
 
 /** Which optional fields each block type actually renders, so the editor offers them even when the generated JSON left them out. */
 const FIELD_SUPPORT: Record<'heading' | 'subheading' | 'button' | 'secondaryButton' | 'image', EmailSection['type'][]> = {
-  heading: ['hero', 'content', 'cta', 'announcement', 'image-text', 'feature-list', 'testimonials', 'pricing-table', 'stats', 'gallery', 'columns', 'coupon', 'social-links', 'code-block'],
+  heading: ['hero', 'content', 'cta', 'announcement', 'image-text', 'feature-list', 'testimonials', 'pricing-table', 'stats', 'gallery', 'columns', 'coupon', 'social-links', 'code-block', 'product', 'video', 'table', 'poll'],
   subheading: ['hero', 'testimonials', 'image-block', 'code-block'],
-  button: ['hero', 'content', 'cta', 'announcement', 'image-text', 'coupon', 'footer'],
+  button: ['hero', 'content', 'cta', 'announcement', 'image-text', 'coupon', 'footer', 'button', 'video'],
   secondaryButton: ['hero', 'cta', 'announcement', 'footer'],
   image: ['hero', 'image-text'],
 };
 const supportsField = (type: EmailSection['type'], field: keyof typeof FIELD_SUPPORT) => FIELD_SUPPORT[field].includes(type);
+
+/**
+ * "+ First name": puts a personal greeting tag where the cursor is in a heading or text field. {{first_name|there}} is
+ * swapped for each email platform's own tag when the email is pushed, so readers without a name get "there".
+ */
+function FirstNameButton({ targetId, value, onInsert }: { targetId: string; value: string; onInsert: (next: string) => void }) {
+  const TAG = '{{first_name|there}}';
+  return (
+    <button
+      type="button"
+      title="Adds the reader's first name, or “there” when the platform has no name for them"
+      onMouseDown={e => e.preventDefault()}
+      onClick={() => {
+        const el = document.getElementById(targetId) as HTMLInputElement | HTMLTextAreaElement | null;
+        const start = el?.selectionStart ?? value.length;
+        const end = el?.selectionEnd ?? value.length;
+        const next = value.slice(0, start) + TAG + value.slice(end);
+        onInsert(next);
+        requestAnimationFrame(() => {
+          el?.focus();
+          el?.setSelectionRange(start + TAG.length, start + TAG.length);
+        });
+      }}
+      className="rounded px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary-bright/10 cursor-pointer"
+    >
+      + First name
+    </button>
+  );
+}
+
+const fieldInputCls =
+  'w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/30';
 
 const layoutInputCls =
   'w-full h-7 px-2 bg-surface border border-white/15 rounded-md text-white text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors placeholder-white/30';
@@ -472,6 +525,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const panelDragRef = useRef<{ side: PanelSide; startX: number; startWidth: number } | null>(null);
   const panelWidthsLoadedRef = useRef(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const canvasRef = useRef<HTMLElement | null>(null);
   // Set when a selection comes from outside the canvas (Layers, a shortcut, a new block) so the canvas scrolls to it.
   const revealSelectionRef = useRef(false);
@@ -535,6 +589,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const latestHtmlRef = useRef<string | null>(null);
   const lastHeadRef = useRef<string>('');
   const [selRect, setSelRect] = useState<SelectionRect | null>(null);
+  // Drag and drop onto the canvas: what's being dragged (a new block, a saved block or a block being moved),
+  // and where it would land. The drop layer only exists while something is being dragged.
+  const dragPayloadRef = useRef<CanvasDragPayload | null>(null);
+  const [canvasDrag, setCanvasDrag] = useState<{ label: string; move: boolean } | null>(null);
+  const [dropAt, setDropAt] = useState<{ index: number; top: number } | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const previewDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewAbortRef = useRef<AbortController | null>(null);
@@ -570,6 +629,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     { type: 'divider',       label: 'Divider',       description: 'Horizontal rule spacer',             icon: 'M5 12h14' },
     { type: 'quote',         label: 'Quote',         description: 'Large pull-quote with attribution',   icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z' },
     { type: 'code-block',    label: 'Code Block',    description: 'Syntax-highlighted code snippet',    icon: 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4' },
+    { type: 'product',       label: 'Products',      description: 'Product cards with price & Shop now', icon: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z' },
+    { type: 'button',        label: 'Button',        description: 'A single button on its own',         icon: 'M4 9a2 2 0 012-2h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2V9zm4 3h8' },
+    { type: 'spacer',        label: 'Spacer',        description: 'Empty space between blocks',         icon: 'M8 7l4-4 4 4M8 17l4 4 4-4M12 3v18' },
+    { type: 'video',         label: 'Video',         description: 'Thumbnail that links to a video',    icon: 'M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664zM21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
+    { type: 'table',         label: 'Table',         description: 'Rows and columns of text',           icon: 'M3 10h18M3 14h18M10 3v18M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z' },
+    { type: 'poll',          label: 'Quick Poll',    description: 'One question, answers in one click', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6m6 0h6m-6 0V9a2 2 0 012-2h2a2 2 0 012 2v10m0 0h4a2 2 0 002-2V5a2 2 0 00-2-2h-2a2 2 0 00-2 2v14' },
+    { type: 'html',          label: 'Custom HTML',   description: 'Your own HTML, kept exactly as written', icon: 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4' },
   ];
 
   const DEFAULT_SECTION: Record<EmailSection['type'], Partial<EmailSection>> = {
@@ -593,6 +659,16 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     divider:       { text: '' },
     quote:         { text: 'A memorable insight or statement that stands on its own.', author: 'Author Name', authorTitle: 'Title, Company' },
     'code-block':  { heading: 'Code Example', text: 'console.log("Hello, world!");', language: 'javascript', subheading: 'Caption or explanation of the code.' },
+    product:       { heading: 'New in store', products: [
+      { name: 'Product name', price: '$49', oldPrice: '', imageUrl: '', url: 'https://', buttonText: 'Shop now' },
+      { name: 'Product name', price: '$39', oldPrice: '', imageUrl: '', url: 'https://', buttonText: 'Shop now' },
+    ] },
+    button:        { buttonText: 'Shop now', buttonUrl: 'https://', align: 'center' },
+    spacer:        { spacerHeight: 32 },
+    video:         { heading: 'Watch the video', videoUrl: 'https://', imageUrl: '', buttonText: 'Watch the video' },
+    table:         { heading: '', tableHeader: true, tableRows: [['Item', 'Detail'], ['Opening hours', 'Mon to Fri, 9 to 5'], ['Where', 'Our shop']] },
+    poll:          { heading: 'Quick question', text: 'Tap an answer, it takes one click.', pollOptions: ['Yes', 'Not yet', 'Tell me more'] },
+    html:          { html: '' },
   };
 
   const GRADIENT_PRESETS: Array<{ label: string; css: string }> = [
@@ -638,16 +714,24 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   useEffect(() => {
     if (email && !editedEmail && defaultColors && email.content_json) {
       const raw = email.content_json as GeneratedEmail;
+      // Poll blocks need ids that tie their answer links to this email (a copied email gets its own).
+      let pollsFilled = false;
       const seeded: GeneratedEmail = {
         ...raw,
-        sections: raw.sections.map(s => ({
-          ...s,
-          backgroundColor: s.backgroundColor ?? defaultColors.bodyBg,
-          textColor:       s.textColor       ?? defaultColors.bodyColor,
-          buttonColor:     s.buttonColor     ?? defaultColors.primaryColor,
-        })),
+        sections: raw.sections.map(s => {
+          const needsPollIds = s.type === 'poll' && (!s.pollId || s.pollEmailId !== email.id);
+          if (needsPollIds) pollsFilled = true;
+          return {
+            ...s,
+            backgroundColor: s.backgroundColor ?? defaultColors.bodyBg,
+            textColor:       s.textColor       ?? defaultColors.bodyColor,
+            buttonColor:     s.buttonColor     ?? defaultColors.primaryColor,
+            ...(needsPollIds ? { pollId: s.pollId || newPollId(), pollEmailId: email.id } : {}),
+          };
+        }),
       };
       setEditedEmail(seeded);
+      if (pollsFilled) setIsDirty(true);
       // A blank email ("Start from blank") opens on the block palette so the first block is one click away.
       if (seeded.sections.length === 0) setLeftTab('add');
       // Collapse all sections by default
@@ -1123,7 +1207,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     var k = e.key;
     var mod = e.metaKey || e.ctrlKey;
     var wanted = k === 'Escape' || k === 'Delete' || k === 'Backspace' || k === 'ArrowUp' || k === 'ArrowDown' || k === '?' ||
-      (mod && (k === 'd' || k === 'D' || k === 'z' || k === 'Z'));
+      (mod && (k === 'd' || k === 'D' || k === 'z' || k === 'Z' || k === 's' || k === 'S' || k === '=' || k === '+' || k === '-' || k === '0'));
     if (!wanted) return;
     e.preventDefault();
     window.parent.postMessage({ type: 'em-key', key: k, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey }, '*');
@@ -1211,7 +1295,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setEditedEmail(prev => {
       if (!prev) return prev;
       const sections = [...prev.sections];
-      sections.splice(index + 1, 0, structuredClone(sections[index]));
+      const copy = structuredClone(sections[index]);
+      sections.splice(index + 1, 0, copy.type === 'poll' ? { ...copy, pollId: newPollId(), pollEmailId: emailId } : copy);
       return { ...prev, sections };
     });
     // Existing collapsed/selected/AI-open state below the insertion point needs
@@ -1226,7 +1311,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setSelectedSection(shiftForInsert);
     setAiOpenSection(shiftForInsert);
     setIsDirty(true);
-  }, []);
+  }, [emailId]);
 
   const reorderSections = useCallback((oldIndex: number, newIndex: number) => {
     forceImmediateHistoryRef.current = true;
@@ -1281,16 +1366,17 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }, []);
 
   // A new block goes below the selected one (or at the end) and is selected, so its settings open on the right.
-  const addSection = useCallback((type: EmailSection['type']) => {
-    const newSection: EmailSection = { type, ...DEFAULT_SECTION[type] } as EmailSection;
+  const addSection = useCallback((type: EmailSection['type'], index?: number) => {
+    const newSection: EmailSection = structuredClone({ type, ...DEFAULT_SECTION[type] }) as EmailSection;
+    if (type === 'poll') Object.assign(newSection, { pollId: newPollId(), pollEmailId: emailId });
     const sel = selectedSectionRef.current;
     const count = editedEmailRef.current?.sections.length ?? 0;
-    const at = sel !== null && sel < count ? sel + 1 : count;
+    const at = index !== undefined ? Math.max(0, Math.min(index, count)) : sel !== null && sel < count ? sel + 1 : count;
     insertSectionAt(at, newSection);
     revealSelectionRef.current = true;
     setSelectedSection(at);
     setAiOpenSection(null);
-  }, [insertSectionAt]);
+  }, [insertSectionAt, emailId]);
 
   // Saved blocks: load once, insert a copy like any new block, save the selected block under a name.
   useEffect(() => {
@@ -1306,16 +1392,117 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     return () => { cancelled = true; };
   }, []);
 
-  const insertSavedBlock = useCallback((saved: SavedBlock) => {
+  const insertSavedBlock = useCallback((saved: SavedBlock, index?: number) => {
     const copy = JSON.parse(JSON.stringify(saved.block)) as EmailSection;
+    if (copy.type === 'poll') Object.assign(copy, { pollId: newPollId(), pollEmailId: emailId });
     const sel = selectedSectionRef.current;
     const count = editedEmailRef.current?.sections.length ?? 0;
-    const at = sel !== null && sel < count ? sel + 1 : count;
+    const at = index !== undefined ? Math.max(0, Math.min(index, count)) : sel !== null && sel < count ? sel + 1 : count;
     insertSectionAt(at, copy);
     revealSelectionRef.current = true;
     setSelectedSection(at);
     setAiOpenSection(null);
-  }, [insertSectionAt]);
+  }, [insertSectionAt, emailId]);
+
+  // ── Drag and drop onto the canvas ──
+  // The preview is an iframe, which swallows drag events, so while something is being dragged a clear layer
+  // covers it. That layer works out which gap between blocks the pointer is nearest and draws a line there.
+  const startCanvasDrag = useCallback((e: React.DragEvent, payload: CanvasDragPayload, label: string) => {
+    dragPayloadRef.current = payload;
+    e.dataTransfer.effectAllowed = payload.kind === 'move' ? 'move' : 'copy';
+    e.dataTransfer.setData('text/plain', label);
+    // Shown on the next frame: changing the page inside dragstart can cancel the drag in some browsers.
+    requestAnimationFrame(() => {
+      if (dragPayloadRef.current === payload) setCanvasDrag({ label, move: payload.kind === 'move' });
+    });
+  }, []);
+
+  const endCanvasDrag = useCallback(() => {
+    dragPayloadRef.current = null;
+    setCanvasDrag(null);
+    setDropAt(null);
+  }, []);
+
+  // A drop anywhere, or a drag cancelled with Esc, always clears the layer (the dragged button may be gone by then).
+  useEffect(() => {
+    if (!canvasDrag) return;
+    window.addEventListener('dragend', endCanvasDrag);
+    window.addEventListener('drop', endCanvasDrag);
+    return () => {
+      window.removeEventListener('dragend', endCanvasDrag);
+      window.removeEventListener('drop', endCanvasDrag);
+    };
+  }, [canvasDrag, endCanvasDrag]);
+
+  /** The gap nearest the pointer: the index a block dropped there would get, and where to draw the line (preview px). */
+  const measureDrop = useCallback((clientY: number, layer: HTMLElement): { index: number; top: number } | null => {
+    const iframe = iframeRef.current;
+    const doc = iframe?.contentDocument;
+    const win = iframe?.contentWindow;
+    if (!iframe || !doc || !win) return null;
+    const rect = layer.getBoundingClientRect();
+    // The canvas can be zoomed; the preview measures in its own pixels.
+    const scale = win.innerHeight > 0 && rect.height > 0 ? rect.height / win.innerHeight : 1;
+    const y = (clientY - rect.top) / scale;
+    const count = editedEmailRef.current?.sections.length ?? 0;
+    let lastBottom: number | null = null;
+    for (let i = 0; i < count; i++) {
+      const el = doc.querySelector(`[data-em-root="${i}"]`);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (y < r.top + r.height / 2) return { index: i, top: r.top };
+      lastBottom = r.bottom;
+    }
+    return { index: count, top: lastBottom ?? 24 };
+  }, []);
+
+  const overCanvas = useCallback((e: React.DragEvent<HTMLElement>) => {
+    if (!dragPayloadRef.current) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = dragPayloadRef.current.kind === 'move' ? 'move' : 'copy';
+    const next = measureDrop(e.clientY, e.currentTarget);
+    setDropAt(prev => (prev && next && prev.index === next.index && prev.top === next.top ? prev : next));
+  }, [measureDrop]);
+
+  /** Puts the dragged block at `index`: a new block, a copy of a saved one, or the moved block. */
+  const dropBlockAt = useCallback((index: number) => {
+    const payload = dragPayloadRef.current;
+    endCanvasDrag();
+    if (!payload) return;
+    if (payload.kind === 'new') addSection(payload.type, index);
+    else if (payload.kind === 'saved') insertSavedBlock(payload.saved, index);
+    else {
+      const to = index > payload.from ? index - 1 : index;
+      if (to !== payload.from) reorderSections(payload.from, to);
+    }
+  }, [endCanvasDrag, addSection, insertSavedBlock, reorderSections]);
+
+  const dropOnCanvas = useCallback((e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    const at = measureDrop(e.clientY, e.currentTarget);
+    if (at) dropBlockAt(at.index);
+    else endCanvasDrag();
+  }, [measureDrop, dropBlockAt, endCanvasDrag]);
+
+  /** The clear layer over the preview while a block is dragged, with the line showing where it will land. */
+  const renderDropLayer = () => canvasDrag && (
+    <div
+      className="absolute inset-0 z-20"
+      onDragOver={overCanvas}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }}
+      onDrop={dropOnCanvas}
+      aria-hidden
+    >
+      <div className="pointer-events-none absolute inset-0 rounded-sm bg-primary/[0.03] ring-2 ring-inset ring-primary/25" />
+      {dropAt && (
+        <div className="pointer-events-none absolute inset-x-3 h-[3px] -translate-y-1/2 rounded-full bg-primary shadow-[0_0_0_3px_rgb(255_255_255/0.6)]" style={{ top: dropAt.top }}>
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-on-primary shadow-sm">
+            {canvasDrag.move ? 'Move here' : `Drop ${canvasDrag.label.toLowerCase()} here`}
+          </span>
+        </div>
+      )}
+    </div>
+  );
 
   const saveBlock = async () => {
     if (!saveBlockDraft || !editedEmail) return;
@@ -1394,8 +1581,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     const iframe = iframeRef.current;
     if (!canvas || !iframe) return;
     const c = canvas.getBoundingClientRect();
-    const top = iframe.getBoundingClientRect().top - c.top + selRect.top;
-    if (top < 48 || top + Math.min(selRect.height, c.height / 2) > c.height - 24) {
+    const top = iframe.getBoundingClientRect().top - c.top + selRect.top * zoomRef.current;
+    if (top < 48 || top + Math.min(selRect.height * zoomRef.current, c.height / 2) > c.height - 24) {
       canvas.scrollTo({ top: Math.max(0, canvas.scrollTop + top - 96), behavior: 'smooth' });
     }
   }, [selRect]);
@@ -1407,6 +1594,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     const key = k.key;
     if (key === '?') { setShortcutsOpen(true); return true; }
     if (fromFrame && mod && key.toLowerCase() === 'z') { if (k.shiftKey) redo(); else undo(); return true; }
+    if (fromFrame && mod && key.toLowerCase() === 's') { void handleSaveRef.current(); return true; }
+    if (mod && !k.altKey && (key === '=' || key === '+')) { setZoom(z => stepZoom(z, 1)); return true; }
+    if (mod && !k.altKey && key === '-') { setZoom(z => stepZoom(z, -1)); return true; }
+    if (mod && !k.altKey && key === '0') { setZoom(1); return true; }
     const sel = selectedSectionRef.current;
     const count = editedEmailRef.current?.sections.length ?? 0;
     if (key === 'Escape') {
@@ -1654,7 +1845,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   useEffect(() => {
     const EDITABLE_FIELDS = new Set(['heading','subheading','intro','text','eyebrow',
       'buttonText','secondaryButtonText','quote','author','authorTitle',
-      'tagline','expiryText','code','imageAlt']);
+      'tagline','expiryText','code','imageAlt','address']);
     const handler = (e: MessageEvent) => {
       if (e.data?.type === 'section-click' && typeof e.data.index === 'number') {
         const idx = e.data.index;
@@ -1736,6 +1927,33 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const aiEditLocked = isFreePlan && trialStatus!.creditsRemaining < 1;
   const regenerateLocked = isFreePlan && trialStatus!.creditsRemaining < 1;
   const testSendLocked = isFreePlan && trialStatus!.testSendCreditsRemaining < 1;
+
+  // Remembered canvas zoom.
+  const zoomRef = useRef(zoom);
+  const zoomLoadedRef = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(ZOOM_KEY));
+      if (ZOOM_STEPS.includes(saved)) setZoom(saved);
+    } catch { /* storage unavailable: stay at 100% */ }
+    zoomLoadedRef.current = true;
+  }, []);
+  useEffect(() => {
+    zoomRef.current = zoom;
+    if (!zoomLoadedRef.current) return;
+    try { localStorage.setItem(ZOOM_KEY, String(zoom)); } catch { /* not critical */ }
+  }, [zoom]);
+
+  // Ctrl/Cmd+S saves from anywhere on the page, fields included, instead of the browser's "Save page".
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 's' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      if (!e.repeat) void handleSaveRef.current();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   // Remembered panel widths, and the window width they're fitted to.
   useEffect(() => {
@@ -2161,8 +2379,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
               <div className="animate-in fade-in-0 duration-200">
                 <p className="px-1 pb-2 text-[11px] text-muted-foreground">
                   {selectedSection !== null && editedEmail?.sections[selectedSection]
-                    ? `Adds below block ${selectedSection + 1}`
-                    : 'Adds at the end of the email'}
+                    ? `Click to add below block ${selectedSection + 1}, or drag onto the email`
+                    : 'Click to add at the end, or drag onto the email'}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {BLOCK_TYPES.map(({ type, label, description, icon }) => (
@@ -2170,9 +2388,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       key={type}
                       type="button"
                       onClick={() => addSection(type)}
+                      draggable={!!editedEmail}
+                      onDragStart={e => startCanvasDrag(e, { kind: 'new', type }, label)}
+                      onDragEnd={endCanvasDrag}
                       disabled={!editedEmail}
-                      title={description}
-                      className="group flex flex-col items-center gap-1.5 rounded-lg border border-white/10 bg-surface px-2 py-3 text-center transition-all hover:-translate-y-px hover:border-primary-bright/50 hover:shadow-sm active:translate-y-0 cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                      title={`${description}. Click to add, or drag it onto the email.`}
+                      className="group flex flex-col items-center gap-1.5 rounded-lg border border-white/10 bg-surface px-2 py-3 text-center transition-all hover:-translate-y-px hover:border-primary-bright/50 hover:shadow-sm active:translate-y-0 cursor-grab active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50"
                     >
                       <span className="flex size-8 items-center justify-center rounded-md bg-white/[0.05] text-white/55 transition-colors group-hover:bg-primary-bright/10 group-hover:text-primary">
                         <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
@@ -2196,6 +2417,9 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             <button
                               type="button"
                               onClick={() => insertSavedBlock(saved)}
+                              draggable={!!editedEmail}
+                              onDragStart={e => startCanvasDrag(e, { kind: 'saved', saved }, saved.name)}
+                              onDragEnd={endCanvasDrag}
                               disabled={!editedEmail}
                               title={`Add \u201c${saved.name}\u201d`}
                               className="flex w-full items-center gap-2.5 rounded-md border border-transparent px-2 py-1.5 pr-8 text-left transition-colors hover:border-white/10 hover:bg-white/[0.04] cursor-pointer disabled:opacity-50"
@@ -2373,7 +2597,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   ))}
                 </TabsList>
               </Tabs>
-              <GmailSizeMeter bytes={htmlStats.bytes} onShowClip={() => changeInboxSim('gmail')} />
+              <div className="flex items-center gap-2">
+                {previewMode === 'desktop' && (
+                  <div className="flex h-8 items-center rounded-md border border-white/10 bg-surface text-xs text-white/70" role="group" aria-label="Zoom">
+                    <button type="button" onClick={() => setZoom(z => stepZoom(z, -1))} disabled={zoom <= ZOOM_STEPS[0]}
+                      className="h-full px-2 hover:text-white disabled:opacity-40 cursor-pointer" aria-label="Zoom out" title="Zoom out (Ctrl/⌘ −)">−</button>
+                    <button type="button" onClick={() => setZoom(1)}
+                      className="h-full min-w-[3.25rem] border-x border-white/10 px-1.5 tabular-nums hover:text-white cursor-pointer" title="Zoom to 100% (Ctrl/⌘ 0)">
+                      {Math.round(zoom * 100)}%
+                    </button>
+                    <button type="button" onClick={() => setZoom(z => stepZoom(z, 1))} disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+                      className="h-full px-2 hover:text-white disabled:opacity-40 cursor-pointer" aria-label="Zoom in" title="Zoom in (Ctrl/⌘ +)">+</button>
+                  </div>
+                )}
+                <GmailSizeMeter bytes={htmlStats.bytes} onShowClip={() => changeInboxSim('gmail')} />
+              </div>
             </div>
             {inboxSim !== 'design' && (
               <p data-canvas-bg className="rounded-lg border border-white/10 bg-surface/90 px-3 py-2 text-xs leading-relaxed text-white/65 animate-in fade-in-0 slide-in-from-top-1 duration-200">
@@ -2384,9 +2622,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           </div>
 
           {editedEmail && editedEmail.sections.length === 0 && (
-            <div data-canvas-bg className="mx-auto mb-6 max-w-[720px] rounded-xl border border-dashed border-white/20 bg-surface/80 px-6 py-10 text-center animate-in fade-in-0 duration-300">
-              <p className="text-sm font-semibold text-white">This email is empty</p>
-              <p className="mt-1 text-xs text-muted-foreground">Pick a block on the left to add it, or ask AI to write the email for you.</p>
+            <div
+              data-canvas-bg
+              onDragOver={e => { if (!dragPayloadRef.current) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
+              onDrop={e => { e.preventDefault(); dropBlockAt(0); }}
+              className={`mx-auto mb-6 max-w-[720px] rounded-xl border border-dashed px-6 py-10 text-center transition-colors animate-in fade-in-0 duration-300 ${canvasDrag ? 'border-primary bg-primary/[0.06]' : 'border-white/20 bg-surface/80'}`}
+            >
+              <p className="text-sm font-semibold text-white">{canvasDrag ? 'Drop it here to start your email' : 'This email is empty'}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Pick a block on the left, or drag one here, or ask AI to write the email for you.</p>
               <div className="mt-4 flex justify-center gap-2">
                 <Button size="sm" onClick={() => setLeftTab('add')}><PlusIcon />Add a block</Button>
                 <Button size="sm" variant="outline" onClick={() => setAiChatOpen(true)}><SparklesIcon className="text-primary" />Edit with AI</Button>
@@ -2404,7 +2647,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       {previewing && (
                         <div className="absolute inset-x-0 top-0 h-0.5 bg-primary/70 animate-pulse" role="progressbar" aria-label="Updating preview" />
                       )}
-                      <div className="mx-auto max-w-[720px] overflow-hidden rounded-xl border border-white/10 bg-surface shadow-lg">
+                      <div className="mx-auto max-w-[720px] overflow-hidden rounded-xl border border-white/10 bg-surface shadow-lg" style={zoom !== 1 ? { zoom } : undefined}>
                         <button
                           type="button"
                           onClick={openEmailSettings}
@@ -2433,6 +2676,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             sandbox="allow-same-origin allow-scripts"
                             onLoad={handleIframeLoad}
                           />
+                          {renderDropLayer()}
                           {selRect && editedEmail?.sections[selRect.index] && (() => {
                             const i = selRect.index;
                             const section = editedEmail.sections[i];
@@ -2456,6 +2700,20 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   role="toolbar"
                                   aria-label={`${label} block`}
                                 >
+                                  {editedEmail.sections.length > 1 && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      title="Drag to move"
+                                      aria-label="Drag to move block (or use Move up and Move down)"
+                                      draggable
+                                      onDragStart={e => startCanvasDrag(e, { kind: 'move', from: i }, label)}
+                                      onDragEnd={endCanvasDrag}
+                                      className="cursor-grab active:cursor-grabbing"
+                                    >
+                                      <GripVerticalIcon />
+                                    </Button>
+                                  )}
                                   <Button variant="ghost" size="icon" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
                                     <ArrowUpIcon />
                                   </Button>
@@ -2550,7 +2808,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           </div>
 
                           {/* Scrollable email content */}
-                          <div className="overflow-hidden" style={{ height: '764px' }}>
+                          <div className="relative overflow-hidden" style={{ height: '764px' }}>
                             <iframe
                               ref={iframeRef}
                               srcDoc={frameDoc ?? email.html_code}
@@ -2560,6 +2818,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               sandbox="allow-same-origin allow-scripts"
                               onLoad={handleIframeLoad}
                             />
+                            {renderDropLayer()}
                           </div>
 
                           {/* Home indicator */}
@@ -2710,7 +2969,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   {editedEmail.sections.map((section, index) => index !== i ? null : (
                     <div key={index}>
                           {/* AI rewrite panel */}
-                          {aiOpenSection === index && !['divider', 'header', 'social-links'].includes(section.type) && (
+                          {aiOpenSection === index && !NO_AI_REWRITE.includes(section.type) && (
                             <div className="px-3 py-2.5 border-t border-primary-bright/20 bg-primary-bright/[0.04]">
                               <div className="flex gap-2 items-start">
                                 <textarea
@@ -2827,8 +3086,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               )}
                               {(section.heading !== undefined || supportsField(section.type, 'heading')) && (
                                 <div>
-                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Heading</label>
-                                  <input type="text" value={section.heading || ''} onChange={e => updateSection(index, { heading: e.target.value })}
+                                  <div className="mb-1.5 flex items-center justify-between">
+                                    <label htmlFor={`field-heading-${index}`} className="block text-xs font-medium text-white/65">Heading</label>
+                                    <FirstNameButton targetId={`field-heading-${index}`} value={section.heading || ''} onInsert={v => updateSection(index, { heading: v })} />
+                                  </div>
+                                  <input id={`field-heading-${index}`} type="text" value={section.heading || ''} onChange={e => updateSection(index, { heading: e.target.value })}
                                     className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white font-bold focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Enter heading…" />
                                 </div>
                               )}
@@ -2846,10 +3108,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Opening statement or key summary…" />
                                 </div>
                               )}
-                              {section.text !== undefined && !['footer', 'divider', 'social-links', 'hero', 'testimonial', 'testimonials', 'feature-list', 'pricing-table', 'stats', 'gallery', 'image-block', 'header', 'columns'].includes(section.type) && (
+                              {section.text !== undefined && !['footer', 'divider', 'social-links', 'hero', 'testimonial', 'testimonials', 'feature-list', 'pricing-table', 'stats', 'gallery', 'image-block', 'header', 'columns', 'spacer', 'table', 'html', 'button'].includes(section.type) && (
                                 <div>
-                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Content</label>
-                                  <textarea value={section.text || ''} onChange={e => updateSection(index, { text: e.target.value })} rows={3}
+                                  <div className="mb-1.5 flex items-center justify-between">
+                                    <label htmlFor={`field-text-${index}`} className="block text-xs font-medium text-white/65">Content</label>
+                                    <FirstNameButton targetId={`field-text-${index}`} value={section.text || ''} onInsert={v => updateSection(index, { text: v })} />
+                                  </div>
+                                  <textarea id={`field-text-${index}`} value={section.text || ''} onChange={e => updateSection(index, { text: e.target.value })} rows={3}
                                     className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors resize-none placeholder-white/20" placeholder="Enter content…" />
                                 </div>
                               )}
@@ -2938,6 +3203,171 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <p className="text-[11px] text-white/25 mt-1">A Pexels photo will be used as the full-width background with a dark gradient overlay for readability.</p>
                                     </div>
                                   )}
+                                </div>
+                              )}
+
+                              {/* ── footer: postal address (required by anti-spam law in most countries) ── */}
+                              {section.type === 'footer' && (
+                                <div>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Postal address</label>
+                                  <textarea value={section.address || ''} onChange={e => updateSection(index, { address: e.target.value })} rows={2}
+                                    className={`${fieldInputCls} resize-none`} placeholder={'Your business name\nStreet, city, postcode'} />
+                                  {!section.address?.trim() && (
+                                    <p className="mt-1.5 text-[11px] leading-relaxed text-amber-400">
+                                      Add your business address. Marketing emails need one by law in the US, UK, EU and Canada, and some email tools won't send without it.
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+
+                              {/* ── product cards ── */}
+                              {section.type === 'product' && (
+                                <div className="space-y-3">
+                                  {(section.products || []).map((product, pi) => {
+                                    const setProduct = (patch: Partial<NonNullable<EmailSection['products']>[number]>) =>
+                                      updateSection(index, { products: (section.products || []).map((p, j) => j === pi ? { ...p, ...patch } : p) });
+                                    return (
+                                      <div key={pi} className="rounded-lg border border-white/10 bg-surface-raised/60 p-3 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                          <span className="text-[11px] font-semibold uppercase tracking-wide text-white/55">Product {pi + 1}</span>
+                                          <button type="button" onClick={() => updateSection(index, { products: (section.products || []).filter((_, j) => j !== pi) })}
+                                            className="text-[11px] text-white/55 hover:text-red-400 transition-colors cursor-pointer">Remove</button>
+                                        </div>
+                                        <ImageUploadInput label="Photo" value={product.imageUrl || ''} onChange={url => setProduct({ imageUrl: url })}
+                                          onRemove={product.imageUrl ? () => setProduct({ imageUrl: '' }) : undefined} />
+                                        <input type="text" value={product.name || ''} onChange={e => setProduct({ name: e.target.value })} className={fieldInputCls} placeholder="Product name" />
+                                        <div className="grid grid-cols-2 gap-2">
+                                          <input type="text" value={product.price || ''} onChange={e => setProduct({ price: e.target.value })} className={fieldInputCls} placeholder="Price, e.g. $49" />
+                                          <input type="text" value={product.oldPrice || ''} onChange={e => setProduct({ oldPrice: e.target.value })} className={fieldInputCls} placeholder="Old price (crossed out)" />
+                                        </div>
+                                        <input type="text" value={product.description || ''} onChange={e => setProduct({ description: e.target.value })} className={fieldInputCls} placeholder="Short description (optional)" />
+                                        <div className="grid grid-cols-2 gap-2">
+                                          <input type="text" value={product.buttonText || ''} onChange={e => setProduct({ buttonText: e.target.value })} className={fieldInputCls} placeholder="Shop now" />
+                                          <input type="url" value={product.url || ''} onChange={e => setProduct({ url: e.target.value })} className={fieldInputCls} placeholder="https://yourshop.com/product" />
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                  {(section.products || []).length < 6 && (
+                                    <button type="button" onClick={() => updateSection(index, { products: [...(section.products || []), { name: 'Product name', price: '', url: 'https://', buttonText: 'Shop now' }] })}
+                                      className="w-full rounded-md border border-dashed border-white/20 py-1.5 text-xs font-medium text-white/65 hover:border-primary hover:text-primary transition-colors cursor-pointer">
+                                      + Add product
+                                    </button>
+                                  )}
+                                  <p className="text-[11px] text-white/55">1 shows large, 2 or 4 sit two to a row, 3, 5 or 6 sit three to a row.</p>
+                                </div>
+                              )}
+
+                              {/* ── button: full width ── */}
+                              {section.type === 'button' && (
+                                <label className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">
+                                  <input type="checkbox" checked={!!section.buttonFullWidth} onChange={e => updateSection(index, { buttonFullWidth: e.target.checked })} className="accent-[var(--primary)]" />
+                                  Stretch the button to full width
+                                </label>
+                              )}
+
+                              {/* ── spacer: height ── */}
+                              {section.type === 'spacer' && (
+                                <div>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Height <span className="font-normal text-white/55">{section.spacerHeight ?? 32}px</span></label>
+                                  <input type="range" min={4} max={160} step={4} value={section.spacerHeight ?? 32}
+                                    onChange={e => updateSection(index, { spacerHeight: Number(e.target.value) })} className="w-full accent-[var(--primary)]" />
+                                </div>
+                              )}
+
+                              {/* ── video: link (the thumbnail is the image field above) ── */}
+                              {section.type === 'video' && (
+                                <div>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">Video link</label>
+                                  <input type="url" value={section.videoUrl || ''} onChange={e => updateSection(index, { videoUrl: e.target.value })} className={fieldInputCls} placeholder="https://youtube.com/watch?v=…" />
+                                  <p className="mt-1.5 text-[11px] leading-relaxed text-white/55">
+                                    Emails can't play video, so people see a picture and tap through. For a YouTube link the picture is filled in for you; for others, add one above.
+                                  </p>
+                                </div>
+                              )}
+
+                              {/* ── table: grid editor ── */}
+                              {section.type === 'table' && (() => {
+                                const rows = section.tableRows?.length ? section.tableRows : [['']];
+                                const cols = rows.reduce((n, r) => Math.max(n, r.length), 1);
+                                const setRows = (next: string[][]) => updateSection(index, { tableRows: next });
+                                return (
+                                  <div className="space-y-2">
+                                    <div className="overflow-x-auto">
+                                      <table className="w-full border-separate border-spacing-1">
+                                        <tbody>
+                                          {rows.map((r, ri) => (
+                                            <tr key={ri}>
+                                              {Array.from({ length: cols }, (_, ci) => (
+                                                <td key={ci}>
+                                                  <input type="text" value={r[ci] ?? ''} aria-label={`Row ${ri + 1}, column ${ci + 1}`}
+                                                    onChange={e => setRows(rows.map((row, i) => i === ri ? Array.from({ length: cols }, (_, j) => j === ci ? e.target.value : row[j] ?? '') : row))}
+                                                    className={`${fieldInputCls} min-w-[80px] ${ri === 0 && section.tableHeader !== false ? 'font-semibold' : ''}`} />
+                                                </td>
+                                              ))}
+                                              <td className="w-6">
+                                                {rows.length > 1 && (
+                                                  <button type="button" aria-label={`Remove row ${ri + 1}`} onClick={() => setRows(rows.filter((_, i) => i !== ri))}
+                                                    className="text-white/55 hover:text-red-400 cursor-pointer">×</button>
+                                                )}
+                                              </td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                      {rows.length < 20 && (
+                                        <button type="button" onClick={() => setRows([...rows, Array(cols).fill('')])} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-primary hover:text-primary cursor-pointer">+ Row</button>
+                                      )}
+                                      {cols < 5 && (
+                                        <button type="button" onClick={() => setRows(rows.map(r => [...Array.from({ length: cols }, (_, j) => r[j] ?? ''), '']))} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-primary hover:text-primary cursor-pointer">+ Column</button>
+                                      )}
+                                      {cols > 1 && (
+                                        <button type="button" onClick={() => setRows(rows.map(r => r.slice(0, cols - 1)))} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-red-400 hover:text-red-400 cursor-pointer">− Column</button>
+                                      )}
+                                    </div>
+                                    <label className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">
+                                      <input type="checkbox" checked={section.tableHeader !== false} onChange={e => updateSection(index, { tableHeader: e.target.checked })} className="accent-[var(--primary)]" />
+                                      First row is a header
+                                    </label>
+                                  </div>
+                                );
+                              })()}
+
+                              {/* ── poll: answers, and the results so far ── */}
+                              {section.type === 'poll' && (
+                                <div className="space-y-2">
+                                  <label className="block text-xs font-medium text-white/65">Answers</label>
+                                  {(section.pollOptions || []).map((opt, oi) => (
+                                    <div key={oi} className="flex items-center gap-2">
+                                      <input type="text" value={opt} onChange={e => updateSection(index, { pollOptions: (section.pollOptions || []).map((o, j) => j === oi ? e.target.value : o) })}
+                                        className={fieldInputCls} placeholder={`Answer ${oi + 1}`} />
+                                      {(section.pollOptions || []).length > 2 && (
+                                        <button type="button" aria-label={`Remove answer ${oi + 1}`} onClick={() => updateSection(index, { pollOptions: (section.pollOptions || []).filter((_, j) => j !== oi) })}
+                                          className="text-white/55 hover:text-red-400 cursor-pointer">×</button>
+                                      )}
+                                    </div>
+                                  ))}
+                                  {(section.pollOptions || []).length < 5 && (
+                                    <button type="button" onClick={() => updateSection(index, { pollOptions: [...(section.pollOptions || []), ''] })}
+                                      className="w-full rounded-md border border-dashed border-white/20 py-1.5 text-xs font-medium text-white/65 hover:border-primary hover:text-primary transition-colors cursor-pointer">
+                                      + Add answer
+                                    </button>
+                                  )}
+                                  <PollResults emailId={emailId} pollId={section.pollId} options={section.pollOptions || []} />
+                                </div>
+                              )}
+
+                              {/* ── custom HTML: kept exactly as written ── */}
+                              {section.type === 'html' && (
+                                <div>
+                                  <label className="block text-xs font-medium text-white/65 mb-1.5">HTML</label>
+                                  <textarea value={section.html || ''} onChange={e => updateSection(index, { html: e.target.value })} rows={10} spellCheck={false}
+                                    className={`${fieldInputCls} resize-y font-mono text-xs`} placeholder={'<table role="presentation" width="100%">…</table>'} />
+                                  <p className="mt-1.5 text-[11px] leading-relaxed text-white/55">
+                                    Emlet sends this exactly as you write it and never rearranges it. Scripts and click handlers are removed, because inboxes block them. Use tables and inline styles so it holds up in Outlook.
+                                  </p>
                                 </div>
                               )}
 
