@@ -10,6 +10,8 @@ interface EmailVerifyModalProps {
   email: GeneratedEmail;
   colors: ResolvedColors;
   htmlCode: string | null;
+  /** Size of the email as it stands in the editor now, if measured. */
+  liveBytes?: number;
   onClose: () => void;
 }
 
@@ -19,8 +21,8 @@ const STATUS_STYLES: Record<CheckStatus, { dot: string; text: string; label: str
   pass: { dot: 'bg-brand-mint', text: 'text-brand-mint', label: 'Pass' },
 };
 
-export default function EmailVerifyModal({ email, colors, htmlCode, onClose }: EmailVerifyModalProps) {
-  const categories = useMemo(() => runEmailChecklist(email, colors, htmlCode), [email, colors, htmlCode]);
+export default function EmailVerifyModal({ email, colors, htmlCode, liveBytes, onClose }: EmailVerifyModalProps) {
+  const categories = useMemo(() => runEmailChecklist(email, colors, htmlCode, liveBytes), [email, colors, htmlCode, liveBytes]);
 
   const allChecks = categories.flatMap((c) => c.checks);
   const failCount = allChecks.filter((c) => c.status === 'fail').length;

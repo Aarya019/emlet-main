@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ESP_META } from '@/lib/esp/meta';
 import type { EspList, EspSlug, PushResult } from '@/lib/esp/types';
+import { clipLevel, formatKb } from '@/lib/email/gmail-clip';
 import EspIntegrations from './EspIntegrations';
 import type { EspConnection } from './useEspConnections';
 
@@ -40,7 +41,7 @@ export default function PublishToEspModal({
   /** null = use the sender stored with the connection (Brevo, MailerLite) */
   const [fromEmailInput, setFromEmailInput] = useState<string | null>(null);
   const [pushing, setPushing] = useState(false);
-  const [result, setResult] = useState<{ ok: true; push: PushResult } | { ok: false; message: string } | null>(null);
+  const [result, setResult] = useState<{ ok: true; push: PushResult; sizeBytes?: number } | { ok: false; message: string } | null>(null);
 
   // Keep the selection valid as connections change (first connect, disconnect).
   const espSlug = connections.some(c => c.esp_slug === selectedSlug) ? selectedSlug : (connections[0]?.esp_slug ?? null);
@@ -119,7 +120,7 @@ export default function PublishToEspModal({
       if (!res.ok) {
         setResult({ ok: false, message: data.error || `Could not push to ${espName}.` });
       } else {
-        setResult({ ok: true, push: data.result as PushResult });
+        setResult({ ok: true, push: data.result as PushResult, sizeBytes: typeof data.sizeBytes === 'number' ? data.sizeBytes : undefined });
       }
     } catch {
       setResult({ ok: false, message: 'Network error. Please try again.' });
@@ -198,6 +199,12 @@ export default function PublishToEspModal({
                   ) : (
                     result.message
                   )}
+                </div>
+              )}
+              {result?.ok && result.sizeBytes != null && clipLevel(result.sizeBytes) === 'over' && (
+                <div role="alert" className="px-4 py-3 rounded-lg text-sm bg-amber-500/10 border border-amber-500/30 text-amber-300">
+                  This email is about {formatKb(result.sizeBytes)}, over Gmail&rsquo;s 102 KB limit, so Gmail will cut off the end
+                  (often the footer and unsubscribe link). Remove a block or two and publish again before you send it.
                 </div>
               )}
 

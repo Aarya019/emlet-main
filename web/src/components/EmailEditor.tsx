@@ -7,6 +7,7 @@ import type { EmailGeneration } from '@/lib/db/types';
 import type { GeneratedEmail, EmailSection, FrameOverride, BorderOverride, ElementStyle } from '@/lib/ai/claude';
 import { FONT_REGISTRY, fontFamilyCSS, buildAllFontsGoogleUrl, fontVariants } from '@/lib/email/renderer';
 import { runEmailChecklist } from '@/lib/email/checklist';
+import { clipLevel, EDITOR_ATTR_RE, formatKb, GMAIL_CLIP_BYTES } from '@/lib/email/gmail-clip';
 import PollResults from '@/components/PollResults';
 import ImageUploadInput from '@/components/ImageUploadInput';
 import IconPicker from '@/components/IconPicker';
@@ -115,9 +116,6 @@ const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
   { value: 'gmail', label: 'Gmail', note: 'Approximates Gmail: web fonts fall back to Arial or Georgia, and anything past Gmail\u2019s 102KB limit is cut off behind \u201cMessage clipped\u201d.' },
 ];
 
-/** Gmail clips an email's HTML after about 102KB, hiding everything after that point (often the footer and unsubscribe link). */
-const GMAIL_CLIP_BYTES = 102 * 1024;
-const EDITOR_ATTR_RE = /\sdata-em-[a-z-]+="[^"]*"/g;
 
 /**
  * Size of the email as it would be sent (editor-only attributes removed), and the first block that would sit past
@@ -144,13 +142,13 @@ function GmailSizeMeter({ bytes, onShowClip }: { bytes: number; onShowClip: () =
   if (!bytes) return null;
   const kb = bytes / 1024;
   const ratio = bytes / GMAIL_CLIP_BYTES;
-  const level = ratio >= 1 ? 'over' : ratio >= 0.8 ? 'near' : 'ok';
+  const level = clipLevel(bytes);
   const barColor = level === 'over' ? 'bg-red-500' : level === 'near' ? 'bg-amber-500' : 'bg-emerald-500';
   const textColor = level === 'over' ? 'text-red-600' : level === 'near' ? 'text-amber-600' : 'text-white/60';
   const title = level === 'over'
     ? 'Gmail will clip this email: the end (often the footer and unsubscribe link) is hidden behind "Message clipped". Remove blocks or images to get under 102KB.'
     : level === 'near'
-      ? 'Getting close to Gmail\u2019s 102KB limit. Past it, Gmail hides the end of the email.'
+      ? 'Getting close to Gmail\u2019s 102KB limit, and your email platform adds a little for tracking links. Past the limit, Gmail hides the end of the email.'
       : 'Well under Gmail\u2019s 102KB clipping limit. Sizes are approximate: your email platform adds a little for tracking.';
   return (
     <button
@@ -160,7 +158,7 @@ function GmailSizeMeter({ bytes, onShowClip }: { bytes: number; onShowClip: () =
       aria-label={`Email size about ${Math.round(kb)} KB of Gmail's 102 KB limit`}
       className={`group/meter flex items-center gap-2 rounded-md border border-white/10 bg-surface px-2.5 py-1.5 text-xs transition-colors ${level === 'over' ? 'cursor-pointer hover:border-red-400' : 'cursor-default'}`}
     >
-      <span className={`font-medium tabular-nums ${textColor}`}>{kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB</span>
+      <span className={`font-medium tabular-nums ${textColor}`}>{formatKb(bytes)}</span>
       <span className="relative h-1.5 w-20 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
         <span className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-out ${barColor}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
       </span>
@@ -1924,10 +1922,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
 
   const verifyIssueCount = useMemo(() => {
     if (!editedEmail || !defaultColors) return 0;
-    return runEmailChecklist(editedEmail, defaultColors, email?.html_code ?? null)
+    return runEmailChecklist(editedEmail, defaultColors, email?.html_code ?? null, htmlStats.bytes)
       .flatMap((c) => c.checks)
       .filter((c) => c.status === 'fail').length;
-  }, [editedEmail, defaultColors, email?.html_code]);
+  }, [editedEmail, defaultColors, email?.html_code, htmlStats.bytes]);
 
   const isFreePlan = trialStatus !== null && trialStatus.planType !== 'pro';
   // AI edit and block regeneration draw from the same pooled monthly
@@ -2569,6 +2567,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 email={editedEmail}
                 colors={defaultColors}
                 htmlCode={email?.html_code ?? null}
+                liveBytes={htmlStats.bytes}
                 onClose={() => setShowVerifyModal(false)}
               />
             )}
