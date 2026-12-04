@@ -9,6 +9,19 @@ import { Badge } from '@/components/ui/badge';
 
 const previewSizes = sizes as Record<string, PreviewSize>;
 
+/** Each card sits at its own height and floats on its own rhythm, so the row reads as loose cards rather than a strip. */
+const OFFSETS = [0, 48, 18, 64, 6, 40, 26, 58];
+const FLOAT = [
+  { duration: 6.5, delay: 0 },
+  { duration: 7.5, delay: -2.2 },
+  { duration: 6, delay: -4.1 },
+  { duration: 8, delay: -1.3 },
+  { duration: 7, delay: -3.4 },
+  { duration: 6.8, delay: -5 },
+  { duration: 7.8, delay: -0.7 },
+  { duration: 6.2, delay: -2.9 },
+];
+
 /** The audiences Emlet serves first lead the gallery. */
 const INDUSTRY_ORDER = ['food-and-drink', 'independent-retail', 'music-and-culture'];
 const rank = (m: TemplateMeta) => {
@@ -16,7 +29,7 @@ const rank = (m: TemplateMeta) => {
   return i === -1 ? INDUSTRY_ORDER.length : i;
 };
 
-function GalleryCard({ meta, sample }: { meta: TemplateMeta; sample: boolean }) {
+function GalleryCard({ meta, sample, index }: { meta: TemplateMeta; sample: boolean; index: number }) {
   const size = previewSizes[meta.slug];
   const body = (
     <div className="w-56 sm:w-64">
@@ -43,10 +56,22 @@ function GalleryCard({ meta, sample }: { meta: TemplateMeta; sample: boolean }) 
       <p className="mt-1 text-xs text-white/50">{industryLabel(meta.industry)}</p>
     </div>
   );
-  return sample ? (
+  const card = sample ? (
     <div className="group/card">{body}</div>
   ) : (
     <Link href={`/templates/${meta.slug}`} className="group/card">{body}</Link>
+  );
+  const float = FLOAT[index % FLOAT.length];
+  return (
+    <div style={{ marginTop: OFFSETS[index % OFFSETS.length] }}>
+      {/* Floats with the marquee: pauses when the row is hovered, and stays still for reduced motion. */}
+      <div
+        className="animate-gallery-float group-hover:[animation-play-state:paused] motion-reduce:animate-none"
+        style={{ animationDuration: `${float.duration}s`, animationDelay: `${float.delay}s` }}
+      >
+        {card}
+      </div>
+    </div>
   );
 }
 
@@ -78,9 +103,9 @@ export default async function HomeTemplateGallery() {
         </p>
       </div>
       <div className="relative [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-        <Marquee pauseOnHover repeat={shown.length < 5 ? 4 : 2} className="[--duration:60s] [--gap:1.5rem] py-2">
-          {shown.map((meta) => (
-            <GalleryCard key={meta.slug} meta={meta} sample={sample} />
+        <Marquee pauseOnHover repeat={shown.length < 5 ? 4 : 2} className="[--duration:60s] [--gap:1.75rem] items-start pt-4 pb-20">
+          {shown.map((meta, i) => (
+            <GalleryCard key={meta.slug} meta={meta} sample={sample} index={i} />
           ))}
         </Marquee>
       </div>
