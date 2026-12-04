@@ -94,6 +94,12 @@ type SelectionRect = { index: number; top: number; left: number; width: number; 
 /** Blocks the per-block AI rewrite doesn't apply to. */
 const NO_AI_REWRITE: EmailSection['type'][] = ['divider', 'header', 'social-links', 'spacer', 'html'];
 
+/**
+ * The Quick Poll block is off for now (Dec 2026): it is left out of the Add block list, so nothing new depends on the
+ * poll_responses table. Emails that already have a poll still render and edit as before. Set to true to bring it back.
+ */
+const POLL_BLOCK_ENABLED = false;
+
 /** A short random id for a poll block; its answer links carry it so each poll counts its own answers. */
 const newPollId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, '').slice(0, 12);
 
@@ -2383,7 +2389,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     : 'Click to add at the end, or drag onto the email'}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {BLOCK_TYPES.map(({ type, label, description, icon }) => (
+                  {BLOCK_TYPES.filter(b => b.type !== 'poll' || POLL_BLOCK_ENABLED).map(({ type, label, description, icon }) => (
                     <button
                       key={type}
                       type="button"
