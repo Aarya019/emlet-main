@@ -51,7 +51,7 @@ const STEPS: { number: string; title: string; description: string; video: string
 
 const FEATURES = [
   { title: 'Converts, not just looks good', desc: 'AI-written copy engineered to drive clicks, opens, and revenue. Not just pretty words.' },
-  { title: '8 design styles', desc: 'Minimalist, editorial, retro, brutalist, cyberpunk and more, all optimised for inboxes.' },
+  { title: '4 design styles', desc: 'Clean minimal, bold modern, warm classic and elegant, all optimised for inboxes.' },
   { title: 'Block-based editor', desc: 'Hero, CTA, testimonial, stats: every block fully editable without touching code.' },
   { title: 'Inbox-ready rendering', desc: 'Production HTML built for Gmail, Outlook, and Apple Mail, with fixes for Outlook’s quirks.' },
   { title: 'Publish or export', desc: 'Push straight to Klaviyo, Mailchimp, Brevo, or MailerLite, or export HTML for any other email tool.' },

@@ -1,5 +1,6 @@
 'use server';
 
+import { toOfferedStyle } from '@/lib/design-styles';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createEmailGeneration, getBrandProfile } from '@/lib/db/queries';
@@ -11,7 +12,6 @@ import { withBrandFonts } from '@/lib/brand-fonts';
 
 export type StartBlankEmailState = { error?: string } | null;
 
-const DESIGN_STYLES: DesignStyle[] = ['simple', 'minimalist', 'editorial', 'retro', 'brutalist', 'cyberpunk', 'handwritten', 'bauhaus'];
 
 /**
  * "Start from blank": create an empty email (no sections, no AI call, no credit used) in the chosen
@@ -29,7 +29,7 @@ export async function startBlankEmail(_prev: StartBlankEmailState, formData: For
   }
 
   const styleInput = String(formData.get('style') ?? '');
-  const style: DesignStyle = (DESIGN_STYLES as string[]).includes(styleInput) ? (styleInput as DesignStyle) : 'minimalist';
+  const style: DesignStyle = toOfferedStyle(styleInput);
 
   const brandId = String(formData.get('brandId') ?? '');
   // getBrandProfile only returns a brand this user owns, so a forged id falls back to no brand.

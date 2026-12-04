@@ -9,7 +9,7 @@ export const meta: TemplateMeta = {
   emailType: 'sale-promotion',
   industry: 'independent-retail',
   occasion: 'black-friday',
-  style: 'brutalist',
+  style: 'bauhaus',
   date: '2026-11-10',
   brand: { name: 'Northline Goods', primaryColor: '#111111', secondaryColor: '#ffe600', backgroundColor: '#ffffff' },
   whenToSend:

@@ -1,3 +1,4 @@
+import { toOfferedStyle } from '@/lib/design-styles';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generateEmailContent } from '@/lib/ai/claude';
@@ -28,7 +29,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { prompt, designStyle = 'minimalist', brandProfileId } = body;
+    const { prompt, brandProfileId } = body;
+    // New emails only use the four offered styles; a retired style maps to its closest one.
+    const designStyle = toOfferedStyle(body.designStyle);
 
     // Validate prompt
     if (!prompt || typeof prompt !== 'string' || prompt.trim().length === 0) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { OFFERED_STYLES, styleLabel } from '@/lib/design-styles';
 import { startTransition, useActionState, useEffect, useMemo, useState } from 'react';
 import { startTemplate } from '@/app/actions/templates';
 import { startBlankEmail, type StartBlankEmailState } from '@/app/actions/emails';
@@ -36,17 +37,8 @@ const STYLE_SWATCHES: Record<DesignStyle, { style: React.CSSProperties; dot?: st
   bauhaus:     { style: { backgroundColor: '#ffffff', border: '2px solid #000000', borderRadius: '0px' }, dot: '#cc0000' },
 };
 
-/** Options for the style picker dropdown. */
-const DESIGN_STYLE_OPTIONS: { value: DesignStyle; label: string; desc: string }[] = [
-  { value: 'simple', label: 'Simple', desc: 'Plain text-led design, one font, no decoration' },
-  { value: 'minimalist', label: 'Minimalist', desc: 'Lots of whitespace, clean fonts, simple layout' },
-  { value: 'editorial', label: 'Editorial', desc: 'Structured story layout, like a magazine article' },
-  { value: 'retro', label: 'Retro', desc: 'Warm nostalgic colors and classic typefaces' },
-  { value: 'brutalist', label: 'Brutalist', desc: 'Heavy borders, stark contrast, bold raw layout' },
-  { value: 'cyberpunk', label: 'Cyberpunk', desc: 'Neon colors, dark background, futuristic feel' },
-  { value: 'handwritten', label: 'Handwritten', desc: 'Personal and friendly, sketch-like elements' },
-  { value: 'bauhaus', label: 'Bauhaus', desc: 'Geometric shapes, primary colors, structured grid' },
-];
+/** Options for the style pickers: the four offered styles. */
+const DESIGN_STYLE_OPTIONS = OFFERED_STYLES;
 
 /** One icon per design style, drawn inside the swatch so the picker shows what each style is at a glance. */
 const STYLE_ICONS: Record<DesignStyle, { color: string; strokeWidth?: number; body: React.ReactNode }> = {
@@ -1118,7 +1110,7 @@ export default function DashboardContent() {
                             <Button variant="outline" size="sm" className="min-w-[140px] justify-start">
                               <StyleSwatch styleValue={designStyle} size={20} />
                               <span className="flex-1 text-left">
-                                {DESIGN_STYLE_OPTIONS.find((o) => o.value === designStyle)?.label ?? designStyle}
+                                {DESIGN_STYLE_OPTIONS.find((o) => o.value === designStyle)?.label ?? styleLabel(designStyle)}
                               </span>
                               <svg className={`text-muted-foreground transition-transform ${styleDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -1312,7 +1304,7 @@ export default function DashboardContent() {
                     { title: 'Newsletter', desc: 'Weekly/monthly updates', prompt: "Write a monthly newsletter email with company updates, recent highlights, and what's coming next.", style: 'minimalist' as DesignStyle },
                     { title: 'Promotion', desc: 'Sales and discounts', prompt: 'Write a promotional email announcing a limited-time sale with a compelling discount offer and a clear call-to-action.', style: 'retro' as DesignStyle },
                     { title: 'Welcome Email', desc: 'Onboard new users', prompt: 'Write a welcome email for new subscribers, introducing the brand and what they can expect from us.', style: 'minimalist' as DesignStyle },
-                    { title: 'Thank You', desc: 'Customer appreciation', prompt: 'Write a heartfelt customer appreciation email thanking customers for their loyalty and continued support.', style: 'handwritten' as DesignStyle },
+                    { title: 'Thank You', desc: 'Customer appreciation', prompt: 'Write a heartfelt customer appreciation email thanking customers for their loyalty and continued support.', style: 'retro' as DesignStyle },
                     { title: 'Event Invite', desc: 'Webinars and events', prompt: 'Write an event invitation email for an upcoming webinar or conference, including key details and a registration call-to-action.', style: 'editorial' as DesignStyle }
                   ]).map((template) => (
                     <button
@@ -2128,13 +2120,7 @@ export default function DashboardContent() {
                       className="w-auto"
                     >
                       <option value="all">All styles</option>
-                      <option value="minimalist">Minimalist</option>
-                      <option value="editorial">Editorial</option>
-                      <option value="retro">Retro</option>
-                      <option value="brutalist">Brutalist</option>
-                      <option value="cyberpunk">Cyberpunk</option>
-                      <option value="handwritten">Handwritten</option>
-                      <option value="bauhaus">Bauhaus</option>
+                      {OFFERED_STYLES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </NativeSelect>
                   </div>
                 </div>

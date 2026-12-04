@@ -1,6 +1,6 @@
+import { styleLabel } from '@/lib/design-styles';
 import Link from 'next/link';
 import {
-  humanize,
   industryLabel,
   previewImage,
   typeLabel,
@@ -43,7 +43,7 @@ export default function TemplateCard({ meta, priority = false }: { meta: Templat
         {meta.title}
       </h3>
       <p className="mt-1 text-xs text-white/40">
-        {industryLabel(meta.industry)} · {humanize(meta.style)} style
+        {industryLabel(meta.industry)} · {styleLabel(meta.style)} style
       </p>
     </Link>
   );
