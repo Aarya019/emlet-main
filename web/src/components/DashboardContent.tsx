@@ -1,7 +1,9 @@
 'use client';
 
-import { startTransition, useEffect, useMemo, useState } from 'react';
+import { startTransition, useActionState, useEffect, useMemo, useState } from 'react';
 import { startTemplate } from '@/app/actions/templates';
+import { startBlankEmail, type StartBlankEmailState } from '@/app/actions/emails';
+import SubmitButton from '@/components/SubmitButton';
 import { signOut } from '@/app/actions/auth';
 import type { BrandProfile, BrandVoice, EmailGeneration, DesignStyle, PlanType } from '@/lib/db/types';
 import EmailGeneratingOverlay from '@/components/EmailGeneratingOverlay';
@@ -154,13 +156,15 @@ function formatEmailDate(dateStr: string): string {
   });
 }
 
-type TabType = 'new-email' | 'brand' | 'history' | 'user';
+type TabType = 'new-email' | 'blank' | 'brand' | 'history' | 'user';
 
 export default function DashboardContent() {
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('new-email');
   const esp = useEspConnections();
+  // "Start from blank" tab: creates an empty email (no AI, no credit) and opens it in the editor.
+  const [blankState, blankAction] = useActionState<StartBlankEmailState, FormData>(startBlankEmail, null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [emailInput, setEmailInput] = useState('');
   const [designStyle, setDesignStyle] = useState<DesignStyle>('minimalist');
@@ -858,6 +862,23 @@ export default function DashboardContent() {
               <span className="whitespace-nowrap lg:max-w-0 lg:group-hover:max-w-xs overflow-hidden transition-all duration-500 ease-in-out">New Email</span>
             </button>
 
+            {/* Start from blank */}
+            <button
+              onClick={() => handleTabChange('blank')}
+              className={`w-full flex items-center gap-3 lg:justify-start lg:group-hover:justify-start justify-start py-3 lg:px-2 lg:group-hover:px-4 px-4 rounded-lg transition-all relative cursor-pointer ${
+                activeTab === 'blank'
+                  ? 'lg:bg-transparent lg:group-hover:bg-white bg-white lg:text-primary lg:group-hover:text-black text-black font-medium before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-primary before:rounded-r lg:before:block before:hidden lg:group-hover:before:hidden before:shadow-lg before:shadow-primary-bright/50'
+                  : 'text-white/70 hover:bg-white/5 hover:text-white'
+              }`}
+              title="Start from blank"
+            >
+              <svg className="w-5 h-5 flex-shrink-0 lg:mx-auto lg:group-hover:mx-0 transition-all duration-500 ease-in-out" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <rect x="4" y="3" width="16" height="18" rx="2" strokeWidth={2} strokeDasharray="3 2.5" />
+                <path strokeLinecap="round" strokeWidth={2} d="M12 9v6m-3-3h6" />
+              </svg>
+              <span className="whitespace-nowrap lg:max-w-0 lg:group-hover:max-w-xs overflow-hidden transition-all duration-500 ease-in-out">Start from blank</span>
+            </button>
+
             {/* Brand */}
             <button
               onClick={() => handleTabChange('brand')}
@@ -955,6 +976,7 @@ export default function DashboardContent() {
           </Button>
           <span className="text-white font-medium">
             {activeTab === 'new-email' && 'New Email'}
+            {activeTab === 'blank' && 'Start from blank'}
             {activeTab === 'brand' && 'Brand'}
             {activeTab === 'history' && 'History'}
             {activeTab === 'user' && 'Settings'}
@@ -1300,6 +1322,120 @@ export default function DashboardContent() {
               </div>
             </div>
             </>
+          )}
+
+          {activeTab === 'blank' && (
+            <div className="max-w-4xl mx-auto pt-6 sm:pt-10 lg:pt-14 space-y-8">
+              <div className="space-y-2">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">Start from blank</h1>
+                <p className="text-sm sm:text-base text-white/60">
+                  Build your email block by block in the editor. No AI and no credits used.
+                </p>
+              </div>
+
+              <form action={blankAction} className="space-y-8">
+                {/* Design style */}
+                <fieldset className="space-y-3">
+                  <legend className="text-sm font-medium text-white mb-3">Design style</legend>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {DESIGN_STYLE_OPTIONS.map((opt) => {
+                      const selected = designStyle === opt.value;
+                      return (
+                        <label
+                          key={opt.value}
+                          className={`group/style relative flex flex-col gap-3 rounded-xl border p-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 ${
+                            selected
+                              ? 'border-primary bg-primary-bright/10 ring-2 ring-primary/20'
+                              : 'border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/5'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="style"
+                            value={opt.value}
+                            checked={selected}
+                            onChange={() => setDesignStyle(opt.value)}
+                            className="sr-only"
+                          />
+                          <div className="flex items-center justify-center rounded-lg bg-white/5 py-4">
+                            <StyleSwatch styleValue={opt.value} size={44} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-white">{opt.label}</p>
+                            <p className="text-xs text-white/50 leading-snug mt-0.5">{opt.desc}</p>
+                          </div>
+                          {selected && (
+                            <span className="absolute top-2 right-2 size-5 rounded-full bg-primary text-on-primary flex items-center justify-center">
+                              <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                              </svg>
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {/* Brand */}
+                <fieldset className="space-y-3">
+                  <legend className="text-sm font-medium text-white mb-1">Brand</legend>
+                  <p className="text-xs text-white/50">Your brand&apos;s colours and logo are used for the blocks you add.</p>
+                  <input type="hidden" name="brandId" value={generateBrandId ?? ''} />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setGenerateBrandId(null); setBrandIdUserSet(true); }}
+                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
+                        generateBrandId === null ? 'border-primary bg-primary-bright/10 text-white' : 'border-white/15 text-white/70 hover:border-white/30 hover:text-white'
+                      }`}
+                    >
+                      No brand
+                    </button>
+                    {brandProfiles.map((brand) => (
+                      <button
+                        key={brand.id}
+                        type="button"
+                        onClick={() => { setGenerateBrandId(brand.id); setBrandIdUserSet(true); }}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
+                          generateBrandId === brand.id ? 'border-primary bg-primary-bright/10 text-white' : 'border-white/15 text-white/70 hover:border-white/30 hover:text-white'
+                        }`}
+                      >
+                        <span className="size-3 rounded-full border border-white/20" style={{ backgroundColor: brand.primary_color }} />
+                        {brand.brand_name}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => createNewBrand()}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-white/20 px-3.5 py-1.5 text-sm text-primary hover:border-primary/60"
+                    >
+                      <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v12m-6-6h12" />
+                      </svg>
+                      New brand
+                    </button>
+                  </div>
+                </fieldset>
+
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 border-t border-white/10 pt-6">
+                  <SubmitButton pendingText="Opening the editor..." className="sm:w-auto">
+                    Open blank email
+                  </SubmitButton>
+                  <p className="text-xs text-white/50">
+                    Prefer a head start?{' '}
+                    <button type="button" onClick={() => handleTabChange('new-email')} className="text-primary hover:underline">
+                      Generate one with AI
+                    </button>
+                    {' '}or{' '}
+                    <a href="/templates" className="text-primary hover:underline">pick a template</a>.
+                  </p>
+                </div>
+                {blankState?.error && (
+                  <p role="alert" className="text-sm text-red-400">{blankState.error}</p>
+                )}
+              </form>
+            </div>
           )}
 
           {activeTab === 'brand' && (
