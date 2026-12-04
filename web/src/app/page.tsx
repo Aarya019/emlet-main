@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
@@ -10,6 +10,7 @@ import StepVideo from '@/components/StepVideo';
 import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { BlurFade } from '@/components/magicui/blur-fade';
+import { DotField } from '@/components/magicui/dot-field';
 import type { User } from '@supabase/supabase-js';
 import type { PlanType } from '@/lib/db/types';
 import { SHOW_TEMPLATES_IN_NAV } from '@/lib/content/templates';
@@ -97,9 +98,6 @@ function CheckIcon({ className }: { className?: string }) {
 
 export default function Home() {
   const router = useRouter();
-  const blob1Ref = useRef<HTMLDivElement>(null);
-  const blob2Ref = useRef<HTMLDivElement>(null);
-  const blob3Ref = useRef<HTMLDivElement>(null);
   const [streamingText, setStreamingText] = useState('');
   const [currentExampleIndex, setCurrentExampleIndex] = useState(0);
   const [isUserTyping, setIsUserTyping] = useState(false);
@@ -123,43 +121,6 @@ export default function Home() {
     "Free trial expiring in 3 days...",
     "Re-engagement email for lapsed users..."
   ];
-
-  useEffect(() => {
-    // Touch devices have no mouse to parallax against — skip attaching the
-    // listener entirely rather than paying for it and doing nothing useful.
-    // This was previously driven by React state (setMousePosition on every
-    // pixel of movement), which re-rendered this entire ~800-line component
-    // on every mousemove event and fought with the .animate-blob/.parallax-*
-    // CSS (both also targeting `transform` on these same elements) — a big
-    // contributor to forced reflows and non-composited animations on mobile.
-    // Writing directly to the DOM via refs, throttled to one update per
-    // animation frame, avoids all of that.
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-
-    let rafId: number | null = null;
-    let pending: { x: number; y: number } | null = null;
-
-    const applyTransform = () => {
-      rafId = null;
-      if (!pending) return;
-      const dx = pending.x - window.innerWidth / 2;
-      const dy = pending.y - window.innerHeight / 2;
-      if (blob1Ref.current) blob1Ref.current.style.transform = `translate(${dx * 0.02}px, ${dy * 0.02}px)`;
-      if (blob2Ref.current) blob2Ref.current.style.transform = `translate(${dx * -0.015}px, ${dy * -0.015}px)`;
-      if (blob3Ref.current) blob3Ref.current.style.transform = `translate(${dx * 0.025}px, ${dy * 0.025}px)`;
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      pending = { x: e.clientX, y: e.clientY };
-      if (rafId === null) rafId = requestAnimationFrame(applyTransform);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, []);
 
   useEffect(() => {
     if (isUserTyping) return;
@@ -299,22 +260,6 @@ export default function Home() {
         <AnimatedShinyText className="text-xs">Try for free, no credit card required.</AnimatedShinyText>
         <a href="/sign-up" className="text-xs font-semibold text-white underline underline-offset-2 hover:text-primary transition-colors whitespace-nowrap">Start free →</a>
       </div>
-      {/* Animated gradient blobs with magnetic effect (desktop only — see effect above) */}
-      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <div
-          ref={blob1Ref}
-          className="absolute -top-20 -right-20 w-96 h-96 bg-gradient-to-br from-brand-lime-bright/20 via-primary-bright/20 to-brand-magenta-bright/20 rounded-full blur-3xl"
-        />
-        <div
-          ref={blob2Ref}
-          className="absolute top-1/2 -left-32 w-80 h-80 bg-gradient-to-br from-brand-magenta-bright/20 via-primary-bright/20 to-brand-lime-bright/20 rounded-full blur-3xl"
-        />
-        <div
-          ref={blob3Ref}
-          className="absolute -bottom-32 right-1/3 w-96 h-96 bg-gradient-to-br from-primary-bright/20 via-brand-magenta-bright/20 to-brand-lime-bright/20 rounded-full blur-3xl"
-        />
-      </div>
-
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 backdrop-blur-xl border-b border-white/5">
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-4 px-4 py-3 md:grid-cols-[auto_1fr_auto] md:px-6 md:py-4">
@@ -435,7 +380,10 @@ export default function Home() {
 
       <main>
       {/* ── Hero / Generator ───────────────────────────────────────────────── */}
-      <section className="relative z-10 mx-auto flex h-[calc(100vh-var(--hero-offset,88px))] max-w-4xl items-center justify-center px-4 sm:px-6 overflow-hidden">
+      <section className="relative z-10 overflow-hidden">
+        {/* Dots that move aside as the cursor passes; they fade out toward the bottom so the hero runs into the page. */}
+        <DotField className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]" />
+        <div className="relative mx-auto flex h-[calc(100vh-var(--hero-offset,88px))] max-w-4xl items-center justify-center px-4 sm:px-6">
         <div className="w-full space-y-5 text-center">
           <div className="space-y-3">
             <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl leading-[1.05]">
@@ -500,6 +448,7 @@ export default function Home() {
           <p className="text-xs text-white/60">
             No credit card required · 5 free AI actions every month · upgrade anytime
           </p>
+        </div>
         </div>
       </section>
 
