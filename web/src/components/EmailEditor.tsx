@@ -55,6 +55,7 @@ import {
   ArrowUpIcon,
   ChevronRightIcon,
   CircleCheckIcon,
+  BookmarkPlusIcon,
   CopyIcon,
   DownloadIcon,
   EllipsisIcon,
@@ -152,6 +153,9 @@ function GmailSizeMeter({ bytes, onShowClip }: { bytes: number; onShowClip: () =
 }
 
 /** The email's brand kit as the editor shows it (logo, colours and fonts saved on the brand). */
+/** A block the user saved to reuse in other emails. */
+type SavedBlock = { id: string; name: string; block: EmailSection; created_at: string };
+
 type BrandKit = {
   id: string;
   name: string;
@@ -452,6 +456,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const savedHtmlRef = useRef<string | null>(null);
   const [senderName, setSenderName] = useState<string | null>(null);
   const [brandKit, setBrandKit] = useState<BrandKit | null>(null);
+  // Saved blocks (reusable across emails). available is false until the saved_blocks table exists.
+  const [savedBlocks, setSavedBlocks] = useState<SavedBlock[]>([]);
+  const [savedBlocksAvailable, setSavedBlocksAvailable] = useState<boolean | null>(null);
+  const [saveBlockDraft, setSaveBlockDraft] = useState<{ index: number; name: string } | null>(null);
+  const [savingBlock, setSavingBlock] = useState(false);
+  const [saveBlockError, setSaveBlockError] = useState<string | null>(null);
+  const [blockToForget, setBlockToForget] = useState<SavedBlock | null>(null);
   // Left panel: the email's blocks in order (Layers) or the palette to add one (Add block).
   const [leftTab, setLeftTab] = useState<'layers' | 'add'>('layers');
   // Side panel widths: what the user chose (remembered in this browser) and the window width they're fitted to.
@@ -1281,6 +1292,69 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setAiOpenSection(null);
   }, [insertSectionAt]);
 
+  // Saved blocks: load once, insert a copy like any new block, save the selected block under a name.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/saved-blocks')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (cancelled || !data) return;
+        setSavedBlocksAvailable(!!data.available);
+        setSavedBlocks(Array.isArray(data.blocks) ? data.blocks : []);
+      })
+      .catch(() => { /* the palette still works without them */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const insertSavedBlock = useCallback((saved: SavedBlock) => {
+    const copy = JSON.parse(JSON.stringify(saved.block)) as EmailSection;
+    const sel = selectedSectionRef.current;
+    const count = editedEmailRef.current?.sections.length ?? 0;
+    const at = sel !== null && sel < count ? sel + 1 : count;
+    insertSectionAt(at, copy);
+    revealSelectionRef.current = true;
+    setSelectedSection(at);
+    setAiOpenSection(null);
+  }, [insertSectionAt]);
+
+  const saveBlock = async () => {
+    if (!saveBlockDraft || !editedEmail) return;
+    const block = editedEmail.sections[saveBlockDraft.index];
+    if (!block) return;
+    setSavingBlock(true);
+    setSaveBlockError(null);
+    try {
+      const res = await fetch('/api/saved-blocks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: saveBlockDraft.name, block }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.available === false) setSavedBlocksAvailable(false);
+        setSaveBlockError(data.error || "Couldn't save the block. Please try again.");
+        return;
+      }
+      setSavedBlocks(prev => [data.block, ...prev]);
+      setSavedBlocksAvailable(true);
+      setSaveBlockDraft(null);
+      setToast({ id: Date.now(), message: `Saved \u201c${data.block.name}\u201d to your blocks`, actionLabel: 'View', onAction: () => setLeftTab('add') });
+    } catch {
+      setSaveBlockError("Couldn't save the block. Please try again.");
+    } finally {
+      setSavingBlock(false);
+    }
+  };
+
+  const forgetSavedBlock = async (saved: SavedBlock) => {
+    setSavedBlocks(prev => prev.filter(b => b.id !== saved.id));
+    const res = await fetch(`/api/saved-blocks/${saved.id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      setSavedBlocks(prev => [saved, ...prev.filter(b => b.id !== saved.id)]);
+      setToast({ id: Date.now(), message: "Couldn't delete that saved block" });
+    }
+  };
+
   // Deleting is instant; the toast offers an Undo instead of asking first.
   const deleteSectionWithUndo = useCallback((index: number) => {
     const removed = editedEmailRef.current?.sections[index];
@@ -2109,6 +2183,53 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     </button>
                   ))}
                 </div>
+
+                {/* Saved blocks: the user's own reusable blocks */}
+                <div className="mt-4 border-t border-white/10 pt-3">
+                  <p className="px-1 pb-2 text-xs font-medium text-white/65">Saved blocks</p>
+                  {savedBlocks.length > 0 ? (
+                    <div className="space-y-1">
+                      {savedBlocks.map(saved => {
+                        const sm = BLOCK_TYPES.find(b => b.type === saved.block?.type);
+                        return (
+                          <div key={saved.id} className="group/saved relative">
+                            <button
+                              type="button"
+                              onClick={() => insertSavedBlock(saved)}
+                              disabled={!editedEmail}
+                              title={`Add \u201c${saved.name}\u201d`}
+                              className="flex w-full items-center gap-2.5 rounded-md border border-transparent px-2 py-1.5 pr-8 text-left transition-colors hover:border-white/10 hover:bg-white/[0.04] cursor-pointer disabled:opacity-50"
+                            >
+                              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary-bright/10 text-primary">
+                                <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={sm?.icon ?? 'M4 6h16M4 12h16M4 18h16'} />
+                                </svg>
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block truncate text-[13px] font-medium text-white/90">{saved.name}</span>
+                                <span className="block truncate text-[11px] text-muted-foreground">{sm?.label ?? 'Block'}</span>
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBlockToForget(saved)}
+                              aria-label={`Delete saved block ${saved.name}`}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-white/40 opacity-0 transition-opacity hover:text-destructive group-hover/saved:opacity-100 focus-visible:opacity-100 cursor-pointer"
+                            >
+                              <XIcon className="size-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+                      {savedBlocksAvailable === false
+                        ? 'Saved blocks need a one-time database update before they can be used.'
+                        : 'Select a block and press the bookmark button to save it here, like a footer or product row you reuse.'}
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -2538,6 +2659,15 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                           : <SparklesIcon />}
                       </Button>
                     )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Save block to reuse"
+                      aria-label="Save block to reuse in other emails"
+                      onClick={() => { setSaveBlockError(null); setSaveBlockDraft({ index: i, name: (section.heading?.trim() || meta?.label || 'Block').slice(0, 80) }); }}
+                    >
+                      <BookmarkPlusIcon />
+                    </Button>
                     <Button variant="ghost" size="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
                       <CopyIcon />
                     </Button>
@@ -4134,6 +4264,42 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         </DialogContent>
       </Dialog>
 
+
+      <Dialog open={!!saveBlockDraft} onOpenChange={open => { if (!open) setSaveBlockDraft(null); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Save block</DialogTitle>
+            <DialogDescription>Saved blocks show under Add block in every email, ready to reuse.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={e => { e.preventDefault(); saveBlock(); }} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="save-block-name">Name</Label>
+              <Input
+                id="save-block-name"
+                autoFocus
+                maxLength={80}
+                value={saveBlockDraft?.name ?? ''}
+                onChange={e => setSaveBlockDraft(prev => prev ? { ...prev, name: e.target.value } : prev)}
+                placeholder="e.g. Shop footer"
+              />
+            </div>
+            {saveBlockError && <p role="alert" className="text-sm text-destructive">{saveBlockError}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSaveBlockDraft(null)}>Cancel</Button>
+              <Button type="submit" disabled={savingBlock || !saveBlockDraft?.name.trim()}>{savingBlock ? 'Saving…' : 'Save block'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!blockToForget}
+        onClose={() => setBlockToForget(null)}
+        title="Delete saved block?"
+        description={<>&ldquo;{blockToForget?.name}&rdquo; will be removed from your saved blocks. Emails that already use it keep their copy.</>}
+        confirmLabel="Delete"
+        onConfirm={() => { if (blockToForget) forgetSavedBlock(blockToForget); setBlockToForget(null); }}
+      />
 
       <ConfirmDialog
         open={leaveConfirmOpen}

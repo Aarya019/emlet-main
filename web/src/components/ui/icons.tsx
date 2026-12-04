@@ -22,6 +22,7 @@ export const DownloadIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M2
 export const UploadIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></svg>);
 export const ArrowLeftIcon = (p: IconProps) => (<svg {...base} {...p}><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>);
 export const RotateCcwIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>);
+export const BookmarkPlusIcon = (p: IconProps) => (<svg {...base} {...p}><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" /><line x1="12" x2="12" y1="7" y2="13" /><line x1="15" x2="9" y1="10" y2="10" /></svg>);
 export const PlusIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M5 12h14" /><path d="M12 5v14" /></svg>);
 export const LayersIcon = (p: IconProps) => (<svg {...base} {...p}><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></svg>);
 export const LayoutGridIcon = (p: IconProps) => (<svg {...base} {...p}><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg>);
