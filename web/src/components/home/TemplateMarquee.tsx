@@ -39,16 +39,21 @@ function DemoCard({ index }: { index: number }) {
 const ROW_A = [<PreviewCard key="a1" {...TEMPLATE_PREVIEWS[0]} />, <DemoCard key="a2" index={0} />, <PreviewCard key="a3" {...TEMPLATE_PREVIEWS[1]} />, <DemoCard key="a4" index={1} />];
 const ROW_B = [<DemoCard key="b1" index={2} />, <PreviewCard key="b2" {...TEMPLATE_PREVIEWS[2]} />, <DemoCard key="b3" index={3} />, <PreviewCard key="b4" {...TEMPLATE_PREVIEWS[3]} />];
 
-/** Two rows of email designs drifting past on a tilted plane; hovering a row stops it so a design can be looked at. */
+/**
+ * Two rows of email designs drifting past on a tilted plane; hovering a row stops it so a design can be looked at.
+ * The plane is centred with one transform only (a Tailwind translate class here would add a second shift), and the
+ * section is tall enough for both tilted rows, with soft fades on all four edges where they run off.
+ */
 export function TemplateMarquee({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'relative h-[520px] overflow-hidden [perspective:1400px] [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] sm:h-[600px]',
+        'relative h-[480px] overflow-hidden [perspective:1400px] sm:h-[640px] xl:h-[700px]',
+        '[mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent),linear-gradient(to_bottom,transparent,black_8%,black_92%,transparent)] [mask-composite:intersect]',
         className,
       )}
     >
-      <div className="absolute left-1/2 top-1/2 flex w-[150%] -translate-x-1/2 -translate-y-1/2 flex-col gap-6 [transform-style:preserve-3d] [transform:translate(-50%,-50%)_rotateX(18deg)_rotateZ(-7deg)]">
+      <div className="absolute left-1/2 top-1/2 flex w-[135%] flex-col gap-5 [transform-style:preserve-3d] [transform:translate(-50%,-50%)_scale(0.72)_rotateX(14deg)_rotateZ(-4deg)] sm:gap-6 sm:[transform:translate(-50%,-50%)_rotateX(14deg)_rotateZ(-4deg)]">
         <Marquee pauseOnHover repeat={4} className="[--duration:46s] [--gap:1.5rem] py-3">{ROW_A}</Marquee>
         <Marquee pauseOnHover reverse repeat={4} className="[--duration:52s] [--gap:1.5rem] py-3">{ROW_B}</Marquee>
       </div>
