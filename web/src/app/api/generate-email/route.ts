@@ -5,6 +5,7 @@ import { getDefaultBrandProfile, getBrandProfile, getOrCreateProfile } from '@/l
 import { deductCredits } from '@/lib/db/queries';
 import { createEmailGeneration } from '@/lib/db/queries';
 import { generateEmailHtml } from '@/lib/email/renderer';
+import { brandFontPairing } from '@/lib/brand-fonts';
 import { batchFetchPexelsImages, styleImageConfig } from '@/lib/images/pexels';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
@@ -283,6 +284,13 @@ export async function POST(request: NextRequest) {
 
         return updated;
       });
+
+      // The brand kit's fonts replace the style's default fonts when the brand has them.
+      const brandPairing = brandFontPairing(brandProfile);
+      if (brandPairing && !emailContent.fontPairing) {
+        emailContent.fontPairing = brandPairing;
+        emailContent.fontVariant = undefined;
+      }
 
       // Generate HTML and React code from JSON
       const { html: htmlCode, reactCode } = await generateEmailHtml(

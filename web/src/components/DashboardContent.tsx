@@ -21,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import ThemeToggle from '@/components/ThemeToggle';
 import { THEME_SWITCHING_ENABLED } from '@/lib/theme';
 import EspIntegrations from '@/components/esp/EspIntegrations';
+import { FONT_REGISTRY, fontFamilyCSS } from '@/lib/email/renderer';
 import { useEspConnections } from '@/components/esp/useEspConnections';
 
 /** Mirrors each design style's signature look (from renderer.tsx styleConfigs) for the picker swatches. */
@@ -185,7 +186,9 @@ export default function DashboardContent() {
     background_color: '#ffffff',
     brand_description: '',
     website_url: '',
-    logo_url: ''
+    logo_url: '',
+    heading_font: '',
+    body_font: ''
   });
   const [analyzingWebsite, setAnalyzingWebsite] = useState(false);
 
@@ -270,7 +273,8 @@ export default function DashboardContent() {
 
   useEffect(() => {
     // /dashboard?tab=user opens Settings directly (e.g. Mailchimp's OAuth callback lands there).
-    if (new URLSearchParams(window.location.search).get('tab') === 'user') setActiveTab('user');
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (tabParam === 'user' || tabParam === 'brand' || tabParam === 'blank') setActiveTab(tabParam);
   }, []);
 
   useEffect(() => {
@@ -499,8 +503,14 @@ export default function DashboardContent() {
       if (res.ok) {
         const data = await res.json();
         const wasCreate = !selectedBrand;
-        setBrandMessage({ type: 'success', text: selectedBrand ? 'Brand updated successfully!' : 'Brand created successfully!' });
-        setTimeout(() => setBrandMessage(null), 3000);
+        if (data.warning) {
+          // Saved, but the brand kit fonts couldn't be stored yet (needs a database update).
+          setBrandMessage({ type: 'error', text: data.warning });
+          setTimeout(() => setBrandMessage(null), 8000);
+        } else {
+          setBrandMessage({ type: 'success', text: selectedBrand ? 'Brand updated successfully!' : 'Brand created successfully!' });
+          setTimeout(() => setBrandMessage(null), 3000);
+        }
 
         // Reload brands and close form
         await loadBrandProfile();
@@ -536,7 +546,9 @@ export default function DashboardContent() {
       background_color: '#ffffff',
       brand_description: '',
       website_url: '',
-      logo_url: ''
+      logo_url: '',
+      heading_font: '',
+      body_font: ''
     });
   };
 
@@ -552,7 +564,9 @@ export default function DashboardContent() {
       background_color: brand.background_color || '#ffffff',
       brand_description: brand.brand_description || '',
       website_url: brand.website_url || '',
-      logo_url: brand.logo_url || ''
+      logo_url: brand.logo_url || '',
+      heading_font: brand.heading_font || '',
+      body_font: brand.body_font || ''
     });
     setShowBrandForm(true);
   };
@@ -1980,6 +1994,41 @@ export default function DashboardContent() {
                         className="flex-1 min-w-0 font-mono"
                       />
                     </div>
+                  </div>
+
+                  {/* Brand kit fonts */}
+                  <div>
+                    <Label className="mb-2">
+                      Fonts
+                      <span className="text-xs text-muted-foreground font-normal">(new emails for this brand start in these)</span>
+                    </Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {([['heading_font', 'Headings'], ['body_font', 'Body text']] as const).map(([key, label]) => (
+                        <div key={key} className="space-y-1.5">
+                          <p className="text-xs text-white/60">{label}</p>
+                          <NativeSelect
+                            value={brandForm[key]}
+                            onChange={(e) => setBrandForm({ ...brandForm, [key]: e.target.value })}
+                            style={brandForm[key] ? { fontFamily: fontFamilyCSS(brandForm[key]) } : undefined}
+                          >
+                            <option value="">Design style&apos;s own font</option>
+                            {Object.keys(FONT_REGISTRY).map((name) => (
+                              <option key={name} value={name}>{name}</option>
+                            ))}
+                          </NativeSelect>
+                        </div>
+                      ))}
+                    </div>
+                    {(brandForm.heading_font || brandForm.body_font) && (
+                      <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3">
+                        <p className="text-lg text-white" style={{ fontFamily: fontFamilyCSS(brandForm.heading_font || brandForm.body_font, 'serif') }}>
+                          {brandForm.brand_name || 'Your brand'} headline
+                        </p>
+                        <p className="text-sm text-white/70 mt-1" style={{ fontFamily: fontFamilyCSS(brandForm.body_font || brandForm.heading_font) }}>
+                          Body text looks like this in your emails.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Brand Description */}

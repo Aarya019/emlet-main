@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { saveBrandFonts, BRAND_FONTS_NOT_SAVED } from '@/lib/brand-fonts';
 import { createClient } from '@/lib/supabase/server';
 import { getBrandProfiles, createBrandProfile, claimFreeAction, releaseFreeAction } from '@/lib/db/queries';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
@@ -86,6 +87,13 @@ export async function POST(request: NextRequest) {
         { error: 'Failed to create brand profile' },
         { status: 500 }
       );
+    }
+
+    // Brand kit fonts save on their own, so the brand still saves if the fonts can't be stored yet.
+    if (body.heading_font || body.body_font) {
+      const saved = await saveBrandFonts(profile.id, user.id, body.heading_font, body.body_font);
+      if (!saved) return NextResponse.json({ profile, warning: BRAND_FONTS_NOT_SAVED }, { status: 201 });
+      return NextResponse.json({ profile: { ...profile, heading_font: body.heading_font || null, body_font: body.body_font || null } }, { status: 201 });
     }
 
     return NextResponse.json({ profile }, { status: 201 });

@@ -151,6 +151,18 @@ function GmailSizeMeter({ bytes, onShowClip }: { bytes: number; onShowClip: () =
   );
 }
 
+/** The email's brand kit as the editor shows it (logo, colours and fonts saved on the brand). */
+type BrandKit = {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+  primaryColor: string;
+  secondaryColor: string | null;
+  backgroundColor: string | null;
+  headingFont: string | null;
+  bodyFont: string | null;
+};
+
 /** Editor side panels: default, narrowest and widest widths in px (desktop only). Users drag the inner edge to resize. */
 const PANEL_LIMITS = {
   left:  { def: 320, min: 240, max: 480 },
@@ -439,6 +451,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const failedSeqRef = useRef<number | null>(null);
   const savedHtmlRef = useRef<string | null>(null);
   const [senderName, setSenderName] = useState<string | null>(null);
+  const [brandKit, setBrandKit] = useState<BrandKit | null>(null);
   // Left panel: the email's blocks in order (Layers) or the palette to add one (Add block).
   const [leftTab, setLeftTab] = useState<'layers' | 'add'>('layers');
   // Side panel widths: what the user chose (remembered in this browser) and the window width they're fitted to.
@@ -845,6 +858,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       if (data.defaultColors) setDefaultColors(data.defaultColors);
       if (data.trialStatus) setTrialStatus(data.trialStatus);
       if (typeof data.senderName === 'string') setSenderName(data.senderName);
+      setBrandKit(data.brandKit ?? null);
       savedHtmlRef.current = data.generation?.html_code ?? null;
       // The preview iframe starts from the saved render; later edits are swapped in place.
       setFrameDoc(data.generation?.html_code ?? null);
@@ -3652,6 +3666,59 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   <p className="text-[11px] text-muted-foreground">Select a block on the canvas or in Layers to edit it.</p>
                 </div>
                 <div className="space-y-4 p-4">
+                  {/* Brand kit: the logo, colours and fonts saved on this email's brand */}
+                  {brandKit ? (() => {
+                    const kitHeading = brandKit.headingFont && FONT_REGISTRY[brandKit.headingFont] ? brandKit.headingFont : null;
+                    const kitBody = brandKit.bodyFont && FONT_REGISTRY[brandKit.bodyFont] ? brandKit.bodyFont : null;
+                    const kitPairing = kitHeading || kitBody ? { heading: kitHeading ?? kitBody!, body: kitBody ?? kitHeading! } : null;
+                    const usingKitFonts = !!kitPairing && editedEmail.fontPairing?.heading === kitPairing.heading && editedEmail.fontPairing?.body === kitPairing.body;
+                    return (
+                      <div className="rounded-lg border border-white/10 bg-white/5 p-4">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <p className="text-xs font-medium text-white/65">Brand kit</p>
+                          <a href="/dashboard?tab=brand" className="text-xs font-medium text-primary hover:underline">Edit</a>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-white">
+                            {brandKit.logoUrl
+                              ? <img src={brandKit.logoUrl} alt="" className="max-h-9 max-w-9 object-contain" />
+                              : <span className="text-sm font-semibold text-neutral-500">{brandKit.name.charAt(0).toUpperCase()}</span>}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-white">{brandKit.name}</p>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              {[brandKit.primaryColor, brandKit.secondaryColor, brandKit.backgroundColor].filter(Boolean).map((c, i) => (
+                                <span key={i} className="size-4 rounded-full border border-white/20" style={{ backgroundColor: c! }} title={c!} />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <p className="mt-3 text-xs text-white/60">
+                          {kitPairing
+                            ? <>Fonts: <span className="font-medium text-white" style={{ fontFamily: fontFamilyCSS(kitPairing.heading) }}>{kitPairing.heading}</span> and <span className="font-medium text-white" style={{ fontFamily: fontFamilyCSS(kitPairing.body) }}>{kitPairing.body}</span></>
+                            : 'No brand fonts saved yet. Add them in Edit to start every email in them.'}
+                        </p>
+                        {kitPairing && !usingKitFonts && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-3 w-full"
+                            onClick={() => {
+                              setEditedEmail(prev => prev ? { ...prev, fontPairing: kitPairing, fontVariant: undefined } : prev);
+                              setIsDirty(true);
+                            }}
+                          >
+                            Use brand fonts in this email
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })() : (
+                    <div className="rounded-lg border border-dashed border-white/15 p-4 text-xs text-white/60">
+                      This email has no brand. <a href="/dashboard?tab=brand" className="font-medium text-primary hover:underline">Set up a brand kit</a> with your logo, colours and fonts, and new emails start in them.
+                    </div>
+                  )}
+
                   {/* Subject Line */}
                   <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
                     <label className="block text-xs font-medium text-white/65 mb-1.5">Subject Line</label>

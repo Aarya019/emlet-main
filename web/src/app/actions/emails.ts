@@ -7,6 +7,7 @@ import { checkRateLimit } from '@/lib/rateLimit';
 import { generateEmailHtml } from '@/lib/email/renderer';
 import type { GeneratedEmail } from '@/lib/ai/claude';
 import type { DesignStyle } from '@/lib/db/types';
+import { withBrandFonts } from '@/lib/brand-fonts';
 
 export type StartBlankEmailState = { error?: string } | null;
 
@@ -34,12 +35,13 @@ export async function startBlankEmail(_prev: StartBlankEmailState, formData: For
   // getBrandProfile only returns a brand this user owns, so a forged id falls back to no brand.
   const brand = brandId ? await getBrandProfile(brandId, user.id) : null;
 
-  const email: GeneratedEmail = {
+  // The brand kit's fonts carry over to the new email.
+  const email: GeneratedEmail = withBrandFonts({
     subject: 'Untitled email',
     previewText: '',
     emailType: 'other',
     sections: [],
-  };
+  }, brand);
   const { html, reactCode } = await generateEmailHtml(email, style, brand);
 
   const generation = await createEmailGeneration({

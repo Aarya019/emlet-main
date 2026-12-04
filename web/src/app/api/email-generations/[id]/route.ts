@@ -45,7 +45,19 @@ export async function GET(
     testSendCreditsRemaining: profile.test_send_credits_remaining,
   } : null;
 
-  return NextResponse.json({ generation, defaultColors, trialStatus, senderName: brand?.brand_name ?? null });
+  // The email's brand kit, shown in the editor's settings.
+  const brandKit = brand ? {
+    id: brand.id,
+    name: brand.brand_name,
+    logoUrl: brand.logo_url,
+    primaryColor: brand.primary_color,
+    secondaryColor: brand.secondary_color,
+    backgroundColor: brand.background_color,
+    headingFont: brand.heading_font ?? null,
+    bodyFont: brand.body_font ?? null,
+  } : null;
+
+  return NextResponse.json({ generation, defaultColors, trialStatus, senderName: brand?.brand_name ?? null, brandKit });
 }
 
 export async function DELETE(
