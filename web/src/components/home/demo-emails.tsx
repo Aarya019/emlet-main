@@ -1,20 +1,21 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import type { DemoPhoto, DemoPhotoKey, DemoPhotos } from '@/lib/images/demo-photos';
 
 /**
  * The homepage's scripted demo: four pre-made emails built from the same kinds of blocks Emlet's editor
  * makes (header, hero, text, products, coupon, event details, button, footer). Nothing here calls the AI;
- * it is a fixed script, so it is instant and always looks right. The pictures are drawn in SVG, so the
- * demo loads no photos. The emails' own colours are the businesses' brand colours, not the site's theme.
+ * it is a fixed script, so it is instant and always looks right. Photos come from Pexels (/api/demo-photos);
+ * until they load, or if they don't, each picture falls back to a drawing. The emails' own colours are the businesses' brand colours, not the site's theme.
  */
 
 export type DemoBlock =
   | { kind: 'header'; name: string; tagline?: string }
-  | { kind: 'hero'; eyebrow?: string; heading: string; art: 'cup' | 'shirt' | 'dumbbell' | 'book' }
+  | { kind: 'hero'; eyebrow?: string; heading: string; art: 'cup' | 'shirt' | 'dumbbell' | 'book'; photo?: DemoPhotoKey }
   | { kind: 'text'; text: string }
-  | { kind: 'products'; items: Array<{ name: string; price: string; oldPrice?: string; swatch: string }> }
+  | { kind: 'products'; items: Array<{ name: string; price: string; oldPrice?: string; swatch: string; photo?: DemoPhotoKey }> }
   | { kind: 'coupon'; label: string; code: string; note: string }
   | { kind: 'event'; rows: Array<[string, string]> }
   | { kind: 'stats'; items: Array<[string, string]> }
@@ -39,7 +40,7 @@ export const DEMO_EMAILS: DemoEmail[] = [
     theme: { bg: '#f6efe6', card: '#fffaf3', ink: '#3b2618', muted: '#7a5c48', accent: '#b4532a', onAccent: '#ffffff', soft: '#f1dfcc', headingFont: 'Georgia, "Times New Roman", serif', bodyFont: 'Arial, Helvetica, sans-serif' },
     blocks: [
       { kind: 'header', name: 'Brew & Bloom', tagline: 'Café · Bakery' },
-      { kind: 'hero', eyebrow: 'This weekend only', heading: 'Brunch is better before 11', art: 'cup' },
+      { kind: 'hero', eyebrow: 'This weekend only', heading: 'Brunch is better before 11', art: 'cup', photo: 'cafe-hero' },
       { kind: 'text', text: 'Fresh croissants, cinnamon knots and our new cardamom bun, straight from the oven. Come early and the pastries are on us, well, 20% of them.' },
       { kind: 'coupon', label: '20% off all pastries', code: 'EARLYBIRD', note: 'Sat & Sun, before 11am' },
       { kind: 'button', text: 'See the weekend menu' },
@@ -54,11 +55,11 @@ export const DEMO_EMAILS: DemoEmail[] = [
     theme: { bg: '#eef0ec', card: '#ffffff', ink: '#1f2a24', muted: '#5f6b63', accent: '#2f5d4a', onAccent: '#ffffff', soft: '#e3e9e4', headingFont: '"Helvetica Neue", Arial, sans-serif', bodyFont: '"Helvetica Neue", Arial, sans-serif' },
     blocks: [
       { kind: 'header', name: 'NORTHWIND', tagline: 'Supply Co.' },
-      { kind: 'hero', eyebrow: 'New season', heading: 'The autumn edit is here', art: 'shirt' },
+      { kind: 'hero', eyebrow: 'New season', heading: 'The autumn edit is here', art: 'shirt', photo: 'clothing-hero' },
       { kind: 'products', items: [
-        { name: 'Wool overshirt', price: '$89', swatch: '#8a5a3b' },
-        { name: 'Cord trousers', price: '$64', oldPrice: '$80', swatch: '#5b6b4a' },
-        { name: 'Knit beanie', price: '$22', swatch: '#c08a3e' },
+        { name: 'Wool overshirt', price: '$89', swatch: '#8a5a3b', photo: 'clothing-1' },
+        { name: 'Cord trousers', price: '$64', oldPrice: '$80', swatch: '#5b6b4a', photo: 'clothing-2' },
+        { name: 'Knit beanie', price: '$22', swatch: '#c08a3e', photo: 'clothing-3' },
       ] },
       { kind: 'text', text: 'Free shipping on every order over $50, and free returns for 30 days.' },
       { kind: 'button', text: 'Shop the collection' },
@@ -73,7 +74,7 @@ export const DEMO_EMAILS: DemoEmail[] = [
     theme: { bg: '#101214', card: '#181b1f', ink: '#f4f5f6', muted: '#a3a9b0', accent: '#d4ff3a', onAccent: '#101214', soft: '#22262b', headingFont: 'Impact, "Arial Black", sans-serif', bodyFont: 'Arial, Helvetica, sans-serif' },
     blocks: [
       { kind: 'header', name: 'PULSE', tagline: 'Fitness Studio' },
-      { kind: 'hero', eyebrow: 'Hey Sam, we miss you', heading: 'Your next class is on us', art: 'dumbbell' },
+      { kind: 'hero', eyebrow: 'Hey Sam, we miss you', heading: 'Your next class is on us', art: 'dumbbell', photo: 'gym-hero' },
       { kind: 'stats', items: [['42', 'classes a week'], ['6am', 'first session'], ['0', 'joining fee']] },
       { kind: 'text', text: 'Pick any class this month, HIIT, spin or yoga, and bring a friend. No catch, just come back.' },
       { kind: 'button', text: 'Book my free class' },
@@ -88,7 +89,7 @@ export const DEMO_EMAILS: DemoEmail[] = [
     theme: { bg: '#efe9f2', card: '#ffffff', ink: '#2a2035', muted: '#695d75', accent: '#5b3c88', onAccent: '#ffffff', soft: '#ece4f3', headingFont: 'Georgia, "Times New Roman", serif', bodyFont: 'Georgia, "Times New Roman", serif' },
     blocks: [
       { kind: 'header', name: 'Paper Lantern', tagline: 'Books & Coffee' },
-      { kind: 'hero', eyebrow: 'Author evening', heading: 'Meet Maya Okafor', art: 'book' },
+      { kind: 'hero', eyebrow: 'Author evening', heading: 'Meet Maya Okafor', art: 'book', photo: 'bookshop-hero' },
       { kind: 'text', text: "Maya reads from her new novel, The Salt Orchard, then signs copies. There's wine, there's cake, and entry is free." },
       { kind: 'event', rows: [['When', 'Friday, 7pm'], ['Where', 'Paper Lantern, upstairs'], ['Entry', 'Free, save a seat']] },
       { kind: 'button', text: 'Save my seat' },
@@ -96,6 +97,63 @@ export const DEMO_EMAILS: DemoEmail[] = [
     ],
   },
 ];
+
+// One request per page load, shared by every demo email on the page.
+let photosRequest: Promise<DemoPhotos> | null = null;
+function loadDemoPhotos(): Promise<DemoPhotos> {
+  photosRequest ??= fetch('/api/demo-photos')
+    .then(r => (r.ok ? (r.json() as Promise<DemoPhotos>) : {}))
+    .catch(() => ({}));
+  return photosRequest;
+}
+
+/** The demo's Pexels photos, once loaded; empty until then. */
+export function useDemoPhotos(): DemoPhotos {
+  const [photos, setPhotos] = useState<DemoPhotos>({});
+  useEffect(() => {
+    let live = true;
+    loadDemoPhotos().then(p => { if (live) setPhotos(p); });
+    return () => { live = false; };
+  }, []);
+  return photos;
+}
+
+/** The photos an email uses, for its credit line. */
+export function photosIn(email: DemoEmail, photos: DemoPhotos): DemoPhoto[] {
+  const keys = email.blocks.flatMap(b =>
+    b.kind === 'hero' ? [b.photo] : b.kind === 'products' ? b.items.map(i => i.photo) : [],
+  );
+  const seen = new Set<string>();
+  return keys.flatMap(k => {
+    const p = k ? photos[k] : undefined;
+    if (!p || seen.has(p.photographer)) return [];
+    seen.add(p.photographer);
+    return [p];
+  });
+}
+
+/** A photo that fades in over its fallback once loaded, and keeps the fallback if it fails. */
+function Photo({ photo, height, radius = 0, fallback }: { photo?: DemoPhoto; height: number; radius?: number; fallback: ReactNode }) {
+  const [state, setState] = useState<'loading' | 'ok' | 'failed'>('loading');
+  const show = photo && state !== 'failed';
+  return (
+    <div style={{ position: 'relative', height, borderRadius: radius, overflow: 'hidden' }}>
+      {(!show || state === 'loading') && <div style={{ position: 'absolute', inset: 0 }}>{fallback}</div>}
+      {show && (
+        // eslint-disable-next-line @next/next/no-img-element -- a Pexels CDN image, sized by Pexels
+        <img
+          src={photo.src}
+          alt={photo.alt}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setState('ok')}
+          onError={() => setState('failed')}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: state === 'ok' ? 1 : 0, transition: 'opacity 400ms ease' }}
+        />
+      )}
+    </div>
+  );
+}
 
 function Art({ art, color, soft }: { art: 'cup' | 'shirt' | 'dumbbell' | 'book'; color: string; soft: string }) {
   const common = { fill: 'none', stroke: color, strokeWidth: 3, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -121,7 +179,7 @@ function Art({ art, color, soft }: { art: 'cup' | 'shirt' | 'dumbbell' | 'book';
   );
 }
 
-function Block({ block, t }: { block: DemoBlock; t: DemoEmail['theme'] }) {
+function Block({ block, t, photos }: { block: DemoBlock; t: DemoEmail['theme']; photos: DemoPhotos }) {
   const heading: CSSProperties = { fontFamily: t.headingFont, color: t.ink, margin: 0, lineHeight: 1.15 };
   const body: CSSProperties = { fontFamily: t.bodyFont, color: t.muted, margin: 0, lineHeight: 1.55 };
   switch (block.kind) {
@@ -135,7 +193,14 @@ function Block({ block, t }: { block: DemoBlock; t: DemoEmail['theme'] }) {
     case 'hero':
       return (
         <div style={{ padding: '22px 24px 8px', textAlign: 'center' }}>
-          <div style={{ height: 92, margin: '0 auto 14px', maxWidth: 200 }}><Art art={block.art} color={t.accent} soft={t.soft} /></div>
+          <div style={{ margin: '0 0 16px' }}>
+            <Photo
+              photo={block.photo ? photos[block.photo] : undefined}
+              height={150}
+              radius={10}
+              fallback={<div style={{ height: '100%', background: t.soft, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ height: 92, width: 200 }}><Art art={block.art} color={t.accent} soft={t.soft} /></div></div>}
+            />
+          </div>
           {block.eyebrow && <p style={{ ...body, fontSize: 10, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: t.accent, marginBottom: 6 }}>{block.eyebrow}</p>}
           <h3 style={{ ...heading, fontSize: 25, fontWeight: 800 }}>{block.heading}</h3>
         </div>
@@ -147,7 +212,9 @@ function Block({ block, t }: { block: DemoBlock; t: DemoEmail['theme'] }) {
         <div style={{ padding: '12px 18px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
           {block.items.map((p) => (
             <div key={p.name} style={{ background: t.soft, borderRadius: 10, padding: 10, textAlign: 'center' }}>
-              <div style={{ height: 56, borderRadius: 8, background: p.swatch, opacity: 0.9, marginBottom: 8 }} />
+              <div style={{ marginBottom: 8 }}>
+                <Photo photo={p.photo ? photos[p.photo] : undefined} height={72} radius={8} fallback={<div style={{ height: '100%', background: p.swatch, opacity: 0.9 }} />} />
+              </div>
               <p style={{ ...heading, fontSize: 11.5, fontWeight: 700, marginBottom: 3 }}>{p.name}</p>
               <p style={{ ...body, fontSize: 11 }}>
                 {p.oldPrice && <span style={{ textDecoration: 'line-through', marginRight: 4 }}>{p.oldPrice}</span>}
@@ -206,6 +273,7 @@ function Block({ block, t }: { block: DemoBlock; t: DemoEmail['theme'] }) {
 /** One demo email. `shown` limits how many blocks are drawn (for the build-up); new blocks fade and rise in. */
 export function DemoEmailView({ email, shown, animate = true, className, footer }: { email: DemoEmail; shown?: number; animate?: boolean; className?: string; footer?: ReactNode }) {
   const reduceMotion = useReducedMotion();
+  const photos = useDemoPhotos();
   const t = email.theme;
   const blocks = email.blocks.slice(0, shown ?? email.blocks.length);
   return (
@@ -214,10 +282,10 @@ export function DemoEmailView({ email, shown, animate = true, className, footer 
         {blocks.map((block, i) =>
           animate && !reduceMotion ? (
             <motion.div key={`${email.id}-${i}`} initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.45, ease: 'easeOut' }}>
-              <Block block={block} t={t} />
+              <Block block={block} t={t} photos={photos} />
             </motion.div>
           ) : (
-            <div key={`${email.id}-${i}`}><Block block={block} t={t} /></div>
+            <div key={`${email.id}-${i}`}><Block block={block} t={t} photos={photos} /></div>
           ),
         )}
       </div>

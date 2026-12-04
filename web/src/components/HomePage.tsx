@@ -501,6 +501,9 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
         <BlurFade inView delay={0.15} offset={20} className="mt-4">
           <TemplateMarquee />
         </BlurFade>
+        <p className="mt-2 text-center text-[11px] text-white/50">
+          Sample photos from <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">Pexels</a>
+        </p>
       </section>
 
       {/* ── Hero image (email editor screenshot) ──────────────────────────── */}
