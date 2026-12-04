@@ -977,6 +977,13 @@ export default function DashboardContent() {
 
       {/* Main content */}
       <main className="flex-1 overflow-y-auto overflow-x-hidden lg:ml-16 relative">
+        {/* New email: a grid across the whole page background; squares light up in orange under the cursor, like the homepage.
+            Fixed to the window (beside the sidebar) so it stays put while the page scrolls; the content sits above it. */}
+        {activeTab === 'new-email' && (
+          <div aria-hidden className="pointer-events-none fixed inset-0 z-0 lg:left-16">
+            <InteractiveGrid cellSize={40} lineOpacity={0.12} className="[mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]" />
+          </div>
+        )}
         {/* Note: the gradient blob background lives inside the new-email tab's own
             content wrapper below (not here), so it spans the tab's actual scroll
             height instead of being clamped to one viewport-height box. */}
@@ -1079,10 +1086,6 @@ export default function DashboardContent() {
                   onPointerEnter={() => setPromptHovered(true)}
                   onPointerLeave={() => setPromptHovered(false)}
                 >
-                  {/* A faint grid behind the prompt box; squares light up in orange under the cursor, like the homepage. */}
-                  <div aria-hidden className="pointer-events-none absolute -inset-x-10 -inset-y-10 -z-10 opacity-80 sm:-inset-x-20 sm:-inset-y-14">
-                    <InteractiveGrid cellSize={34} className="[mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_72%)]" />
-                  </div>
                   <div className="relative rounded-xl sm:rounded-2xl border border-white/10 bg-black/80 p-1 sm:p-1.5 shadow-2xl backdrop-blur-sm transition-[border-color,box-shadow] group-hover:border-primary-bright/50 group-focus-within:border-primary-bright/60 group-focus-within:ring-4 group-focus-within:ring-primary-bright/15">
                     {/* Example prompts that type themselves out while the box is empty and idle */}
                     <TypingPlaceholder
