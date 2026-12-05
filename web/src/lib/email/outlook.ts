@@ -8,12 +8,13 @@
  * the Outlook-only parts sit inside <!--[if mso]> comments that only Outlook reads.
  */
 
-/** Fonts every Windows/Mac machine has, plus CSS generic families. Anything else is treated as a web font. */
-const SYSTEM_FONTS = new Set([
+/** Fonts every Windows/Mac machine has, plus CSS generic families, in lower case. Anything else is treated as a web font. */
+export const SYSTEM_FONT_NAMES = [
   'arial', 'helvetica', 'georgia', 'times new roman', 'times', 'courier new', 'courier',
-  'verdana', 'geneva', 'trebuchet ms', 'tahoma', 'palatino linotype', 'palatino',
+  'verdana', 'geneva', 'trebuchet ms', 'tahoma', 'palatino linotype', 'palatino', 'book antiqua',
   'lucida console', 'segoe ui', 'serif', 'sans-serif', 'monospace',
-]);
+];
+const SYSTEM_FONTS = new Set(SYSTEM_FONT_NAMES);
 
 /**
  * The part of a CSS font stack that Outlook can actually use: the web fonts are
