@@ -11,7 +11,8 @@ import { MagicCard } from '@/components/magicui/magic-card';
 import { WordsReveal } from '@/components/magicui/words-reveal';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { FaqList } from '@/components/FaqList';
+import { faqPageJsonLdHtml } from '@/lib/faq-jsonld';
 
 const SITE_URL = 'https://www.emlet.app';
 const PAGE_URL = `${SITE_URL}/for/shops`;
@@ -123,6 +124,7 @@ export default function ShopsLandingPage() {
   return (
     <MarketingLayout contentClassName="max-w-6xl">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqPageJsonLdHtml(FAQS) }} />
 
       {/* ── 1. Hero: the pitch and a prompt box already filled with a shop example ── */}
       <section className="relative -mt-4 grid items-center gap-12 pb-20 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
@@ -140,8 +142,9 @@ export default function ShopsLandingPage() {
             <span className="text-primary">designed in a minute.</span>
           </h1>
           <p className="mx-auto max-w-xl text-base leading-relaxed text-white/60 sm:text-lg lg:mx-0">
-            Say what’s happening, a sale, a gig, a new menu, and Emlet writes and designs the email in your shop’s
-            colours. Then send it from Mailchimp, Brevo, MailerLite or Klaviyo, to the list you already have.
+            Emlet writes and designs your shop’s marketing emails in your own colours, and you send them from
+            Mailchimp, Brevo, MailerLite or Klaviyo to the list you already have. Say what’s happening, a sale, a gig,
+            a new menu, and the email is ready to edit and send.
           </p>
           <ShopsPromptBox />
         </div>
@@ -366,14 +369,7 @@ export default function ShopsLandingPage() {
 
         <div id="faq" className="scroll-mt-24">
           <p className="mb-6 text-xs font-semibold uppercase tracking-widest text-primary">FAQ</p>
-          <Accordion type="single" collapsible>
-            {FAQS.map((faq, i) => (
-              <AccordionItem key={faq.q} value={`faq-${i}`}>
-                <AccordionTrigger className="text-base">{faq.q}</AccordionTrigger>
-                <AccordionContent className="leading-relaxed text-muted-foreground">{faq.a}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+          <FaqList faqs={FAQS} />
         </div>
       </section>
 

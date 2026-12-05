@@ -25,7 +25,8 @@ import CookieSettingsLink from '@/components/CookieSettingsLink';
 import ThemeToggle from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { FaqList } from '@/components/FaqList';
+import { faqPageJsonLdHtml } from '@/lib/faq-jsonld';
 import ToolsMenu, { MobileToolsMenu } from '@/components/ToolsMenu';
 
 // ── How-it-works steps ───────────────────────────────────────────────────────
@@ -62,11 +63,17 @@ const FEATURES = [
   { title: 'Brand profiles', desc: 'Save your colors, voice & logo. Every email stays on-brand, every time.' },
 ];
 
+const PROFESSIONAL_PRICE_ID = process.env.NEXT_PUBLIC_PADDLE_PRO_PRICE_ID ?? null;
+// Beta launch pricing — set in Paddle as a $10-off-forever recurring discount.
+// Unset this env var (Vercel) once the beta window ends to revert every new
+// checkout to the standard $29 price, with no further code changes needed.
+const BETA_DISCOUNT_CODE = process.env.NEXT_PUBLIC_PADDLE_BETA_DISCOUNT_CODE || null;
+
 const FAQS = [
   { q: 'How does Emlet generate emails?', a: "You describe your campaign in plain English. Emlet's AI writes the copy, selects a layout, applies your brand colors, and outputs production-ready HTML and TSX, all in seconds." },
   { q: 'What email platforms does Emlet work with?', a: 'Connect Klaviyo, Mailchimp, Brevo, or MailerLite and publish your email there in one click. For any other platform that accepts HTML, like SendGrid, ConvertKit, or HubSpot, export the HTML and paste it in.' },
   { q: 'Do I need design or coding skills?', a: 'Not at all. Type what you want and Emlet handles the design and code. Every block is also editable in the visual editor. No code required.' },
-  { q: 'What do I get for free?', a: "No credit card required: 5 AI actions every month — generate, AI-edit, or regenerate a block, split however you like — plus 3 test sends every month and 1 active brand profile. Upgrade to Professional ($29/mo) any time for unlimited use of all of it." },
+  { q: 'What do I get for free?', a: `No credit card required: 5 AI actions every month — generate, AI-edit, or regenerate a block, split however you like — plus 3 test sends every month and 1 active brand profile. Upgrade to Professional (${BETA_DISCOUNT_CODE ? '$19/mo during the beta' : '$29/mo'}) any time for unlimited use of all of it.` },
   { q: 'Do unused trial actions roll over or reset?', a: "AI actions and test sends reset to their full amount at the start of each month — unused ones don't roll over. Your brand profile slot is a capacity of 1, not a one-time trial: delete your current one and you can immediately create another. Upgrading is what unlocks unlimited use of everything." },
   { q: 'Can I use my own brand colors and logo?', a: 'Yes. Create a Brand Profile with your colors, typography, and logo. Every email you generate automatically stays on-brand.' },
   { q: 'Will my emails look right in every inbox?', a: 'Every email is production-ready HTML built for Gmail, Outlook, Apple Mail, and other major inboxes, with extra fixes for Outlook’s older rendering engine. Send yourself a test email to check it before your campaign goes out.' },
@@ -89,11 +96,6 @@ const TRIAL_ITEMS = [
   { label: 'Test send', desc: '3 test emails to your own inbox every month' },
 ];
 
-const PROFESSIONAL_PRICE_ID = process.env.NEXT_PUBLIC_PADDLE_PRO_PRICE_ID ?? null;
-// Beta launch pricing — set in Paddle as a $10-off-forever recurring discount.
-// Unset this env var (Vercel) once the beta window ends to revert every new
-// checkout to the standard $29 price, with no further code changes needed.
-const BETA_DISCOUNT_CODE = process.env.NEXT_PUBLIC_PADDLE_BETA_DISCOUNT_CODE || null;
 
 function CheckIcon({ className }: { className?: string }) {
   return (
@@ -261,6 +263,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
           }),
         }}
       />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqPageJsonLdHtml(FAQS) }} />
       <StarField />
       {/* ── Try for free announcement pill ──────────────────────────────────── */}
       <div className="relative z-50 flex items-center justify-center gap-3 bg-primary-bright/10 border-b border-white/5 px-4 py-2 text-center">
@@ -800,14 +803,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
           {/* FAQ */}
           <div id="faq" className="scroll-mt-24">
             <p className="text-xs font-semibold tracking-widest text-primary/60 uppercase mb-6">FAQ</p>
-            <Accordion type="single" collapsible>
-              {FAQS.map((faq, i) => (
-                <AccordionItem key={i} value={`faq-${i}`}>
-                  <AccordionTrigger className="text-base">{faq.q}</AccordionTrigger>
-                  <AccordionContent className="text-muted-foreground leading-relaxed">{faq.a}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
+            <FaqList faqs={FAQS} />
           </div>
 
         </div>

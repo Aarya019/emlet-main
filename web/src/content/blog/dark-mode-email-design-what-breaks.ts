@@ -22,6 +22,10 @@ export const cta = {
 export const body: ContentBlock[] = [
   {
     type: 'p',
+    text: "Short answer: in dark mode each email client recolours your email its own way, so logos on transparent backgrounds vanish, buttons blend into the background and text can become unreadable. There are two reliable fixes: design a real dark version with color-scheme meta tags and a prefers-color-scheme media query, or force light mode, which is what Emlet does by default.",
+  },
+  {
+    type: 'p',
     text: "Dark mode stopped being a niche preference a while ago. Litmus's tracking puts it at roughly 35% of all email opens, and on Gmail's mobile app specifically, about a third of users have it turned on. Set against that, only 11% of marketers say they always design for dark mode, with another 44% doing it at least sometimes. That gap, a third of your opens against roughly half your peers actually planning for it, is exactly where logos disappear and buttons go invisible.",
   },
   {
