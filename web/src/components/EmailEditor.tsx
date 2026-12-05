@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { EmailGeneration } from '@/lib/db/types';
 import type { GeneratedEmail, EmailSection, FrameOverride, BorderOverride, ElementStyle } from '@/lib/ai/claude';
-import { FONT_REGISTRY, fontFamilyCSS, fontVariants, resolveFontName, type FontCategory } from '@/lib/email/renderer';
+import { FONT_REGISTRY, fontFamilyCSS, fontVariants, resolveFontName, styleStartFonts, type FontCategory } from '@/lib/email/renderer';
 import { outlookFontStack, SYSTEM_FONT_NAMES } from '@/lib/email/outlook';
 import { runEmailChecklist } from '@/lib/email/checklist';
 import { clipLevel, EDITOR_ATTR_RE, formatKb, GMAIL_CLIP_BYTES } from '@/lib/email/gmail-clip';
@@ -1152,7 +1152,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     var picks = els.map(function(el) {
       var ff = (getComputedStyle(el).fontFamily || '').toLowerCase();
       var first = ff.split(',')[0].replace(/["']/g, '').trim();
-      if (mode === 'outlook' && first === 'helvetica') return 'Arial, sans-serif';
+      var helvetica = first === 'helvetica' || first === 'helvetica neue';
+      if (helvetica) return mode === 'outlook' ? 'Arial, sans-serif' : null;
       if (SYSTEM_FONTS.indexOf(first) !== -1) return null;
       return /serif/.test(ff.replace(/sans-serif/g, '')) ? 'Georgia, serif' : 'Arial, sans-serif';
     });
@@ -4342,19 +4343,23 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       setIsDirty(true);
                     };
 
+                    // The style's own email-safe pair, which new emails start in.
+                    const styleStart = styleStartFonts(email.design_style, editedEmail.fontVariant);
+                    const styleStartName = styleStart.heading === styleStart.body ? styleStart.heading : `${styleStart.heading} + ${styleStart.body}`;
+                    const defaultLabel = `Style default (${styleStartName})`;
+                    const onStyleStart = currentHeading === styleStart.heading && currentBody === styleStart.body;
+                    // Emails made before this change have no pairing and still use the style's web font: say so, and what Outlook and Gmail show.
                     const styleFonts = fontVariants[email.design_style] || fontVariants.minimalist;
-                    const styleDefaultName = styleFonts?.[editedEmail.fontVariant ?? 0]?.label ?? styleFonts?.[0]?.label;
-                    const defaultLabel = styleDefaultName ? `Style default (${styleDefaultName})` : 'Style default';
-                    // The style default is a web font: name what Outlook and Gmail show instead.
-                    const styleDefault = styleFonts?.[editedEmail.fontVariant ?? 0] ?? styleFonts?.[0];
-                    const defaultStandIn = (stack: string | undefined) => outlookFontStack(stack, /serif/i.test((stack ?? '').replace(/sans-serif/gi, '')) ? 'serif' : 'sans-serif').split(',')[0].replace(/['"]/g, '').trim();
-                    const defaultNote = styleDefault
+                    const legacyFont = styleFonts?.[editedEmail.fontVariant ?? 0] ?? styleFonts?.[0];
+                    const standIn = (stack: string | undefined) => outlookFontStack(stack, /serif/i.test((stack ?? '').replace(/sans-serif/gi, '')) ? 'serif' : 'sans-serif').split(',')[0].replace(/['"]/g, '').trim();
+                    const legacyLabel = legacyFont ? `${legacyFont.label} (web font)` : 'Web font';
+                    const legacyNote = legacyFont
                       ? (() => {
-                          const h = defaultStandIn(styleDefault.headingFontFamily);
-                          const b = defaultStandIn(styleDefault.fontFamily);
-                          return `Web font. Outlook and Gmail show ${h === b ? h : `${h} and ${b}`} instead`;
+                          const h = standIn(legacyFont.headingFontFamily);
+                          const b = standIn(legacyFont.fontFamily);
+                          return `Outlook and Gmail show ${h === b ? h : `${h} and ${b}`} instead. Pick a font to fix it.`;
                         })()
-                      : 'Web font. Outlook and Gmail show a standard font instead';
+                      : 'Outlook and Gmail show a standard font instead. Pick a font to fix it.';
 
                     const FontDropdown = ({
                       label, value, onSelect, isOpen, setIsOpen,
@@ -4374,7 +4379,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             className="w-full flex items-center justify-between bg-black/30 border border-white/10 rounded px-2 py-1.5 text-xs text-white hover:border-white/30 focus:outline-none focus:border-white/30"
                           >
                             <span className="truncate" style={{ fontFamily: value ? fontFamilyCSS(value) : undefined }}>
-                              {value || defaultLabel}
+                              {value || legacyLabel}
                             </span>
                             <svg className={`w-3.5 h-3.5 text-white/40 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -4387,10 +4392,9 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 <button
                                   type="button"
                                   onClick={() => { onSelect(''); setIsOpen(false); }}
-                                  className={`w-full px-3 py-2 text-left text-xs hover:bg-white/10 transition-colors border-b border-white/5 ${value === '' ? 'text-primary bg-primary-bright/10' : 'text-white/50'}`}
+                                  className={`w-full px-3 py-2 text-left text-xs hover:bg-white/10 transition-colors border-b border-white/5 ${onStyleStart ? 'text-primary bg-primary-bright/10' : 'text-white/50'}`}
                                 >
-                                  <span className="block">{defaultLabel}</span>
-                                  <span className="block text-[10px] text-white/40">{defaultNote}</span>
+                                  {defaultLabel}
                                 </button>
                                 {fontGroups.map(group => (
                                   <div key={group.category}>
@@ -4429,23 +4433,23 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                         <FontDropdown
                           label="Heading"
                           value={currentHeading}
-                          onSelect={name => setPairing(name, currentBody || name)}
+                          onSelect={name => name ? setPairing(name, currentBody || name) : setPairing(styleStart.heading, styleStart.body)}
                           isOpen={headingFontDropdownOpen}
                           setIsOpen={setHeadingFontDropdownOpen}
                         />
                         <FontDropdown
                           label="Body"
                           value={currentBody}
-                          onSelect={name => setPairing(currentHeading || name, name)}
+                          onSelect={name => name ? setPairing(currentHeading || name, name) : setPairing(styleStart.heading, styleStart.body)}
                           isOpen={bodyFontDropdownOpen}
                           setIsOpen={setBodyFontDropdownOpen}
                         />
-                        {(currentHeading || currentBody) && (
+                        {!(currentHeading || currentBody) && (
+                          <p className="text-[11px] leading-snug text-amber-300/80">{legacyNote}</p>
+                        )}
+                        {!onStyleStart && (
                           <button
-                            onClick={() => {
-                              setEditedEmail(prev => prev ? { ...prev, fontPairing: undefined, fontVariant: 0 } : prev);
-                              setIsDirty(true);
-                            }}
+                            onClick={() => setPairing(styleStart.heading, styleStart.body)}
                             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-white transition-colors cursor-pointer"
                           >
                             <RotateCcwIcon className="size-3" />

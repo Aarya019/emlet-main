@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { resolveFontName } from '@/lib/email/renderer';
+import { resolveFontName, styleStartFonts } from '@/lib/email/renderer';
 import type { BrandProfile } from '@/lib/db/types';
 import type { GeneratedEmail } from '@/lib/ai/claude';
 
@@ -16,10 +16,15 @@ export function brandFontPairing(brand: Pick<BrandProfile, 'heading_font' | 'bod
   return { heading: heading ?? body!, body: body ?? heading! };
 }
 
-/** Starts a new email in the brand's fonts, unless it already has a pairing of its own. */
-export function withBrandFonts<T extends GeneratedEmail>(email: T, brand: BrandProfile | null | undefined): T {
-  const pairing = brandFontPairing(brand);
-  if (!pairing || email.fontPairing) return email;
+/**
+ * Starts a new email in the brand's fonts, unless it already has a pairing of its own.
+ * With no brand fonts, it starts in the design style's email-safe pair, so a new email
+ * never depends on a web font that Outlook and Gmail don't load.
+ */
+export function withBrandFonts<T extends GeneratedEmail>(email: T, brand: BrandProfile | null | undefined, style?: string): T {
+  if (email.fontPairing) return email;
+  const pairing = brandFontPairing(brand) ?? (style ? styleStartFonts(style, email.fontVariant) : null);
+  if (!pairing) return email;
   return { ...email, fontPairing: pairing, fontVariant: undefined };
 }
 

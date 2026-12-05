@@ -180,7 +180,9 @@ function fixedRow(...children: React.ReactNode[]): React.ReactElement {
 // ─────────────────────────────────────────────
 // Font registry: the fonts a user can pick for an email.
 // Only fonts already installed on Windows, Mac and iPhone are offered, so the
-// email looks the same in Outlook on Windows, Gmail and Apple Mail. Outlook on
+// email looks the same in Outlook on Windows, Gmail and Apple Mail. The list is
+// the set Email on Acid, Litmus and Buttondown all treat as email-safe, plus
+// Helvetica, which brands use first with Arial behind it. Outlook on
 // Windows can't load web fonts (it drops to Times New Roman) and Gmail ignores
 // them, so a web font would only ever show in Apple Mail.
 // css      : exact CSS font-family value (with quotes if needed)
@@ -201,12 +203,11 @@ export interface FontDef {
 
 export const FONT_REGISTRY: Record<string, FontDef> = {
   'Arial':           { css: 'Arial',                 fallback: 'Helvetica, sans-serif',          category: 'sans-serif' },
-  'Helvetica':       { css: 'Helvetica',             fallback: 'Arial, sans-serif',              category: 'sans-serif', note: 'Shows as Arial on Windows' },
+  'Helvetica':       { css: "'Helvetica Neue', Helvetica", fallback: 'Arial, sans-serif',        category: 'sans-serif', note: 'Shows as Arial on Windows' },
   'Verdana':         { css: 'Verdana',               fallback: 'Geneva, sans-serif',             category: 'sans-serif' },
   'Trebuchet MS':    { css: "'Trebuchet MS'",        fallback: 'Arial, sans-serif',              category: 'sans-serif' },
   'Georgia':         { css: 'Georgia',               fallback: "'Times New Roman', Times, serif", category: 'serif' },
   'Times New Roman': { css: "'Times New Roman'",     fallback: 'Times, serif',                   category: 'serif' },
-  'Palatino':        { css: "'Palatino Linotype'",   fallback: "Palatino, 'Book Antiqua', Georgia, serif", category: 'serif' },
   'Courier New':     { css: "'Courier New'",         fallback: 'Courier, monospace',             category: 'monospace' },
 };
 
@@ -228,10 +229,32 @@ const RETIRED_FONTS: Record<string, string> = {
   'Merriweather': 'Georgia', 'Lora': 'Georgia', 'Bitter': 'Georgia', 'PT Serif': 'Georgia', 'Noto Serif': 'Georgia',
   'Libre Baskerville': 'Georgia', 'Spectral': 'Georgia', 'Taviraj': 'Georgia', 'Eczar': 'Georgia', 'Alegreya': 'Georgia',
   'Playfair Display': 'Georgia', 'Instrument Serif': 'Georgia',
-  'EB Garamond': 'Palatino', 'Cormorant': 'Palatino',
+  'EB Garamond': 'Georgia', 'Cormorant': 'Georgia', 'Palatino': 'Georgia',
   // Monospace and old system names
   'Space Mono': 'Courier New', 'Lucida Console': 'Courier New', 'Courier': 'Courier New',
 };
+
+/**
+ * The fonts a new email starts in, per design style, when the brand kit has none.
+ * One pair per font variant the AI can pick (fontVariant 0 to 3), each close in feel
+ * to the web fonts that variant used to load, and all of them email-safe.
+ */
+export const STYLE_START_FONTS: Record<string, { heading: string; body: string }[]> = {
+  simple:      [{ heading: 'Helvetica', body: 'Helvetica' }, { heading: 'Arial', body: 'Arial' }, { heading: 'Trebuchet MS', body: 'Trebuchet MS' }, { heading: 'Verdana', body: 'Verdana' }],
+  minimalist:  [{ heading: 'Helvetica', body: 'Helvetica' }, { heading: 'Verdana', body: 'Helvetica' }, { heading: 'Trebuchet MS', body: 'Trebuchet MS' }, { heading: 'Arial', body: 'Helvetica' }],
+  editorial:   [{ heading: 'Georgia', body: 'Georgia' }, { heading: 'Times New Roman', body: 'Georgia' }, { heading: 'Georgia', body: 'Times New Roman' }, { heading: 'Georgia', body: 'Helvetica' }],
+  retro:       [{ heading: 'Georgia', body: 'Trebuchet MS' }, { heading: 'Georgia', body: 'Verdana' }, { heading: 'Times New Roman', body: 'Trebuchet MS' }, { heading: 'Trebuchet MS', body: 'Trebuchet MS' }],
+  brutalist:   [{ heading: 'Arial', body: 'Arial' }, { heading: 'Helvetica', body: 'Helvetica' }, { heading: 'Arial', body: 'Courier New' }, { heading: 'Verdana', body: 'Arial' }],
+  cyberpunk:   [{ heading: 'Verdana', body: 'Courier New' }, { heading: 'Arial', body: 'Courier New' }, { heading: 'Courier New', body: 'Courier New' }, { heading: 'Courier New', body: 'Verdana' }],
+  handwritten: [{ heading: 'Georgia', body: 'Trebuchet MS' }, { heading: 'Trebuchet MS', body: 'Trebuchet MS' }, { heading: 'Georgia', body: 'Verdana' }, { heading: 'Times New Roman', body: 'Trebuchet MS' }],
+  bauhaus:     [{ heading: 'Arial', body: 'Helvetica' }, { heading: 'Arial', body: 'Verdana' }, { heading: 'Helvetica', body: 'Helvetica' }, { heading: 'Verdana', body: 'Verdana' }],
+};
+
+/** The email-safe pair a new email in this style starts in. */
+export function styleStartFonts(style: string, variant?: number): { heading: string; body: string } {
+  const pairs = STYLE_START_FONTS[style] || STYLE_START_FONTS.minimalist;
+  return pairs[variant ?? 0] ?? pairs[0];
+}
 
 /** The registry name to use for a saved font name: itself, its replacement if it was retired, or null if unknown. */
 export function resolveFontName(name: unknown): string | null {
