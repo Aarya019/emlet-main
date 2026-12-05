@@ -869,6 +869,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
                 <li><a href="/tools" className="hover:text-white transition-colors">Tools</a></li>
                 <li><a href="/blog" className="hover:text-white transition-colors">Blog</a></li>
                 <li><a href="/alternatives" className="hover:text-white transition-colors">Alternatives</a></li>
+                <li><a href="/for/shops" className="hover:text-white transition-colors">For shops & cafés</a></li>
               </ul>
             </div>
 
