@@ -2695,19 +2695,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             const label = BLOCK_TYPES.find(b => b.type === section.type)?.label ?? section.type;
                             const canRewrite = !NO_AI_REWRITE.includes(section.type);
                             // Beside the block when there's room, otherwise just inside its right edge.
-                            const barWidth = 38;
+                            const barWidth = 28;
                             const right = selRect.left + selRect.width;
                             const barLeft = right + 6 + barWidth <= selRect.frameWidth ? right + 6 : Math.max(0, right - barWidth - 6);
                             return (
                               <>
                                 <div
-                                  className="pointer-events-none absolute z-10 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-medium tracking-tight text-on-primary shadow-sm transition-[top,left] duration-150 ease-out"
-                                  style={{ top: Math.max(0, selRect.top - 23), left: Math.max(0, selRect.left) }}
+                                  className="pointer-events-none absolute z-10 rounded-[5px] bg-primary px-1.5 py-px text-[10px] font-medium leading-4 tracking-tight text-on-primary shadow-sm transition-[top,left] duration-150 ease-out"
+                                  style={{ top: Math.max(0, selRect.top - 20), left: Math.max(0, selRect.left) }}
                                 >
                                   {label}
                                 </div>
                                 <div
-                                  className="absolute z-10 flex flex-col gap-px rounded-lg border border-border bg-popover p-0.5 shadow-lg ring-1 ring-black/[0.03] transition-[top,left] duration-150 ease-out animate-in fade-in-0 zoom-in-95 [&_button:not(.text-destructive)]:text-muted-foreground [&_button:not(.text-destructive):hover]:text-foreground"
+                                  className="absolute z-10 flex flex-col gap-px rounded-md border border-border bg-popover/95 p-0.5 shadow-md shadow-black/[0.06] backdrop-blur-sm transition-[top,left] duration-150 ease-out animate-in fade-in-0 zoom-in-95 [&_button:not(.text-destructive)]:text-muted-foreground [&_button:not(.text-destructive):hover]:text-foreground"
                                   style={{ top: Math.max(0, selRect.top), left: barLeft }}
                                   role="toolbar"
                                   aria-label={`${label} block`}
@@ -2715,7 +2715,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   {editedEmail.sections.length > 1 && (
                                     <Button
                                       variant="ghost"
-                                      size="icon-xs"
+                                      size="icon-2xs"
                                       title="Drag to move"
                                       aria-label="Drag to move block (or use Move up and Move down)"
                                       draggable
@@ -2726,19 +2726,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <GripVerticalIcon />
                                     </Button>
                                   )}
-                                  <Button variant="ghost" size="icon-xs" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
+                                  <Button variant="ghost" size="icon-2xs" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
                                     <ArrowUpIcon />
                                   </Button>
-                                  <Button variant="ghost" size="icon-xs" title="Move down" aria-label="Move block down" disabled={i >= editedEmail.sections.length - 1} onClick={() => reorderSections(i, i + 1)}>
+                                  <Button variant="ghost" size="icon-2xs" title="Move down" aria-label="Move block down" disabled={i >= editedEmail.sections.length - 1} onClick={() => reorderSections(i, i + 1)}>
                                     <ArrowDownIcon />
                                   </Button>
-                                  <Button variant="ghost" size="icon-xs" title="Duplicate" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
+                                  <Button variant="ghost" size="icon-2xs" title="Duplicate (Ctrl+D)" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
                                     <CopyIcon />
                                   </Button>
                                   {canRewrite && (
                                     <Button
                                       variant="ghost"
-                                      size="icon-xs"
+                                      size="icon-2xs"
                                       title="Rewrite with AI"
                                       aria-label="Rewrite block with AI"
                                       onClick={() => {
@@ -2749,10 +2749,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <SparklesIcon />
                                     </Button>
                                   )}
-                                  <div className="mx-1 my-0.5 h-px bg-border" aria-hidden />
+                                  <div className="mx-1 h-px bg-border" aria-hidden />
                                   <Button
                                     variant="ghost"
-                                    size="icon-xs"
+                                    size="icon-2xs"
                                     title="Delete"
                                     aria-label="Delete block"
                                     className="text-destructive hover:text-destructive"
