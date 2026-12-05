@@ -6,8 +6,9 @@ export const meta: BlogPostMeta = {
   title: 'Web Fonts in Email: What Actually Renders, and What Silently Falls Back',
   description:
     "Drop a Google Font into an email and a meaningful share of your list will never see it. Here's exactly which clients render custom fonts, which ones fake it, and how to build a fallback stack that still looks intentional.",
-  seoTitle: 'Web Fonts in Email: What Actually Renders',
-  seoDescription: 'Custom web fonts in email: which clients render them, which fall back silently, and how to build a font stack that still looks good everywhere.',
+  seoTitle: 'Web Fonts in Email: Which Inboxes Show Them (Chart)',
+  seoDescription:
+    'Custom fonts reliably render only in Apple Mail on Mac and iPhone. Gmail and Outlook fall back to your stack. See the client chart and a safe fallback.',
   date: '2026-09-09',
   readTime: '7 min read',
   category: 'Design',
@@ -16,6 +17,10 @@ export const meta: BlogPostMeta = {
 };
 
 export const body: ContentBlock[] = [
+  {
+    type: 'p',
+    text: "Custom web fonts reliably show only in Apple Mail on Mac (macOS 12.2 and later) and the Mail app on iPhone. Gmail, Outlook for Windows and Outlook.com show the next font in your stack instead, and Yahoo and Samsung Email are hit and miss. Since Apple Mail opens a large share of most lists, a custom font is worth adding as a bonus, as long as the fallback font still looks right on its own.",
+  },
   {
     type: 'p',
     text: "Every few months someone on a design team notices the brand's Google Font looks perfect on the website and asks why the email still ships in Arial. The honest answer is that email HTML rendering hasn't caught up to the browser, and for a meaningful share of your list it never will, no matter what you put in the CSS. Litmus's opens-based tracking puts Apple's share of all email opens at roughly 65%, Gmail around 24%, and Outlook near 6%, though a separate survey-based methodology that counts by account rather than by open puts Apple closer to 45% and Gmail closer to 24%. Either number tells you the same thing: what happens inside Apple Mail specifically decides whether most of your list ever sees a custom font at all.",

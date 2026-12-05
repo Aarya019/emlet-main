@@ -73,7 +73,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     slug: 'email-fonts-guide',
     title: 'The Ultimate Guide to Email Fonts',
     description: 'Everything you need to know about choosing, embedding, and fallback-stacking fonts in HTML email — client support matrix, recommended stacks, and sizing best practices.',
-    seoDescription: 'How to choose, embed and stack fonts in HTML email: which clients support what, safe fallback stacks, and the sizes that read well on every screen.',
+    seoDescription: 'Arial, Georgia and Verdana show in every inbox; custom fonts mostly only in Apple Mail. Copy 5 font stacks and the sizes that read well on mobile.',
     date: '2026-03-24',
     readTime: '8 min read',
     category: 'Design',

@@ -16,4 +16,6 @@ export type ContentBlock =
   | { type: 'ul'; items: Array<{ text: string; bold?: string }> }
   | { type: 'image'; src: string; alt: string; caption?: string; /** Show the whole image at its own shape instead of cropping it to 16:9. Use for screenshots and graphics that contain text. */ natural?: boolean }
   | { type: 'quote'; text: string; attribution?: string }
-  | { type: 'table'; headers: string[]; rows: string[][]; caption?: string };
+  | { type: 'table'; headers: string[]; rows: string[][]; caption?: string }
+  /** Copy-paste code, shown as written in a monospace box. `label` is the small heading above it, like "CSS". */
+  | { type: 'code'; code: string; label?: string };

@@ -6,6 +6,9 @@ export const meta: BlogPostMeta = {
   title: 'Email Marketing Calendar 2027: Key Dates and What to Send',
   description:
     "A 2027 email marketing calendar for small businesses: the dates worth sending for, an email idea for each, and when to start planning.",
+  seoTitle: '2027 Ecommerce Marketing Calendar: Dates and Email Ideas',
+  seoDescription:
+    "Every 2027 date worth an email for a small online store, from Valentine's Day (Sun 14 Feb) to Black Friday (26 Nov), with a send idea and planning date.",
   date: '2026-11-10',
   readTime: '6 min read',
   category: 'Email Marketing',
@@ -20,7 +23,7 @@ const HEADERS = ['Date', 'Occasion', 'An email worth sending', 'Start planning']
 export const body: ContentBlock[] = [
   {
     type: 'p',
-    text: "You do not need an email for every date on the calendar. Most small businesses do better picking six to ten and doing them well. This calendar lists the dates people expect to hear from businesses like yours in 2027, an email idea for each, and when to start planning so you are not writing at midnight the night before.",
+    text: "The 2027 dates most small online stores email for are Valentine's Day (Sun 14 Feb), Mother's Day (Sun 9 May in the US, Sun 7 Mar in the UK), Father's Day (Sun 20 Jun), and Black Friday through Cyber Monday (26 to 29 Nov). You don't need an email for every date. Pick six to ten from the calendar below and start planning about four weeks ahead, or six to eight weeks for the big shopping dates. This calendar lists the dates people expect to hear from businesses like yours in 2027, an email idea for each, and when to start planning so you are not writing at midnight the night before.",
   },
   {
     type: 'p',

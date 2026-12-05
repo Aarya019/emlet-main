@@ -6,7 +6,9 @@ export const meta: BlogPostMeta = {
   title: 'AIDA, PAS and BAB: Copywriting Formulas Explained for Email',
   description:
     "What AIDA, PAS and BAB stand for, when each one fits an email, and when a formula just makes your copy sound like a template.",
-  seoTitle: 'AIDA, PAS and BAB Copywriting for Email',
+  seoTitle: 'PAS Copywriting: Problem, Agitate, Solution (+ AIDA, BAB)',
+  seoDescription:
+    'PAS means Problem, Agitate, Solution: name the pain, show what it costs, then offer the fix. See one email written in PAS, AIDA and BAB side by side.',
   date: '2026-09-02',
   readTime: '7 min read',
   category: 'Copywriting',
@@ -20,6 +22,10 @@ export const cta = {
 };
 
 export const body: ContentBlock[] = [
+  {
+    type: 'p',
+    text: "PAS stands for Problem, Agitate, Solution: name the reader's pain directly, make them feel what it costs to leave it unsolved, then present your offer as the fix. AIDA (Attention, Interest, Desire, Action) opens with something that stops the scroll and builds toward one ask. BAB (Before, After, Bridge) paints the frustrating now, the better later, and your product as the bridge between them. Each suits a different email, and each can make copy sound like a template.",
+  },
   {
     type: 'p',
     text: "Nearly every marketing blog has some version of \"5 copywriting formulas you need to know,\" and AIDA, PAS, and BAB show up in basically all of them, presented like settled wisdom you just apply and results follow. Almost none of those posts ask the more useful question: when does each one actually fit, and when does it just make your copy sound like it came out of a template? That's worth answering properly instead of just listing the acronyms.",
