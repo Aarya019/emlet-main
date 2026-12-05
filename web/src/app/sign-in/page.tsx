@@ -17,6 +17,7 @@ export default function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [hasPendingPrompt, setHasPendingPrompt] = useState(false);
+  const [hasPendingTemplate, setHasPendingTemplate] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -37,6 +38,16 @@ export default function SignInPage() {
     const pendingPrompt = localStorage.getItem('pendingEmailPrompt');
     if (pendingPrompt) {
       setHasPendingPrompt(true);
+    }
+
+    // A template picked in the public library (/sign-in?template=slug), same as on sign-up: the dashboard
+    // opens it in the editor once they're in.
+    const template = new URLSearchParams(window.location.search).get('template');
+    if (template && /^[a-z0-9-]{1,100}$/.test(template)) {
+      localStorage.setItem('pendingTemplate', template);
+    }
+    if (localStorage.getItem('pendingTemplate')) {
+      setHasPendingTemplate(true);
     }
   }, []);
 
@@ -147,6 +158,9 @@ export default function SignInPage() {
             <p className="mt-2 text-sm text-white/60">
               {hasPendingPrompt && (
                 <span className="mb-1 block text-primary">Sign in to generate your email</span>
+              )}
+              {hasPendingTemplate && !hasPendingPrompt && (
+                <span className="mb-1 block text-primary">Sign in to open the template you picked.</span>
               )}
               Don't have an account?{' '}
               <a href="/sign-up" className="font-medium text-primary hover:text-primary/80 transition-colors">
