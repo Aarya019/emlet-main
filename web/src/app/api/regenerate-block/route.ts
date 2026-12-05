@@ -91,8 +91,18 @@ export async function POST(request: NextRequest) {
     const sanitized: Partial<EmailSection> = {};
     for (const [key, value] of Object.entries(rewrittenFields)) {
       if (contentOnlyKeys.has(key)) {
+        // A list (columns, plans, testimonials...) comes back whole. Lay each new item over the old one at the
+        // same place, so what the rewrite doesn't return (a column's photo and links, a plan's button link, an
+        // author photo, an icon) stays instead of disappearing.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (sanitized as any)[key] = value;
+        const original = (targetSection as any)[key];
+        const merged = Array.isArray(value) && Array.isArray(original)
+          ? value.map((item, i) => (item && typeof item === 'object' && original[i] && typeof original[i] === 'object'
+            ? { ...original[i], ...item }
+            : item))
+          : value;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (sanitized as any)[key] = merged;
       }
     }
 

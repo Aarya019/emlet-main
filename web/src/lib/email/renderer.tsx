@@ -163,6 +163,16 @@ function spacingPx(v: unknown): number | undefined {
   return Math.min(160, Math.max(0, Math.round(n)));
 }
 
+/**
+ * A size control (avatar, icon, image width...) as a whole number kept inside the range the layout can hold.
+ * An AI edit can hand back anything (0, 2000, "80px"), and an unchecked value pushed images past their cell.
+ */
+function sizeIn(v: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof v === 'string' ? parseFloat(v) : v;
+  if (typeof n !== 'number' || !Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
 function spacedPadding(original: string, spacing?: { top?: number; bottom?: number }): string {
   const sTop = spacingPx(spacing?.top);
   const sBottom = spacingPx(spacing?.bottom);
@@ -623,6 +633,9 @@ function frameStyle(config: StyleConfig, primaryColor: string, frame?: FrameOver
     overflow: 'hidden',
     padding: '0 40px',
     borderTop: `4px solid ${primaryColor}`,
+    // A long link or word (a pasted URL, a coupon code) wraps instead of widening the email or being cut off.
+    overflowWrap: 'break-word',
+    wordBreak: 'break-word',
   };
   if (!frame) return style as React.CSSProperties;
   if (frame.mode === 'none') style.border = 'none';
@@ -1098,7 +1111,7 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
           ? { width: '100%', display: 'block', margin: '0' }
           : {
               width: '100%',
-              maxWidth: `${section.imageMaxWidth ?? 520}px`,
+              maxWidth: `${sizeIn(section.imageMaxWidth, 520, 80, contentWidth(config))}px`,
               borderRadius: config.borderRadius,
               display: 'block',
               margin: layout === 'text-first'
@@ -1284,7 +1297,7 @@ function renderContent(section: EmailSection, config: StyleConfig, primaryColor:
 function renderTestimonial(section: EmailSection, config: StyleConfig, primaryColor: string, secondaryColor: string, si = 0, preview = false): React.ReactElement {
   const fg  = section.textColor   || config.bodyColor;
   const btn = section.buttonColor || primaryColor;
-  const avatar = section.avatarSize ?? 56;
+  const avatar = sizeIn(section.avatarSize, 56, 24, 120);
   const avatarRadius = section.avatarShape === 'square' ? '0' : '50%';
   const quoted = (q: string) => (section.quoteMarks === false ? q : `\u201C${q}\u201D`);
   // Side-by-side layout: circular avatar on the left, quote + author on the right
@@ -1935,7 +1948,7 @@ function renderImageBlock(section: EmailSection, config: StyleConfig, si = 0, pr
             React.createElement(Column, {
               key: i,
               className: 'em-col',
-              style: { width: `${100 / cols}%`, verticalAlign: 'top' as const, ...(section.imageGap ? { padding: `${section.imageGap / 2}px` } : {}) }
+              style: { width: `${100 / cols}%`, verticalAlign: 'top' as const, ...(section.imageGap ? { padding: `${sizeIn(section.imageGap, 0, 0, 40) / 2}px` } : {}) }
             },
               linkImage(img.linkUrl, React.createElement(Img, {
                 src: img.url,
@@ -2343,11 +2356,12 @@ function renderImageText(section: EmailSection, config: StyleConfig, primaryColo
   const btn = section.buttonColor || primaryColor;
   const isLeft = section.imagePosition !== 'right';
   const hasImage = !!section.imageUrl;
+  const imagePct = sizeIn(section.imageWidthPercent, 45, 20, 80);
 
   const imageCol = hasImage ? React.createElement(Column, {
     className: 'em-col',
     style: {
-      width: `${section.imageWidthPercent ?? 45}%`,
+      width: `${imagePct}%`,
       verticalAlign: 'middle' as const,
       paddingRight: isLeft ? '20px' : '0',
       paddingLeft: isLeft ? '0' : '20px',
@@ -2363,7 +2377,7 @@ function renderImageText(section: EmailSection, config: StyleConfig, primaryColo
 
   const textCol = React.createElement(Column, {
     className: 'em-col',
-    style: { width: hasImage ? `${100 - (section.imageWidthPercent ?? 45)}%` : '100%', verticalAlign: 'middle' as const }
+    style: { width: hasImage ? `${100 - imagePct}%` : '100%', verticalAlign: 'middle' as const }
   },
     section.heading
       ? React.createElement(Heading, {
@@ -2553,6 +2567,7 @@ function renderSocialLinks(section: EmailSection, config: StyleConfig, primaryCo
   const fg  = section.textColor   || config.bodyColor;
   const btn = section.buttonColor || primaryColor;
   const links = section.socialLinks || [];
+  const iconSize = sizeIn(section.socialIconSize, 28, 16, 64);
   return React.createElement(Section, {
     style: { padding: spacedPadding('16px 0', section.spacing), textAlign: 'center' as const, ...bgFillStyle(section, config.sectionBorderRadius) }
   },
@@ -2594,9 +2609,9 @@ function renderSocialLinks(section: EmailSection, config: StyleConfig, primaryCo
             ? React.createElement(Img, {
                 src: resolvedIconUrl,
                 alt: link.platform,
-                width: String(section.socialIconSize ?? 28),
-                height: String(section.socialIconSize ?? 28),
-                style: { width: `${section.socialIconSize ?? 28}px`, height: `${section.socialIconSize ?? 28}px`, display: 'block' }
+                width: String(iconSize),
+                height: String(iconSize),
+                style: { width: `${iconSize}px`, height: `${iconSize}px`, display: 'block' }
               })
             : (link.icon || link.platform)
         );
@@ -2650,8 +2665,8 @@ function renderColumns(section: EmailSection, config: StyleConfig, primaryColor:
               ? linkImage(col.imageLinkUrl, React.createElement(Img, {
                   src: col.imageUrl,
                   alt: col.heading || '',
-                  width: String(section.columnImageSize ?? 80),
-                  height: String(section.columnImageSize ?? 80),
+                  width: String(sizeIn(section.columnImageSize, 80, 24, 200)),
+                  height: String(sizeIn(section.columnImageSize, 80, 24, 200)),
                   style: { borderRadius: config.borderRadius, margin: '0 auto 12px auto', display: 'block' }
                 }))
               : null,
@@ -2831,7 +2846,7 @@ function renderTestimonials(section: EmailSection, config: StyleConfig, primaryC
   const cFg      = cardTextColor(config.cardStyle.backgroundColor as string | undefined);
   const cFgMuted = cFg + '99';
   const items    = section.testimonials || [];
-  const avatar   = section.avatarSize ?? 36;
+  const avatar   = sizeIn(section.avatarSize, 36, 20, 80);
   const avatarRadius = section.avatarShape === 'square' ? '0' : '50%';
 
   const headingEl = section.heading
@@ -2960,6 +2975,25 @@ function renderTestimonials(section: EmailSection, config: StyleConfig, primaryC
 
 /** Public site address used for links that must work from an inbox (poll answers). */
 const EMLET_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.emlet.app').replace(/\/+$/, '');
+
+/**
+ * Where emails load block icons from: this deployment on a Vercel preview (so the PNG route is the one being
+ * reviewed), otherwise the public site.
+ */
+function iconBaseUrl(): string {
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return EMLET_SITE_URL;
+}
+
+/** Swaps Iconify SVG icon links for the same icon as a PNG from /api/icon, keeping its colour and size. */
+export function pngIcons(html: string): string {
+  return html.replace(/https:\/\/api\.iconify\.design\/ph\/([a-z0-9-]+)\.svg\?([^"']*)/g, (_m, name: string, query: string) => {
+    const q = new URLSearchParams(query.replace(/&amp;/g, '&'));
+    const size = q.get('width') ?? q.get('height') ?? '64';
+    const color = q.get('color') ?? '#000000';
+    return `${iconBaseUrl()}/api/icon/${name}.png?color=${encodeURIComponent(color)}&amp;size=${encodeURIComponent(size)}`;
+  });
+}
 
 function blockHeading(section: EmailSection, config: StyleConfig, fg: string, si: number, preview: boolean, align: 'left' | 'center' = 'center'): React.ReactElement | null {
   if (!section.heading) return null;
@@ -3589,10 +3623,14 @@ export async function generateEmailHtml(
     contentColor: emailColor ?? undefined,
   });
 
+  // Gmail and Outlook for Windows don't show SVG images, so outside the editor's preview every block icon points
+  // at Emlet's own PNG copy (/api/icon) instead of Iconify's SVG.
+  const finalHtml = preview ? html : pngIcons(html);
+
   // Generate readable React code string (for display/export)
   const reactCode = generateReactCodeString(email, designStyle, brandName, primaryColor);
 
-  return { html, reactCode };
+  return { html: finalHtml, reactCode };
 }
 
 // ─────────────────────────────────────────────
