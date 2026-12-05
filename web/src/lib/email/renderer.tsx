@@ -3275,7 +3275,7 @@ function renderProduct(section: EmailSection, config: StyleConfig, primaryColor:
                     : null
                 )
               : null,
-            React.createElement(Button, {
+            section.productButtons === false ? null : React.createElement(Button, {
               href: p.url || '#',
               className: 'em-btn',
               style: {
@@ -3384,20 +3384,24 @@ function renderTable(section: EmailSection, config: StyleConfig, primaryColor: s
   const cols = rows.reduce((n, r) => Math.max(n, r.length), 0);
   const hasHeader = section.tableHeader !== false && rows.length > 1;
   const line = `1px solid ${fg}1f`;
+  const bold = new Set(section.tableBoldRows ?? []);
   const cell = (value: string, ri: number, ci: number) => {
     const isHead = hasHeader && ri === 0;
+    const strong = isHead || bold.has(ri);
+    const a = section.tableAlign?.[ci];
+    const align = a === 'center' || a === 'right' ? a : 'left';
     return React.createElement(isHead ? 'th' : 'td', {
       key: ci,
-      align: 'left',
+      align,
       style: {
         fontFamily: config.fontFamily,
         fontSize: '14px',
         lineHeight: '1.5',
-        color: isHead ? fg : fg + 'cc',
-        fontWeight: isHead ? '700' : '400',
+        color: strong ? fg : fg + 'cc',
+        fontWeight: strong ? '700' : '400',
         padding: '10px 12px',
         borderBottom: isHead ? `2px solid ${(section.buttonColor || primaryColor)}` : line,
-        textAlign: 'left' as const,
+        textAlign: align,
         verticalAlign: 'top',
       }
     }, value);

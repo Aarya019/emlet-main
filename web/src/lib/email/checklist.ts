@@ -6,6 +6,7 @@
 
 import type { EmailSection, GeneratedEmail } from '@/lib/ai/claude';
 import { contrastRatio } from '@/lib/colors/contrast';
+import { cardTextColor } from '@/lib/email/overrides';
 import { clipLevel, emailHtmlBytes, formatKb } from '@/lib/email/gmail-clip';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail';
@@ -171,6 +172,17 @@ function buildAccessibilityChecks(sections: EmailSection[], colors: ResolvedColo
         if (!img.alt || !img.alt.trim()) missingAlt++;
       }
     }
+    // Product and column photos take their alt text from the product name and the column heading.
+    for (const p of s.products ?? []) {
+      if (!p.imageUrl) continue;
+      totalContentImages++;
+      if (!p.name?.trim()) missingAlt++;
+    }
+    for (const c of s.columns ?? []) {
+      if (!c.imageUrl) continue;
+      totalContentImages++;
+      if (!c.heading?.trim()) missingAlt++;
+    }
   }
   checks.push(
     missingAlt > 0
@@ -179,22 +191,44 @@ function buildAccessibilityChecks(sections: EmailSection[], colors: ResolvedColo
   );
 
   let worst: { ratio: number; label: string } | null = null;
+  const consider = (a: string | undefined, b: string | undefined, label: string) => {
+    if (!a || !b) return;
+    const ratio = contrastRatio(a, b);
+    if (ratio !== null && (worst === null || ratio < worst.ratio)) worst = { ratio, label };
+  };
   for (const s of sections) {
+    const name = s.heading?.trim() || s.type;
+    const styles = s.styles ?? {};
+
+    // Buttons: the label against the button's own colour, not against the block behind it.
+    const buttonCount = (s.type === 'button' || (s.buttonText && s.type !== 'footer') ? 1 : 0)
+      + (s.type === 'product' && s.productButtons !== false ? (s.products?.length ?? 0) : 0)
+      + (s.columns?.filter(c => c.buttonText).length ?? 0);
+    for (let i = 0; i < buttonCount; i++) {
+      const ov = styles[`button#${i}`] ?? styles['button#*'];
+      const bg = ov?.backgroundColor || s.buttonColor || colors.primaryColor;
+      // The button block's text colour is its label; elsewhere the label is picked to read on the button.
+      const label = ov?.color || (s.type === 'button' ? s.textColor : undefined) || (cardTextColor(bg) === '#1a1a1a' ? '#1a1a1a' : '#ffffff');
+      consider(bg, label, `the button in the "${name}" section`);
+    }
+
     if (s.backgroundGradient || s.backgroundImageUrl) continue; // can't measure contrast against a gradient/photo background
     const bg = s.backgroundColor || colors.bodyBg;
-    const fg = s.textColor || colors.bodyColor;
-    const ratio = contrastRatio(bg, fg);
-    if (ratio !== null && (worst === null || ratio < worst.ratio)) {
-      worst = { ratio, label: s.heading?.trim() || s.type };
+    if (s.type !== 'button') consider(bg, s.textColor || colors.bodyColor, `in the "${name}" section`);
+    // Text recoloured on its own (click a heading or paragraph and pick a colour).
+    for (const [id, ov] of Object.entries(styles)) {
+      if (ov?.color && /^(heading|subheading|intro|quote|author|authorTitle|text:\d+)$/.test(id)) consider(bg, ov.color, `in the "${name}" section`);
     }
   }
-  if (worst) {
-    if (worst.ratio < 3) {
-      checks.push({ id: 'contrast', label: 'Text/background contrast', status: 'fail', message: `Lowest contrast is ${worst.ratio.toFixed(1)}:1 (in the "${worst.label}" section) — WCAG AA requires at least 4.5:1 for normal text. Text may be hard to read.` });
-    } else if (worst.ratio < 4.5) {
-      checks.push({ id: 'contrast', label: 'Text/background contrast', status: 'warn', message: `Lowest contrast is ${worst.ratio.toFixed(1)}:1 (in the "${worst.label}" section) — below the WCAG AA 4.5:1 target for normal text, though acceptable for large/bold text.` });
+  // TypeScript can't see the closure above assign it, so name its type again here.
+  const lowest = worst as { ratio: number; label: string } | null;
+  if (lowest) {
+    if (lowest.ratio < 3) {
+      checks.push({ id: 'contrast', label: 'Text/background contrast', status: 'fail', message: `Lowest contrast is ${lowest.ratio.toFixed(1)}:1 (${lowest.label}) — WCAG AA requires at least 4.5:1 for normal text. Text may be hard to read.` });
+    } else if (lowest.ratio < 4.5) {
+      checks.push({ id: 'contrast', label: 'Text/background contrast', status: 'warn', message: `Lowest contrast is ${lowest.ratio.toFixed(1)}:1 (${lowest.label}) — below the WCAG AA 4.5:1 target for normal text, though acceptable for large/bold text.` });
     } else {
-      checks.push({ id: 'contrast', label: 'Text/background contrast', status: 'pass', message: `Lowest contrast ratio found is ${worst.ratio.toFixed(1)}:1 — meets WCAG AA.` });
+      checks.push({ id: 'contrast', label: 'Text/background contrast', status: 'pass', message: `Lowest contrast ratio found is ${lowest.ratio.toFixed(1)}:1 — meets WCAG AA.` });
     }
   } else {
     checks.push({ id: 'contrast', label: 'Text/background contrast', status: 'pass', message: 'No color pairs to check.' });

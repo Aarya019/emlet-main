@@ -190,6 +190,8 @@ export interface EmailSection {
     /** 5–8 word Pexels description of the product photo. */
     keyword?: string;
   }>;
+  /** For product sections: false drops each card's button; the photo still links to the product, so the email keeps one main call to action. */
+  productButtons?: boolean;
   /** For button sections: stretch the button to the full width. */
   buttonFullWidth?: boolean;
   /** For spacer sections: empty space in px (default 32). */
@@ -199,6 +201,10 @@ export interface EmailSection {
   /** For table sections: rows of cells; the first row is a header row unless tableHeader is false. */
   tableRows?: string[][];
   tableHeader?: boolean;
+  /** For table sections: alignment of each column, by column index (default left). Numbers and prices read best right-aligned. */
+  tableAlign?: Array<'left' | 'center' | 'right'>;
+  /** For table sections: indexes of rows drawn bold, e.g. a Total row. */
+  tableBoldRows?: number[];
   /** For poll sections: the answers (the question is the heading). pollId/pollEmailId are set by the editor. */
   pollOptions?: string[];
   pollId?: string;
