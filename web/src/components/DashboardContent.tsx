@@ -1088,7 +1088,12 @@ export default function DashboardContent() {
                   onPointerEnter={() => setPromptHovered(true)}
                   onPointerLeave={() => setPromptHovered(false)}
                 >
-                  <div className="relative rounded-xl sm:rounded-2xl border border-white/10 bg-black/80 p-1 sm:p-1.5 shadow-2xl backdrop-blur-sm transition-[border-color,box-shadow] group-hover:border-primary-bright/50 group-focus-within:border-primary-bright/60 group-focus-within:ring-4 group-focus-within:ring-primary-bright/15">
+                  {/* Soft orange glow behind the prompt box; it warms up a little on hover and while typing */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-8 -inset-y-1 sm:inset-x-4 sm:-inset-y-3 rounded-[2rem] bg-primary-bright/20 blur-2xl opacity-70 transition-opacity duration-300 group-hover:opacity-90 group-focus-within:opacity-100"
+                  />
+                  <div className="relative rounded-xl sm:rounded-2xl border border-white/10 bg-surface p-1 sm:p-1.5 shadow-lg shadow-primary-bright/10 transition-[border-color,box-shadow] duration-200 group-hover:border-primary-bright/30 group-focus-within:border-primary-bright/50 group-focus-within:shadow-xl group-focus-within:shadow-primary-bright/15">
                     {/* Example prompts that type themselves out while the box is empty and idle */}
                     <TypingPlaceholder
                       paused={promptHovered || promptFocused}
@@ -1107,7 +1112,7 @@ export default function DashboardContent() {
                           if (!generating && emailInput.trim()) handleGenerateEmail();
                         }
                       }}
-                      className="w-full resize-none rounded-lg sm:rounded-xl border-0 bg-black/60 px-4 py-3 sm:px-5 sm:py-4 text-sm sm:text-base text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:text-white min-h-[140px] sm:min-h-[160px]"
+                      className="w-full resize-none rounded-lg sm:rounded-xl border-0 bg-black/70 px-4 py-3 sm:px-5 sm:py-4 text-sm sm:text-base text-white placeholder-white/40 shadow-none outline-none ring-0 transition-colors duration-200 focus:bg-black/40 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 min-h-[140px] sm:min-h-[160px]"
                     />
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-3 py-2.5 sm:px-4 sm:py-3.5">
                       <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-white/60 justify-center sm:justify-start flex-wrap">
