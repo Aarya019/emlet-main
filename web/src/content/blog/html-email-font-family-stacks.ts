@@ -6,8 +6,9 @@ export const meta: BlogPostMeta = {
   title: 'The Right Font-Family Stack for HTML Email (and Why the Order Matters)',
   description:
     "Copy-paste font-family stacks for HTML email, plus the actual mechanism that decides which font in your stack shows up in a given recipient's inbox and which ones never get a chance.",
-  seoTitle: 'Font-Family Stacks for HTML Email',
-  seoDescription: 'Copy-paste font-family stacks for HTML email, and how email clients decide which font in your stack actually shows up in the inbox.',
+  seoTitle: 'Email Font-Family Stacks: 5 Copy-Paste CSS Stacks',
+  seoDescription:
+    'Copy 5 font-family stacks for HTML email (sans, serif, friendly, system, mono), learn why the order matters, and the naming slip that breaks a stack.',
   date: '2026-09-09',
   readTime: '6 min read',
   category: 'Design',
@@ -21,6 +22,30 @@ export const cta = {
 };
 
 export const body: ContentBlock[] = [
+  {
+    type: 'p',
+    text: "For most emails, use font-family: Arial, Helvetica, sans-serif. For a serif look, use Georgia, 'Times New Roman', Times, serif. Each inbox shows the first font in the list that the reader's device has, so put any custom font first, then web-safe fonts, and always end with a generic family like sans-serif or serif. Leave that off and Outlook can fall back to Times New Roman.",
+  },
+  {
+    type: 'code',
+    label: 'CSS',
+    code: [
+      '/* Sans: the safest choice */',
+      'font-family: Arial, Helvetica, sans-serif;',
+      '',
+      '/* Serif */',
+      "font-family: Georgia, 'Times New Roman', Times, serif;",
+      '',
+      '/* Friendly */',
+      "font-family: 'Trebuchet MS', Verdana, Arial, sans-serif;",
+      '',
+      '/* System */',
+      "font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;",
+      '',
+      '/* Mono */',
+      "font-family: 'Courier New', Courier, monospace;",
+    ].join('\n'),
+  },
   {
     type: 'p',
     text: "Most email templates start with font-family: Arial, Helvetica, sans-serif, and nobody on the team could tell you why those three names, in that order, over any other combination. The order isn't decoration. It's a fallback sequence, and getting it wrong is exactly why some emails render in Times New Roman for no reason anyone can immediately explain.",

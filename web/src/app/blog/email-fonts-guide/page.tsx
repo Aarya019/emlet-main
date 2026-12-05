@@ -11,7 +11,7 @@ import { Card } from '@/components/ui/card';
 const post = BLOG_POSTS.find((p) => p.slug === 'email-fonts-guide')!;
 
 export const metadata: Metadata = {
-  title: 'The Ultimate Guide to Email Fonts | Emlet Blog',
+  title: 'Email Fonts: Safe Fonts, Custom Fonts and Sizes That Work',
   description: post.seoDescription ?? post.description,
   alternates: { canonical: 'https://www.emlet.app/blog/email-fonts-guide' },
   openGraph: {
@@ -214,6 +214,13 @@ export default function EmailFontsGuide() {
           </div>
 
           {/* Intro */}
+          <P>
+            The safest fonts for email are the ones already installed on every device: Arial, Helvetica, Georgia,
+            Verdana and Trebuchet MS look the same in Gmail, Outlook and Apple Mail. Custom and Google Fonts load
+            mostly in Apple Mail on iPhone and Mac; Gmail and Outlook on Windows show your fallback font instead. So
+            end every font-family with a web-safe stack, and use 16px body text with a line-height of 1.5 and
+            headings of 22 to 28px.
+          </P>
           <P>
             Typography is one of the most powerful tools in an email designer&apos;s kit.
             The right font makes copy feel trustworthy, premium, or playful, and{' '}

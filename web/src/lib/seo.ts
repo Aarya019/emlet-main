@@ -21,9 +21,11 @@ export function absoluteUrl(url: string): string {
 
 /**
  * The <title> tag for a page whose headline is too long for search results (Google cuts titles at about 60 characters).
- * With a short `seoTitle`, the tag is "<seoTitle> | Emlet"; without one it falls back to the headline and the given suffix.
+ * With a `seoTitle` under 52 characters, the tag is "<seoTitle> | Emlet"; a longer one is used as it is, because the
+ * suffix would push it past 60 and get it cut. Without one it falls back to the headline and the given suffix.
  * The headline itself stays as the on-page heading and the share title.
  */
 export function titleTag(headline: string, seoTitle: string | undefined, fallbackSuffix = ' | Emlet'): string {
-  return seoTitle ? `${seoTitle} | Emlet` : `${headline}${fallbackSuffix}`;
+  if (!seoTitle) return `${headline}${fallbackSuffix}`;
+  return seoTitle.length < 52 ? `${seoTitle} | Emlet` : seoTitle;
 }

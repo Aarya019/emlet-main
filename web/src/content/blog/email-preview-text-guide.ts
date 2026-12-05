@@ -6,6 +6,9 @@ export const meta: BlogPostMeta = {
   title: 'Email Preview Text: Character Limits and How to Set It',
   description:
     "How many characters of preview text Gmail, Apple Mail, Outlook and Yahoo show, where the text comes from, and the hidden-preheader fix.",
+  seoTitle: 'Email Preview Text Length: Characters Shown by Each Inbox',
+  seoDescription:
+    'Put the key words in the first 40 to 50 characters. Gmail desktop shows up to 119, iPhone 90, Outlook 35 to 55. Full chart plus the hidden-preheader fix.',
   date: '2026-09-09',
   readTime: '6 min read',
   category: 'Copywriting',
@@ -16,6 +19,10 @@ export const meta: BlogPostMeta = {
 export const cta = false as const;
 
 export const body: ContentBlock[] = [
+  {
+    type: 'p',
+    text: "Keep the important part of your preview text in the first 40 to 50 characters, because that much shows in almost every inbox. After that it depends on the inbox: Gmail on desktop shows 90 to 119 characters, Apple Mail shows up to 90 on iPhone and 140 on Mac, and Outlook on desktop shows only 35 to 55. If you don't set preview text at all, the inbox grabs the first visible text in your email, which is often a \"View in browser\" link.",
+  },
   {
     type: 'p',
     text: "Open an inbox and look at what's actually sitting next to a subject line: a second line of gray text, the preview text, sometimes called the preheader. Most senders never touch it on purpose, which means most inboxes are currently showing something like \"View this email in your browser\" or a stray line of a logo's alt text, right there in the one moment a recipient decides whether to open the email at all.",

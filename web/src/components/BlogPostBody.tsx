@@ -88,6 +88,18 @@ export default function BlogPostBody({ blocks }: { blocks: ContentBlock[] }) {
                 )}
               </blockquote>
             );
+          case 'code':
+            // Same box as the CodeBlock in the hand-written fonts guide.
+            return (
+              <div key={i} className="not-prose overflow-hidden rounded-xl border shadow-sm">
+                {block.label && (
+                  <div className="bg-muted border-b px-4 py-2 font-mono text-xs text-muted-foreground">{block.label}</div>
+                )}
+                <pre className="bg-surface overflow-x-auto whitespace-pre px-5 py-4 font-mono text-sm leading-relaxed text-white/75">
+                  {block.code}
+                </pre>
+              </div>
+            );
           case 'table':
             return (
               <figure key={i}>
