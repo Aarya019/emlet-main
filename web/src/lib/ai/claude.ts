@@ -4,7 +4,6 @@ import { buildEmailPalette } from '@/lib/colors/palette';
 import { applyLayout, detectBusinessType, layoutPrompt, type BusinessType } from './email-layouts';
 import { styleConfigs } from '@/lib/email/renderer';
 import { tidyCopy, findAiPhrases, applyRewrites, type TidyContext } from './humanize';
-import { storeMediaPrompt, resolveStorePhotos, type StoreMedia } from './store-photos';
 
 // Shared Anthropic client — reused by analyze-brand/route.ts too.
 // Resolves ANTHROPIC_API_KEY from the environment automatically.
@@ -67,6 +66,8 @@ export interface FrameOverride extends BorderOverride {
   accentBarWidth?: number;
   /** Background color of the page behind the email (default: the brand's background color / style default). */
   pageColor?: string;
+  /** Background color of the email itself, the content area (default: each block's own colour). */
+  emailColor?: string;
   /** Email width in px (default 600). */
   width?: number;
 }
@@ -142,8 +143,6 @@ export interface EmailSection {
     keyword?: string;
     /** Where clicking this image goes. */
     linkUrl?: string;
-    /** Generation only: id of a real store photo to use instead of a stock photo. */
-    photo?: string;
   }>;
   // For stats sections
   stats?: Array<{
@@ -184,8 +183,6 @@ export interface EmailSection {
     buttonText?: string;
     /** 5–8 word Pexels description of the product photo. */
     keyword?: string;
-    /** Generation only: id of a real store photo (e.g. "P2") to use instead of a stock photo. Resolved and removed before saving. */
-    photo?: string;
   }>;
   /** For button sections: stretch the button to the full width. */
   buttonFullWidth?: boolean;
@@ -257,8 +254,6 @@ export interface EmailSection {
    * width of the email with the text under it.
    */
   heroLayout?: 'photo-first' | 'text-first' | 'photo-bleed';
-  /** Generation only: id of a real store photo (e.g. "P2", "S1") to use instead of a stock photo. Resolved and removed before saving. */
-  photo?: string;
   /** Padding above/below the block in px. */
   spacing?: { top?: number; bottom?: number };
   /** Where the hero's inline image / the image-text image links to. */
@@ -429,11 +424,9 @@ export async function generateEmailContent(
   prompt: string,
   brandProfile: BrandProfile | null,
   designStyle: string = 'minimalist',
-  /** The brand's own products and photos, read from its website (empty when it has none we can read). */
-  storeMedia: StoreMedia | null = null,
 ): Promise<GeneratedEmail> {
   const businessType = detectBusinessType(brandProfile, prompt);
-  const systemPrompt = buildSystemPrompt(brandProfile, designStyle, businessType, storeMedia);
+  const systemPrompt = buildSystemPrompt(brandProfile, designStyle, businessType);
   const userPrompt = `Generate an email for the following request:
 
 ${prompt}
@@ -443,7 +436,7 @@ Remember to:
 - Pick one layout from the LAYOUT list, set "layout" to its id, and output exactly its blocks
 - Use only facts, prices, dates, quotes and numbers that the request or the brand gives; never invent them
 - Write it the way someone who works there would: plain, specific, sentence case, none of the banned words
-- Set "composition" and, where the brand's own photos are listed, use their ids
+- Set "composition"
 - No emoji, no em dashes
 - Return ONLY valid JSON matching the schema — no markdown, no code fences, no explanation`;
   const palette = buildEmailPalette(
@@ -459,8 +452,7 @@ Remember to:
     dark: darkStyle,
   };
   const finish = async (email: GeneratedEmail) => {
-    resolveStorePhotos(email, storeMedia);
-    const tidy = { request: prompt, brandName: brandProfile?.brand_name, productNames: storeMedia?.products.map((p) => p.name) };
+    const tidy = { request: prompt, brandName: brandProfile?.brand_name };
     tidyCopy(email, tidy);
     await rewriteStockPhrases(email, brandProfile, tidy);
     return applyLayout(email, businessType, palette, page);
@@ -497,7 +489,7 @@ Remember to:
 /**
  * Build system prompt with brand context and design style
  */
-function buildSystemPrompt(brandProfile: BrandProfile | null, designStyle: string, businessType: BusinessType, storeMedia: StoreMedia | null = null): Anthropic.TextBlockParam[] {
+function buildSystemPrompt(brandProfile: BrandProfile | null, designStyle: string, businessType: BusinessType): Anthropic.TextBlockParam[] {
   const currentYear = new Date().getFullYear();
   const palette = buildEmailPalette(
     brandProfile?.primary_color ?? '#5c5cf0',
@@ -686,10 +678,9 @@ Valid Phosphor icon names are lowercase kebab-case, e.g.: rocket, check-circle, 
 Full icon set: https://phosphoricons.com (use the base name without weight suffix, lowercase kebab-case)
 
 PHOTOS (non-negotiable):
-1. The brand's own photos come first. When the STORE PRODUCTS / STORE PHOTOS lists appear below, use them: set "photo" to an id from those lists on the hero, on image-text, on each image-block or gallery image and on each product. A real photo of the actual product always beats a stock photo. Don't write a keyword where you used a photo id.
-2. Only where no store photo fits, write a stock photo keyword: 2 to 5 concrete words naming what is in the photo, the way a photographer would tag it: "glazed ceramic mugs", "barista pouring latte", "dog eating treat", "woman applying face serum", "linen shirt on hanger". Name the actual thing the brand sells or serves. No mood or style words (no "golden hour", "cinematic", "aesthetic", "vibrant", "cozy", "minimal", "moody", "soft light"). No people at laptops or in offices unless the business is an office.
-3. At least two photos in the email; a hero photo plus product cards, or a gallery, is enough.
-4. backgroundImageKeyword, when allowed, names a wide real place: "cafe interior with plants", "bakery counter".
+1. Every photo is a stock photo found by keyword. Write the keyword as 2 to 6 concrete words naming what is in the photo, the way a photographer would tag it. Shoot it the way brand emails do: the product itself, close, on a real surface, or in someone's hands while it is used. People only when they are using the product, never posing for the camera. Good: "glazed ceramic mugs on wooden table", "hands pouring latte", "dog treats in ceramic bowl", "face serum dropper close-up", "linen shirt on hanger". Name the actual thing the brand sells or serves. No mood or style words (no "golden hour", "cinematic", "aesthetic", "vibrant", "cozy", "minimal", "moody", "soft light"). No smiling models, offices, laptops or objects on a white background unless the brand sells exactly that.
+2. At least two photos in the email; a hero photo plus product cards, or a gallery, is enough.
+3. backgroundImageKeyword, when allowed, names a wide real place: "cafe interior with plants", "bakery counter".
 
 FONT VARIANT — pick the pairing that best fits the email topic and brand personality. Output a "fontVariant" number (0–3) in the root JSON object.
 Available variants for ${designStyle}:
@@ -908,7 +899,7 @@ SECTION TYPES:
 - code-block: Syntax-highlighted code snippet. Use 'text' for the raw code, 'language' for the language (e.g. 'javascript', 'typescript', 'python', 'bash', 'json', 'html', 'sql'), 'heading' for an optional label above the block, and 'subheading' for an optional caption/explanation below.
 - cta: Closing call-to-action with heading + one line + button. It is the email's one brand-colour band (see COLOURS below).
 - footer: Footer with company details and unsubscribe notice. Put the sender's postal address in 'address' when the brand gives one.
-- product: Product cards for shops, and menu items for cafés. 'products' is 1–6 items, each { name, price, oldPrice (optional, shown struck through), description (optional, one short line), url (the product page, else the brand's website_url), buttonText (default "Shop now"), photo (an id from STORE PRODUCTS when it is that product) or keyword (2-5 words naming the product, for a stock photo) }. Optional 'heading' above. Use it for sales, new arrivals and restocks.
+- product: Product cards for shops, and menu items for cafés. 'products' is 1–6 items, each { name, price, oldPrice (optional, shown struck through), description (optional, one short line), url (the product page, else the brand's website_url), buttonText (default "Shop now"), keyword (2-5 words naming the product, for a stock photo) }. Optional 'heading' above. Use it for sales, new arrivals and restocks.
 - button: A single centered button on its own (buttonText + buttonUrl). Use between content blocks when a second click target helps; set 'align' to left/center/right if needed.
 - video: A clickable video thumbnail. Set 'videoUrl' only when the brand or prompt gives a real video link; otherwise do not use this block. Optional 'heading', 'text', and 'buttonText' (default "Watch the video").
 - table: A simple table, e.g. opening hours, sizes or a schedule. 'tableRows' is an array of rows (arrays of short strings); the first row is the header. Optional 'heading'.
@@ -937,7 +928,7 @@ RULES:
    - Match the brand_voice tone in all written content
 6. Subject lines follow rule 10 of HOW PEOPLE AT REAL BRANDS WRITE: what is inside, calm and specific, 25-45 characters.
 7. Make CTAs clear and action-oriented
-8. For sections that need photos (hero, image-text, gallery, image-block, product), set "photo" to a store photo id when one fits, else an "imageKeyword" (or "keyword" per gallery/image-block image or product) of 2-5 concrete words, as in the PHOTOS rules above. Do NOT output imageUrl for non-logo images — the system will fetch real photos from Pexels using the keyword.
+8. For sections that need photos (hero, image-text, gallery, image-block, product), set an "imageKeyword" (or "keyword" per gallery/image-block image or product) of 2-5 concrete words, as in the PHOTOS rules above. Do NOT output imageUrl for non-logo images — the system will fetch real photos from Pexels using the keyword.
 9. Return ONLY the JSON object, no markdown formatting
 10. Adapt all content and structure to match the design style given in the CONTEXT FOR THIS EMAIL section below, perfectly
 11. CRITICAL: ALL string values in the JSON must be PLAIN TEXT ONLY. Never use HTML tags, <span>, <b>, <i>, CSS styles, or any markup inside JSON string fields. The renderer will handle all styling — your job is content only.
@@ -957,8 +948,6 @@ COLOR PALETTE — the only hex values you may use for backgroundColor, textColor
 - ON_DARK        (text on a photo background):             "${palette.onDark}"
 
 ${layoutPrompt(businessType)}
-
-${storeMediaPrompt(storeMedia)}
 
 COLOURS (non-negotiable) — one or two colours, like a well-made small-shop email:
 1. Every block sits on the page colour: do NOT set backgroundColor, textColor or buttonColor on any block, except the two cases below.

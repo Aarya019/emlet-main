@@ -9,7 +9,6 @@ import { generateEmailHtml, styleStartFonts } from '@/lib/email/renderer';
 import { brandFontPairing } from '@/lib/brand-fonts';
 import { batchFetchPexelsImages, styleImageConfig } from '@/lib/images/pexels';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
-import { readStoreMedia } from '@/lib/brand/site-scrape';
 
 // Vercel max function duration (Pro plan allows up to 300s; target well under that)
 export const maxDuration = 60;
@@ -72,11 +71,6 @@ export async function POST(request: NextRequest) {
         ? await getDefaultBrandProfile(user.id)
         : null;
 
-    // The brand's own products and photos, read while the record is created (at most 6s, never fails the email).
-    const storeMediaPromise = brandProfile?.website_url
-      ? readStoreMedia(brandProfile.website_url, 6000).catch(() => null)
-      : Promise.resolve(null);
-
     // Create initial generation record with 'generating' status
     const initialGeneration = await createEmailGeneration({
       user_id: user.id,
@@ -103,13 +97,10 @@ export async function POST(request: NextRequest) {
 
     try {
       // Generate email content with Claude
-      const storeMedia = await storeMediaPromise;
-      if (storeMedia) console.log(`Store media: ${storeMedia.products.length} products, ${storeMedia.photos.length} photos`);
       const emailContent = await generateEmailContent(
         prompt.trim(),
         brandProfile,
         designStyle,
-        storeMedia,
       );
 
       // Strip any HTML tags Claude may have injected into plain text fields

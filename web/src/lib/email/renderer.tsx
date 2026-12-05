@@ -590,7 +590,7 @@ function frameStyle(config: StyleConfig, primaryColor: string, frame?: FrameOver
   const style: Record<string, unknown> = {
     maxWidth: `${frame?.width ?? 600}px`,
     margin: '0 auto',
-    backgroundColor: config.bodyBg,
+    backgroundColor: frame?.emailColor && /^#[0-9a-f]{6}$/i.test(frame.emailColor) ? frame.emailColor : config.bodyBg,
     border: config.containerBorder,
     borderRadius: config.borderRadius,
     overflow: 'hidden',
@@ -3270,10 +3270,27 @@ export async function generateEmailHtml(
   const websiteUrl      = brandProfile?.website_url      || null;
   const brandName       = brandProfile?.brand_name       || 'Company';
 
+  // ── Email background ──────────────────────────────────────────────────
+  // Blocks carry their own background, usually the page colour the generator gave them. When the user sets an
+  // email background, every block still on that default colour follows it (a block they coloured keeps its
+  // colour), and on a dark background the text turns light so it stays readable.
+  const emailColor = email.frame?.emailColor && /^#[0-9a-f]{6}$/i.test(email.frame.emailColor) ? email.frame.emailColor : null;
+  const baseColors = new Set([config.bodyBg, backgroundColor, '#ffffff'].filter((c): c is string => !!c).map(c => c.toLowerCase()));
+  const lightText = emailColor && (contrastRatio(config.bodyColor, emailColor) ?? 21) < 4.5 ? '#f5f5f5' : null;
+  const onEmailColor = (sec: EmailSection) => {
+    if (!emailColor) return;
+    const bg = sec.backgroundColor?.toLowerCase();
+    const isDefault = bg ? baseColors.has(bg) : sec.type !== 'hero' && sec.type !== 'cta';
+    if (!isDefault) return;
+    sec.backgroundColor = emailColor;
+    if (lightText && (!sec.textColor || (contrastRatio(sec.textColor, emailColor) ?? 21) < 4.5)) sec.textColor = lightText;
+  };
+
   // ── Force-inject brand data into sections ────────────────────────────
   // This guarantees brand assets are present regardless of what the AI returned.
   const processedSections: EmailSection[] = email.sections.map(s => {
     const sec = { ...s };
+    onEmailColor(sec);
 
     // Header: inject brand logo only if the section doesn't already have one set
     if (sec.type === 'header') {
@@ -3382,6 +3399,7 @@ export async function generateEmailHtml(
     width: email.frame?.width ?? 600,
     bodyFont: config.fontFamily,
     headingFont: config.headingFontFamily,
+    contentColor: emailColor ?? undefined,
   });
 
   // Generate readable React code string (for display/export)
