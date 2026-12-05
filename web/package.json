@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "templates:previews": "tsx --tsconfig tsconfig.json scripts/render-template-previews.ts",
-    "emails:check": "tsx --tsconfig tsconfig.json scripts/check-emails.ts"
+    "emails:check": "tsx --tsconfig tsconfig.json scripts/check-emails.ts",
+    "brand:check": "tsx scripts/check-brand-colors.ts"
   },
   "browserslist": [
     "> 0.5%",

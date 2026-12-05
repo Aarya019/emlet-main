@@ -1,0 +1,3 @@
+{"name":"Hand-built site with rgb() colours only, teal brand, plum accent","expect":{"primary":"#14808a","secondary":"#6d2e5a"},
+"html":"<html></html>",
+"css":"header{background:rgb(20,128,138)}button,.btn{background-color:rgb(20, 128, 138);color:#fff}.btn-secondary{background:rgb(109,46,90)}.feature h3{color:rgb(109,46,90)}.highlight{color:rgb(109,46,90)}.promo{background:rgb(109,46,90)}a{color:rgb(20,128,138)}body{color:rgb(34,34,34)}"}

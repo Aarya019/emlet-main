@@ -31,6 +31,7 @@ import { BrandKitArt, EmailStackArt } from '@/components/dashboard/EmptyArt';
 import { PlusIcon, SearchIcon, SparklesIcon } from '@/components/ui/icons';
 import { FONT_REGISTRY, fontFamilyCSS } from '@/lib/email/renderer';
 import { useEspConnections } from '@/components/esp/useEspConnections';
+import { INDUSTRY_GROUPS, INDUSTRY_VALUES } from '@/lib/brand/industries';
 
 /** Mirrors each design style's signature look (from renderer.tsx styleConfigs) for the picker swatches. */
 const STYLE_SWATCHES: Record<DesignStyle, { style: React.CSSProperties; dot?: string }> = {
@@ -460,8 +461,9 @@ export default function DashboardContent() {
           industry: data.industry || brandForm.industry,
           brand_voice: data.brandVoice || brandForm.brand_voice,
           primary_color: data.primaryColor || brandForm.primary_color,
+          // The site's own colours replace whatever the form held (the defaults, or another brand's).
           secondary_color: data.secondaryColor || brandForm.secondary_color,
-          background_color: brandForm.background_color,
+          background_color: data.backgroundColor || '#ffffff',
           brand_description: data.brandDescription || brandForm.brand_description,
           logo_url: data.logoUrl || brandForm.logo_url
         });
@@ -1792,40 +1794,15 @@ export default function DashboardContent() {
                       
                     >
                       <option value="">Select industry</option>
-                      <optgroup label="Tech">
-                        <option value="Technology">Technology</option>
-                        <option value="SaaS">SaaS &amp; Software</option>
-                        <option value="AI">AI &amp; Machine Learning</option>
-                        <option value="Gaming">Gaming</option>
-                        <option value="Cybersecurity">Cybersecurity</option>
-                      </optgroup>
-                      <optgroup label="Commerce">
-                        <option value="E-commerce">E-commerce</option>
-                        <option value="Retail">Retail</option>
-                        <option value="Fashion">Fashion &amp; Apparel</option>
-                        <option value="Food &amp; Beverage">Food &amp; Beverage</option>
-                        <option value="Real Estate">Real Estate</option>
-                      </optgroup>
-                      <optgroup label="Services">
-                        <option value="Finance">Finance &amp; Banking</option>
-                        <option value="Insurance">Insurance</option>
-                        <option value="Legal">Legal</option>
-                        <option value="Consulting">Consulting</option>
-                        <option value="Marketing">Marketing &amp; Advertising</option>
-                      </optgroup>
-                      <optgroup label="People">
-                        <option value="Healthcare">Healthcare</option>
-                        <option value="Education">Education</option>
-                        <option value="Non-profit">Non-profit</option>
-                        <option value="Government">Government</option>
-                      </optgroup>
-                      <optgroup label="Creative">
-                        <option value="Media">Media &amp; Publishing</option>
-                        <option value="Entertainment">Entertainment</option>
-                        <option value="Travel">Travel &amp; Hospitality</option>
-                        <option value="Sports">Sports &amp; Fitness</option>
-                        <option value="Beauty">Beauty &amp; Wellness</option>
-                      </optgroup>
+                      {/* A brand saved before the list existed keeps its own wording. */}
+                      {brandForm.industry && !INDUSTRY_VALUES.includes(brandForm.industry) && (
+                        <option value={brandForm.industry}>{brandForm.industry}</option>
+                      )}
+                      {INDUSTRY_GROUPS.map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                          {group.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </optgroup>
+                      ))}
                       <option value="Other">Other</option>
                     </NativeSelect>
                   </div>
