@@ -5,6 +5,7 @@ import { getEmailGeneration, getBrandProfile, updateEmailGeneration, getOrCreate
 import { generateEmailHtml } from '@/lib/email/renderer';
 import { batchFetchPexelsImages, styleImageConfig } from '@/lib/images/pexels';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
+import { keepLockedLayout } from '@/lib/email/locked';
 import type { GeneratedEmail, EmailSection } from '@/lib/ai/claude';
 
 export const maxDuration = 120;
@@ -88,8 +89,12 @@ export async function POST(request: NextRequest) {
     };
 
     // Call Claude — full edit, anything can change
+    // A locked layout: tell the model, and put any layout change it makes back afterwards.
+    const lockNote = emailContent.locked
+      ? '\n\n(This email\'s layout is locked. Change only wording, links, photos and colours. Keep every block, its order, its type, its layout and its spacing as they are.)'
+      : '';
     const { email: aiResult, summary } = await editEmailWithInstruction(
-      instruction.trim(),
+      instruction.trim() + lockNote,
       forModel,
       brandProfile,
       effectiveDesignStyle,
@@ -189,7 +194,7 @@ export async function POST(request: NextRequest) {
       if (!s.pollId && pollIds[i]) { s.pollId = pollIds[i].pollId; s.pollEmailId = pollIds[i].pollEmailId; }
     });
 
-    const finalEmail: GeneratedEmail = {
+    const builtEmail: GeneratedEmail = {
       // Start from the email as it was so fields the edit doesn't return (the chosen fonts) aren't lost.
       ...emailContent,
       fontPairing: aiResult.fontPairing ?? emailContent.fontPairing,
@@ -200,6 +205,9 @@ export async function POST(request: NextRequest) {
       frame: aiResult.frame ?? emailContent.frame,
       sections: finalSections,
     };
+    const finalEmail: GeneratedEmail = emailContent.locked
+      ? keepLockedLayout(emailContent, { ...builtEmail, locked: true })
+      : builtEmail;
 
     // Re-render HTML
     const { html: htmlCode, reactCode } = await generateEmailHtml(

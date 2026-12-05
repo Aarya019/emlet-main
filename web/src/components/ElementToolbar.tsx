@@ -28,6 +28,8 @@ interface ElementToolbarProps {
   onToggleAll: (on: boolean) => void;
   onReset: () => void;
   onClose: () => void;
+  /** Locked layout: only colours and bold/italic/underline can change, not size, position or borders. */
+  locked?: boolean;
 }
 
 const inputCls =
@@ -100,6 +102,7 @@ export default function ElementToolbar({
   onToggleAll,
   onReset,
   onClose,
+  locked = false,
 }: ElementToolbarProps) {
   const isText = kind === 'heading' || kind === 'text' || kind === 'link';
   const isButton = kind === 'button';
@@ -111,7 +114,7 @@ export default function ElementToolbar({
   const italic = style?.italic ?? computed?.italic ?? false;
   const underline = style?.underline ?? computed?.underline ?? false;
   const align = style?.align ?? (computed?.align === 'center' || computed?.align === 'right' ? computed.align : 'left');
-  const showBorder = isButton || isBox || isImage;
+  const showBorder = !locked && (isButton || isBox || isImage);
 
   return (
     <div className="rounded-lg border border-primary-bright/30 bg-primary-bright/[0.03] p-3">
@@ -143,7 +146,7 @@ export default function ElementToolbar({
         {isText && (
           <>
             <ColorInput label="Text color" value={style?.color} fallback={computed?.color} onChange={color => onChange({ color })} />
-            <div>
+            {!locked && <div>
               <label className={labelCls}>Size (px)</label>
               <input
                 type="number"
@@ -154,7 +157,7 @@ export default function ElementToolbar({
                 onChange={e => onChange({ fontSize: e.target.value === '' ? undefined : Math.min(96, Math.max(8, Number(e.target.value))) })}
                 className={`${inputCls} w-16`}
               />
-            </div>
+            </div>}
             <div>
               <label className={labelCls}>Style</label>
               <div className="flex gap-1">
@@ -163,7 +166,7 @@ export default function ElementToolbar({
                 <ToggleButton active={underline} title="Underline" onClick={() => onChange({ underline: !underline })}><u>U</u></ToggleButton>
               </div>
             </div>
-            {kind !== 'link' && (
+            {kind !== 'link' && !locked && (
               <div>
                 <label className={labelCls}>Align</label>
                 <div className="flex gap-1">
@@ -182,7 +185,7 @@ export default function ElementToolbar({
           <>
             <ColorInput label="Button color" value={style?.backgroundColor} fallback={computed?.backgroundColor} onChange={backgroundColor => onChange({ backgroundColor })} />
             <ColorInput label="Label color" value={style?.color} fallback={computed?.color} onChange={color => onChange({ color })} />
-            <div>
+            {!locked && <div>
               <label className={labelCls}>Size (px)</label>
               <input
                 type="number"
@@ -193,12 +196,12 @@ export default function ElementToolbar({
                 onChange={e => onChange({ fontSize: e.target.value === '' ? undefined : Math.min(48, Math.max(8, Number(e.target.value))) })}
                 className={`${inputCls} w-16`}
               />
-            </div>
+            </div>}
             <div>
               <label className={labelCls}>Style</label>
               <ToggleButton active={bold} title="Bold" onClick={() => onChange({ bold: !bold })}><b>B</b></ToggleButton>
             </div>
-            <div>
+            {!locked && <div>
               <label className={labelCls}>Position</label>
               <div className="flex gap-1">
                 {(['left', 'center', 'right'] as const).map(a => (
@@ -210,7 +213,7 @@ export default function ElementToolbar({
                   ▭
                 </ToggleButton>
               </div>
-            </div>
+            </div>}
           </>
         )}
 

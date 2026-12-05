@@ -5,6 +5,7 @@ import { getEmailGeneration, getBrandProfile, updateEmailGeneration, getOrCreate
 import { generateEmailHtml } from '@/lib/email/renderer';
 import { batchFetchPexelsImages, styleImageConfig } from '@/lib/images/pexels';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
+import { keepLockedLayout } from '@/lib/email/locked';
 import type { GeneratedEmail, EmailSection } from '@/lib/ai/claude';
 
 export const maxDuration = 60;
@@ -136,7 +137,9 @@ export async function POST(request: NextRequest) {
     const updatedSections = emailContent.sections.map((s, i) =>
       i === sectionIndex ? updatedSection : s
     );
-    const updatedEmailContent: GeneratedEmail = { ...emailContent, sections: updatedSections };
+    const rewritten: GeneratedEmail = { ...emailContent, sections: updatedSections };
+    // A locked layout keeps its lists the same length (no features or plans added or dropped).
+    const updatedEmailContent: GeneratedEmail = emailContent.locked ? keepLockedLayout(emailContent, rewritten) : rewritten;
 
     // Re-render HTML
     const { html: htmlCode, reactCode } = await generateEmailHtml(

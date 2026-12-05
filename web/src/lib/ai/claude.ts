@@ -314,6 +314,11 @@ export interface GeneratedEmail {
   fontPairing?: { heading: string; body: string };
   /** Overrides for the outer email frame (border, radius, shadow, top accent bar). Undefined = design style defaults. */
   frame?: FrameOverride;
+  /**
+   * Locked layout: blocks, their order, spacing, sizes, layouts, fonts and borders stay as they are; only
+   * text, links, photos and colours can change (see lib/email/locked.ts). Set in the editor; anyone can unlock.
+   */
+  locked?: boolean;
   sections: EmailSection[];
 }
 
