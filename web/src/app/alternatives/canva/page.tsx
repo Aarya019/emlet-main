@@ -59,6 +59,9 @@ export default function CanvaAlternativePage() {
 
       <div className="space-y-6 text-white/70 leading-relaxed text-[17px]">
         <p>
+          Straight answer first: use Canva for social graphics and flyers, and use Emlet for the email itself. Canva exports a flat image, so inboxes that block images show a blank box, screen readers can’t read it, and spam filters distrust image-only emails. Emlet generates real HTML email from a description, with your brand colours and logo applied.
+        </p>
+        <p>
           Canva is genuinely great software. It's just not built for what a lot of people end up using it for: designing an email, exporting it as an image, and sending that image as the entire email. That workflow works right up until you check what actually happens on the other end, and by then it's already gone out to your whole list. Emlet was built for exactly this case, real, structured email HTML, generated from a description, with your brand already applied.
         </p>
 

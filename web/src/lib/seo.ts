@@ -6,8 +6,12 @@ import { SITE_URL } from '@/lib/content/templates';
  * must list an image itself, or a link shared on LinkedIn or X shows no preview picture.
  */
 export const DEFAULT_OG_IMAGE = {
-  url: `${SITE_URL}/og-image.png`,
-  alt: 'Emlet - Generate Beautiful, On-Brand Emails in Seconds',
+  // A 1200x630 screenshot of the homepage hero. Reddit, X and LinkedIn crop or shrink anything smaller or squarer to a
+  // thumbnail, so keep the file at exactly 1200x630 when you replace it.
+  url: `${SITE_URL}/og-home.png`,
+  width: 1200,
+  height: 630,
+  alt: 'The Emlet homepage: generate beautiful, on-brand emails in seconds',
 };
 
 /** Open Graph wants absolute URLs; a post or page may use an image from this site's own /public folder. */

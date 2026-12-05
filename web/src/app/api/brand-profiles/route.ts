@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getBrandProfiles, createBrandProfile, claimFreeAction, releaseFreeAction } from '@/lib/db/queries';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 import type { BrandProfileInsert } from '@/lib/db/types';
+import { DEFAULT_PRIMARY_COLOR } from '@/lib/colors/defaults';
 
 export async function GET() {
   const supabase = await createClient();
@@ -70,7 +71,7 @@ export async function POST(request: NextRequest) {
       brand_name: body.brand_name,
       industry: body.industry || null,
       brand_voice: body.brand_voice || 'professional',
-      primary_color: body.primary_color || '#5c5cf0',
+      primary_color: body.primary_color || DEFAULT_PRIMARY_COLOR,
       secondary_color: body.secondary_color,
       background_color: body.background_color,
       brand_description: body.brand_description || null,

@@ -6,6 +6,7 @@ import { fetchSitePage, readSiteColors, extractLogo } from '@/lib/brand/site-scr
 import { colorDistance, lightness, type SiteColors } from '@/lib/brand/site-colors';
 import { INDUSTRY_VALUES, normalizeIndustry } from '@/lib/brand/industries';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
+import { DEFAULT_PRIMARY_COLOR } from '@/lib/colors/defaults';
 
 interface BrandAnalysisResult {
   brandName: string;
@@ -157,7 +158,7 @@ Analyze and return ONLY a JSON object with this exact structure:
   "brandVoice": "Describe brand voice in 2-4 words (e.g., 'Professional and trustworthy', 'Casual and playful', 'Bold and innovative')",
   "industry": "Exactly one of: ${INDUSTRY_VALUES.join(', ')}. A shop selling physical goods online is Retail unless one of Fashion, Beauty, Food & Beverage or Sports fits better; a café, roastery, bakery or restaurant is Food & Beverage.",
   "description": "A concise 1-2 sentence description of what the brand does and its positioning",
-  "primaryColor": "Main brand color in hex format. PRIORITY ORDER: (1) CSS custom properties like --primary, --brand-color, --color-primary in the CSS; (2) background-color or color of nav/header/button/CTA selectors; (3) most-used saturated non-gray color. Return '#5c5cf0' if nothing identifiable.",
+  "primaryColor": "Main brand color in hex format. PRIORITY ORDER: (1) CSS custom properties like --primary, --brand-color, --color-primary in the CSS; (2) background-color or color of nav/header/button/CTA selectors; (3) most-used saturated non-gray color. Return '${DEFAULT_PRIMARY_COLOR}' if nothing identifiable.",
   "secondaryColor": "Secondary/accent brand color in hex if clearly distinct from primary (min 40 RGB distance), or empty string"
 }
 
@@ -211,7 +212,7 @@ Return ONLY valid JSON, no markdown formatting or explanations.`;
       brandVoice: mappedBrandVoice,
       industry: normalizeIndustry(analysis.industry, `${analysis.description ?? ''} ${websiteContent.slice(0, 1500)}`),
       description: analysis.description || 'Brand description not available',
-      primaryColor: analysis.primaryColor || '#5c5cf0',
+      primaryColor: analysis.primaryColor || DEFAULT_PRIMARY_COLOR,
       secondaryColor: analysis.secondaryColor || undefined,
     };
   } catch (error) {
@@ -221,7 +222,7 @@ Return ONLY valid JSON, no markdown formatting or explanations.`;
       brandVoice: 'professional',
       industry: normalizeIndustry('', websiteContent.slice(0, 1500)),
       description: 'Brand description not available',
-      primaryColor: '#5c5cf0',
+      primaryColor: DEFAULT_PRIMARY_COLOR,
     };
   }
 }
@@ -240,8 +241,8 @@ function pickColors(
   const claudePrimary = hexOrUndefined(claude.primaryColor);
   const claudeSecondary = hexOrUndefined(claude.secondaryColor);
   const primary = colors.primary
-    ?? (claudePrimary && claudePrimary !== '#5c5cf0' ? claudePrimary : undefined)
-    ?? '#5c5cf0';
+    ?? (claudePrimary && claudePrimary !== DEFAULT_PRIMARY_COLOR ? claudePrimary : undefined)
+    ?? DEFAULT_PRIMARY_COLOR;
   const distinct = (c?: string) => (c && colorDistance(c, primary) > 50 ? c : undefined);
   const secondary = colors.secondary
     ?? distinct(claudeSecondary)

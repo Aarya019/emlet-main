@@ -59,6 +59,9 @@ export default function ChatGptAlternativePage() {
 
       <div className="space-y-6 text-white/70 leading-relaxed text-[17px]">
         <p>
+          Straight answer first: ChatGPT is good for drafting email copy, but the HTML it writes often breaks in Outlook and it forgets your brand between chats. Emlet is built for the finished email: table-based, inline-styled HTML that holds up in Outlook, your brand colours and logo saved once, and a visual editor to adjust it.
+        </p>
+        <p>
           Worth being upfront about this one: Emlet uses a large language model too, so this isn't a "human-made vs AI" comparison. It's a comparison between a general-purpose chat assistant and a tool built specifically around the constraints of email HTML, with your brand remembered from one email to the next. Those are different jobs even when the underlying technology rhymes.
         </p>
 

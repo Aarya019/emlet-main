@@ -83,6 +83,8 @@ import {
   Trash2Icon,
   UploadIcon,
 } from '@/components/ui/icons';
+import { DEFAULT_PRIMARY_COLOR } from '@/lib/colors/defaults';
+import { withSamplePhotos, type SamplePhotos } from '@/lib/images/sample-photos';
 
 type PreviewWindow = Window & {
   __emSelect?: (si: number | null, id: string | null) => void;
@@ -676,28 +678,40 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     { type: 'html',          label: 'Custom HTML',   description: 'Your own HTML, kept exactly as written', icon: 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4' },
   ];
 
+  // What a newly added block starts with: short, finished-sounding copy, real icons and (filled in from
+  // /api/sample-photos when it answers) sample photos, so a block looks designed the moment it lands.
   const DEFAULT_SECTION: Record<EmailSection['type'], Partial<EmailSection>> = {
-    hero:          { heading: 'Welcome', subheading: 'Your subtitle here', text: '', buttonText: '', buttonUrl: '' },
-    content:       { heading: 'Section Heading', text: 'Your content goes here.' },
-    cta:           { heading: 'Take Action', text: 'Convince them to click.', buttonText: 'Get Started', buttonUrl: 'https://' },
-    announcement:  { heading: 'Important Update', text: 'Details of your announcement here.', buttonText: '', buttonUrl: '' },
-    'image-text':  { heading: 'Feature Title', text: 'Describe the feature.', imageUrl: '', imagePosition: 'left', buttonText: '', buttonUrl: '' },
-    'feature-list': { heading: 'Our Features', features: [{ title: 'Feature 1', description: 'Description here.' }] },
-    testimonial:   { quote: 'This product changed my life.', author: 'Jane Doe', authorTitle: 'CEO, Acme Inc.' },
-    testimonials:  { heading: 'What Our Customers Say', testimonials: [{ quote: 'This product changed my life.', author: 'Jane Doe', authorTitle: 'CEO, Acme Inc.', rating: 5 }, { quote: 'Highly recommend to everyone.', author: 'John Smith', authorTitle: 'Founder, StartupXYZ', rating: 5 }] },
-    stats:         { heading: 'By the Numbers', stats: [{ value: '1,000+', label: 'Customers' }, { value: '99%', label: 'Satisfaction' }] },
-    gallery:       { heading: 'Gallery', images: [{ url: '', alt: 'Image 1' }, { url: '', alt: 'Image 2' }] },
-    'image-block': { images: [{ url: '', alt: 'Image 1' }, { url: '', alt: 'Image 2' }] },
-    'pricing-table': { heading: 'Pricing', plans: [{ name: 'Pro', price: '$29', period: '/mo', features: ['Feature A', 'Feature B'], buttonText: 'Start Free Trial' }] },
-    coupon:        { heading: 'Special Offer', text: 'Use this code at checkout.', code: 'SAVE20', expiryText: 'Expires soon' },
-    columns:       { heading: '', columns: [{ heading: 'Column 1', text: 'Content here.' }, { heading: 'Column 2', text: 'Content here.' }] },
-    'social-links': { heading: 'Follow us', socialLinks: [{ platform: 'Twitter', url: 'https://' }, { platform: 'Instagram', url: 'https://' }] },
-    header:        { logoUrl: '', logoAlt: 'Logo', tagline: '', columns: [] },
-    footer:        { text: 'You received this email because you subscribed. Unsubscribe.', buttonText: '', buttonUrl: '', logoUrl: '' },
+    hero:          { heading: 'Something new is here', subheading: 'A short line on why it matters to the reader.', text: '', imageUrl: '', buttonText: 'Discover more', buttonUrl: 'https://' },
+    content:       { heading: 'A note from us', text: 'Write a few sentences here. One idea per block reads best, especially on a phone.' },
+    cta:           { heading: 'Ready when you are', text: 'One clear reason to click, in a single sentence.', buttonText: 'Get started', buttonUrl: 'https://' },
+    announcement:  { heading: 'An update worth knowing', text: 'What changed, when, and what it means for the reader.', buttonText: '', buttonUrl: '' },
+    'image-text':  { heading: 'Made with care', text: 'Tell the story behind the photo in two or three sentences.', imageUrl: '', imagePosition: 'left', buttonText: 'Learn more', buttonUrl: 'https://' },
+    'feature-list': { heading: 'Why people choose us', features: [
+      { iconName: 'feather', title: 'Thoughtfully made', description: 'A sentence on what makes this one different.' },
+      { iconName: 'leaf', title: 'Built to last', description: 'A sentence on quality, materials or care.' },
+      { iconName: 'hand-heart', title: 'Here to help', description: 'A sentence on support, returns or service.' },
+    ] },
+    testimonial:   { quote: 'Beautifully made, and a joy to use every day.', author: 'Alex Morgan', authorTitle: 'Customer' },
+    testimonials:  { heading: 'Kind words', testimonials: [{ quote: 'Beautifully made, and a joy to use every day.', author: 'Alex Morgan', authorTitle: 'Customer', rating: 5 }, { quote: 'Thoughtful from start to finish. I keep coming back.', author: 'Sam Lee', authorTitle: 'Customer', rating: 5 }] },
+    stats:         { heading: 'By the numbers', stats: [{ value: '10k+', label: 'Happy customers' }, { value: '4.9', label: 'Average rating' }, { value: '30 days', label: 'Free returns' }] },
+    gallery:       { heading: 'A closer look', images: [{ url: '', alt: 'Photo 1' }, { url: '', alt: 'Photo 2' }, { url: '', alt: 'Photo 3' }] },
+    'image-block': { images: [{ url: '', alt: 'Photo 1' }, { url: '', alt: 'Photo 2' }] },
+    'pricing-table': { heading: 'Pricing', plans: [{ name: 'Pro', price: '$29', period: '/mo', features: ['Feature A', 'Feature B'], buttonText: 'Start free trial' }] },
+    coupon:        { heading: 'A little something for you', text: 'Use this code at checkout.', code: 'WELCOME10', expiryText: 'Valid for 7 days' },
+    columns:       { heading: '', columns: [{ heading: 'First point', text: 'A short line about it.' }, { heading: 'Second point', text: 'A short line about it.' }] },
+    'social-links': { heading: 'Follow along', socialLinks: [{ platform: 'Instagram', url: 'https://' }, { platform: 'LinkedIn', url: 'https://' }, { platform: 'X', url: 'https://' }] },
+    header:        { logoUrl: '', logoAlt: '', tagline: '', columns: [] },
+    footer:        {
+      text: "You're receiving this email because you signed up for our updates.",
+      buttonText: '', buttonUrl: '', logoUrl: '',
+      columns: [{ heading: 'Shop', buttonUrl: 'https://' }, { heading: 'About', buttonUrl: 'https://' }, { heading: 'Help', buttonUrl: 'https://' }],
+      socialLinks: [{ platform: 'Instagram', url: 'https://' }, { platform: 'LinkedIn', url: 'https://' }, { platform: 'X', url: 'https://' }],
+      copyright: `© ${new Date().getFullYear()} Your company. All rights reserved.`,
+    },
     divider:       { text: '' },
-    quote:         { text: 'A memorable insight or statement that stands on its own.', author: 'Author Name', authorTitle: 'Title, Company' },
-    'code-block':  { heading: 'Code Example', text: 'console.log("Hello, world!");', language: 'javascript', subheading: 'Caption or explanation of the code.' },
-    product:       { heading: 'New in store', products: [
+    quote:         { text: 'A memorable line that stands on its own.', author: 'Author name', authorTitle: 'Title, Company' },
+    'code-block':  { heading: 'Code example', text: 'console.log("Hello, world!");', language: 'javascript', subheading: 'Caption or explanation of the code.' },
+    product:       { heading: 'New in', products: [
       { name: 'Product name', price: '$49', oldPrice: '', imageUrl: '', url: 'https://', buttonText: 'Shop now' },
       { name: 'Product name', price: '$39', oldPrice: '', imageUrl: '', url: 'https://', buttonText: 'Shop now' },
     ] },
@@ -1405,9 +1419,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }, [setEditedEmail]);
 
   // A new block goes below the selected one (or at the end) and is selected, so its settings open on the right.
+  const samplePhotosRef = useRef<SamplePhotos | null>(null);
   const addSection = useCallback((type: EmailSection['type'], index?: number) => {
     if (editedEmailRef.current?.locked) return; // locked layout: blocks can't be added, removed or moved
-    const newSection: EmailSection = structuredClone({ type, ...DEFAULT_SECTION[type] }) as EmailSection;
+    const newSection: EmailSection = withSamplePhotos(structuredClone({ type, ...DEFAULT_SECTION[type] }) as EmailSection, samplePhotosRef.current);
     if (type === 'poll') Object.assign(newSection, { pollId: newPollId(), pollEmailId: emailId });
     const sel = selectedSectionRef.current;
     const count = editedEmailRef.current?.sections.length ?? 0;
@@ -1417,6 +1432,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setSelectedSection(at);
     setAiOpenSection(null);
   }, [insertSectionAt, emailId]);
+
+  // Sample photos for new image blocks: load once. Without them a new block simply starts without a photo.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/sample-photos')
+      .then(res => (res.ok ? res.json() : null))
+      .then((data: SamplePhotos | null) => {
+        if (cancelled || !data || !Array.isArray(data.wide) || !Array.isArray(data.square)) return;
+        samplePhotosRef.current = { wide: data.wide.filter(u => typeof u === 'string'), square: data.square.filter(u => typeof u === 'string') };
+      })
+      .catch(() => { /* blocks still add, just without a sample photo */ });
+    return () => { cancelled = true; };
+  }, []);
 
   // Saved blocks: load once, insert a copy like any new block, save the selected block under a name.
   useEffect(() => {
@@ -1888,7 +1916,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   useEffect(() => {
     const EDITABLE_FIELDS = new Set(['heading','subheading','intro','text','eyebrow',
       'buttonText','secondaryButtonText','quote','author','authorTitle',
-      'tagline','expiryText','code','imageAlt','address']);
+      'tagline','expiryText','code','imageAlt','address','copyright']);
     const handler = (e: MessageEvent) => {
       if (e.data?.type === 'section-click' && typeof e.data.index === 'number') {
         const idx = e.data.index;
@@ -3508,41 +3536,44 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Optional tagline…" />
                                     <p className="text-[11px] text-white/25 mt-1">Hidden if nav links are added below.</p>
                                   </div>
-                                  <div>
-                                    <div className="flex items-center justify-between mb-1.5">
-                                      <label className="block text-xs font-medium text-white/65">Nav Links</label>
-                                      <button hidden={locked}
-                                        onClick={() => updateSection(index, { columns: [...(section.columns || []), { heading: 'Link', buttonUrl: 'https://' }] })}
-                                        className="text-[11px] text-primary/70 hover:text-primary transition-colors"
-                                      >
-                                        + Add link
-                                      </button>
-                                    </div>
-                                    <div className="space-y-2">
-                                      {(section.columns || []).map((nav, ni) => (
-                                        <div key={ni} className="flex items-center gap-2">
-                                          <input type="text" value={nav.heading || ''} onChange={e => {
-                                            const next = [...(section.columns || [])];
-                                            next[ni] = { ...next[ni], heading: e.target.value };
-                                            updateSection(index, { columns: next });
-                                          }} className="w-24 flex-shrink-0 px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Label" />
-                                          <div className="flex-1 min-w-0">
-                                            <input type="text" value={nav.buttonUrl || ''} onChange={e => {
-                                              const next = [...(section.columns || [])];
-                                              next[ni] = { ...next[ni], buttonUrl: e.target.value };
-                                              updateSection(index, { columns: next });
-                                            }} className="w-full px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
-                                            <UrlWarning url={nav.buttonUrl} />
-                                          </div>
-                                          <ReorderButtons hidden={locked} index={ni} count={(section.columns || []).length} onMove={d => updateSection(index, { columns: moveArrayItem(section.columns || [], ni, d) })} />
-                                          <button hidden={locked} onClick={() => updateSection(index, { columns: (section.columns || []).filter((_, i) => i !== ni) })} className="text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
-                                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                                          </button>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
                                 </>
+                              )}
+
+                              {(section.type === 'header' || section.type === 'footer') && (
+                                <div>
+                                  <div className="flex items-center justify-between mb-1.5">
+                                    <label className="block text-xs font-medium text-white/65">{section.type === 'footer' ? 'Quick links' : 'Nav Links'}</label>
+                                    <button hidden={locked}
+                                      onClick={() => updateSection(index, { columns: [...(section.columns || []), { heading: 'Link', buttonUrl: 'https://' }] })}
+                                      className="text-[11px] text-primary/70 hover:text-primary transition-colors"
+                                    >
+                                      + Add link
+                                    </button>
+                                  </div>
+                                  <div className="space-y-2">
+                                    {(section.columns || []).map((nav, ni) => (
+                                      <div key={ni} className="flex items-center gap-2">
+                                        <input type="text" value={nav.heading || ''} onChange={e => {
+                                          const next = [...(section.columns || [])];
+                                          next[ni] = { ...next[ni], heading: e.target.value };
+                                          updateSection(index, { columns: next });
+                                        }} className="w-24 flex-shrink-0 px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Label" />
+                                        <div className="flex-1 min-w-0">
+                                          <input type="text" value={nav.buttonUrl || ''} onChange={e => {
+                                            const next = [...(section.columns || [])];
+                                            next[ni] = { ...next[ni], buttonUrl: e.target.value };
+                                            updateSection(index, { columns: next });
+                                          }} className="w-full px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
+                                          <UrlWarning url={nav.buttonUrl} />
+                                        </div>
+                                        <ReorderButtons hidden={locked} index={ni} count={(section.columns || []).length} onMove={d => updateSection(index, { columns: moveArrayItem(section.columns || [], ni, d) })} />
+                                        <button hidden={locked} onClick={() => updateSection(index, { columns: (section.columns || []).filter((_, i) => i !== ni) })} className="text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
+                                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
                               )}
 
                               {/* ── testimonial ── */}
@@ -3964,11 +3995,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 </div>
                               )}
 
-                              {/* ── social-links ── */}
-                              {section.type === 'social-links' && (
+                              {/* ── social-links (also the footer's icon row) ── */}
+                              {(section.type === 'social-links' || section.type === 'footer') && (
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Social Links</label>
+                                    <datalist id="emlet-social-platforms">
+                                      {['Instagram', 'X', 'LinkedIn', 'Facebook', 'TikTok', 'YouTube', 'Pinterest', 'Threads', 'Bluesky', 'Spotify', 'WhatsApp', 'Discord', 'GitHub', 'Dribbble', 'Behance', 'Medium', 'Website', 'Email'].map(p => <option key={p} value={p} />)}
+                                    </datalist>
                                     <button hidden={locked} onClick={() => updateSection(index, { socialLinks: [...(section.socialLinks || []), { platform: '', url: '' }] })}
                                       className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
@@ -3979,7 +4013,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     <div key={li} className="space-y-1.5 p-2 rounded-lg bg-white/5 border border-white/10">
                                       <div className="flex gap-2 items-center">
                                         <input type="text" value={link.platform} onChange={e => { const sl = (section.socialLinks || []).map((x, i) => i === li ? { ...x, platform: e.target.value } : x); updateSection(index, { socialLinks: sl }); }}
-                                          className="w-1/3 px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Twitter" />
+                                          className="w-1/3 px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Instagram" list="emlet-social-platforms" />
                                         <div className="flex-1">
                                           <input type="text" value={link.url} onChange={e => { const sl = (section.socialLinks || []).map((x, i) => i === li ? { ...x, url: e.target.value } : x); updateSection(index, { socialLinks: sl }); }}
                                             className="w-full px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
@@ -4000,25 +4034,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                           compact
                                           placeholder="Upload or paste icon URL"
                                         />
-                                      </div>
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="text-[10px] text-white/30 uppercase tracking-wider w-10 flex-shrink-0">Fallback</span>
-                                        {['🐦','📷','💼','👍','▶️','🎵','📌','💬'].map(emoji => (
-                                          <button
-                                            key={emoji}
-                                            type="button"
-                                            onClick={() => { const sl = (section.socialLinks || []).map((x, i) => i === li ? { ...x, icon: emoji } : x); updateSection(index, { socialLinks: sl }); }}
-                                            className={`w-6 h-6 rounded flex items-center justify-center text-xs hover:bg-white/10 transition-colors ${link.icon === emoji ? 'bg-primary-bright/15 border border-primary-bright/50' : 'border border-transparent'}`}
-                                          >
-                                            {emoji}
-                                          </button>
-                                        ))}
-                                        {link.icon && (
-                                          <button type="button" onClick={() => { const sl = (section.socialLinks || []).map((x, i) => i === li ? { ...x, icon: undefined } : x); updateSection(index, { socialLinks: sl }); }}
-                                            className="text-[10px] text-white/30 hover:text-red-400 transition-colors ml-0.5">
-                                            Clear
-                                          </button>
-                                        )}
                                       </div>
                                     </div>
                                   ))}
@@ -4055,6 +4070,18 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://yourapp.com/unsubscribe" />
                                     <UrlWarning url={section.unsubscribeUrl} />
                                     <p className="text-[11px] text-white/25 mt-1">Leave blank to use your ESP's merge tag</p>
+                                  </div>
+                                  <div>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Manage preferences link <span className="normal-case text-white/20 font-normal">(optional)</span></label>
+                                    <input type="text" value={section.preferencesUrl || ''} onChange={e => updateSection(index, { preferencesUrl: e.target.value || undefined })}
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Your email tool's preferences link" />
+                                    <UrlWarning url={section.preferencesUrl} />
+                                    <p className="text-[11px] text-white/25 mt-1">Shown before Unsubscribe, so readers can get fewer emails instead of none.</p>
+                                  </div>
+                                  <div>
+                                    <label className="block text-xs font-medium text-white/65 mb-1.5">Copyright line</label>
+                                    <input type="text" value={section.copyright || ''} onChange={e => updateSection(index, { copyright: e.target.value || undefined })}
+                                      className="w-full px-2.5 py-1.5 text-sm bg-surface rounded-md border border-white/15 focus:ring-2 focus:ring-primary/15 text-white focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder={`© ${new Date().getFullYear()} Your company. All rights reserved.`} />
                                   </div>
                                 </>
                               )}
@@ -4118,8 +4145,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     <LayoutNumber label="Column image size (px)" value={section.columnImageSize} placeholder="80" min={24} max={300} onChange={v => updateSection(index, { columnImageSize: v })} />
                                   )}
 
-                                  {section.type === 'social-links' && (
-                                    <LayoutNumber label="Icon size (px)" value={section.socialIconSize} placeholder="28" min={16} max={80} onChange={v => updateSection(index, { socialIconSize: v })} />
+                                  {(section.type === 'social-links' || (section.type === 'footer' && !!section.socialLinks?.length)) && (
+                                    <>
+                                      <LayoutSelect label="Social icons" value={section.socialIconStyle}
+                                        options={[{ value: '', label: 'Line, in the text colour' }, { value: 'color', label: 'Full-colour app icons' }]}
+                                        onChange={socialIconStyle => updateSection(index, { socialIconStyle })} />
+                                      <LayoutNumber label="Icon size (px)" value={section.socialIconSize} placeholder={section.type === 'footer' ? '18' : section.socialIconStyle === 'color' ? '28' : '22'} min={16} max={80} onChange={v => updateSection(index, { socialIconSize: v })} />
+                                    </>
                                   )}
 
                                   {(section.type === 'testimonial' || section.type === 'testimonials') && (
@@ -4223,7 +4255,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         <div className="flex items-center gap-1.5">
                                           <input
                                             type="color"
-                                            value={section.buttonColor || '#5c5cf0'}
+                                            value={section.buttonColor || DEFAULT_PRIMARY_COLOR}
                                             onChange={e => updateSection(index, { buttonColor: e.target.value })}
                                             className="w-7 h-7 rounded cursor-pointer border border-white/20 bg-transparent p-0.5 flex-shrink-0"
                                           />

@@ -76,6 +76,9 @@ export default async function Post() {
 
       <div className="space-y-6 text-white/70 leading-relaxed text-[17px]">
         <p>
+          Short answer: you don’t need an eye for design, just a few decisions made once and kept. Give each email one goal and one main button, let size and weight show what matters, stick to two or three colours, leave generous white space, and reuse one simple structure. Tools like Emlet apply that structure and your brand for you.
+        </p>
+        <p>
           The first email I ever sent for a business took me four hours. Not because the copy was hard, I knew what I wanted to say, but because I kept opening a blank template and freezing. Where does the logo go. Is this font too big. Should the button be blue or does blue look cheap now. None of that is writing. It's decoration, and decoration is where people without design backgrounds go to die.
         </p>
         <p>

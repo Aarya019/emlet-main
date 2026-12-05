@@ -76,6 +76,9 @@ export default async function Post() {
 
       <div className="space-y-6 text-white/70 leading-relaxed text-[17px]">
         <p>
+          Short answer: your email breaks because email HTML isn’t web HTML. Outlook on Windows renders email with Microsoft Word’s engine, so flexbox, grid and background images fail; many inboxes block images, so an image-only email shows a blank box; and dark mode recolours things you didn’t ask it to. The fix is table-based, inline-styled HTML, which is what Emlet generates.
+        </p>
+        <p>
           You send the campaign. You check it on your phone, looks great. A coworker opens it in Outlook and the button is gone, the layout is stacked wrong, and there's a mystery gap where an image used to be. This isn't bad luck and it isn't your fault for not testing hard enough. It's because email HTML is not web HTML, and almost nobody tells you that until it's already broken in front of a client.
         </p>
 

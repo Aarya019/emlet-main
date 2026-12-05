@@ -2,12 +2,23 @@
 
 > Emlet is an AI email generator: describe a marketing campaign in plain English and get a fully designed, brand-matched, production-ready HTML email in seconds — no design or coding skills required.
 
-Emlet writes the copy, builds the layout, and applies your brand colors, voice, and logo automatically. Every email is editable in a visual block-based editor and exports as clean HTML or React (TSX) for any ESP (Mailchimp, SendGrid, Resend, and others).
+Emlet writes the copy, builds the layout, and applies your brand colors, voice, and logo automatically. Every email is editable in a visual block-based editor, pushes in one click to Klaviyo, Mailchimp, Brevo or MailerLite, and exports as clean HTML or React (TSX) for any other email tool.
+
+Who it's for: small shops, cafés, venues and boutiques that send email from Klaviyo, Mailchimp, Brevo or MailerLite and don't have a designer. Emlet designs emails; it doesn't send them.
 
 ## Product
 
 - [Homepage](https://www.emlet.app/): Product overview, live demo generator, and pricing.
-- [Pricing](https://www.emlet.app/#pricing): Free trial and Professional plan ($29/mo) details.
+- [Pricing](https://www.emlet.app/#pricing): Free plan (5 AI actions and 3 test sends a month, no credit card) and Professional ($29/mo, $19/mo during the beta) for unlimited use.
+- [Emlet for shops, cafés and venues](https://www.emlet.app/for/shops): How small businesses use Emlet with the email tool they already have.
+
+## Free tools
+
+- [Email Subject Line Tester](https://www.emlet.app/tools/subject-line-tester)
+- [Email Prompt Library](https://www.emlet.app/tools/email-prompt-library)
+- [Email Footer Generator](https://www.emlet.app/tools/email-footer-generator)
+- [Email Signature Generator](https://www.emlet.app/tools/email-signature-generator)
+- [HTML Email Checker and CSS Inliner](https://www.emlet.app/tools/html-email-checker)
 
 ## Blog
 
@@ -17,6 +28,12 @@ Emlet writes the copy, builds the layout, and applies your brand colors, voice, 
 - [13 Email Marketing Statistics Worth Knowing in 2026](https://www.emlet.app/blog/email-marketing-statistics-2026)
 - [How to Send HTML Emails From a React App Without Losing Your Mind](https://www.emlet.app/blog/send-html-emails-from-react-app)
 - [The Ultimate Guide to Email Fonts](https://www.emlet.app/blog/email-fonts-guide)
+- [Event Invitation Email Examples and Subject Lines](https://www.emlet.app/blog/event-invitation-email-examples)
+- [What to Put in an Email Footer (With Examples)](https://www.emlet.app/blog/what-to-put-in-an-email-footer)
+- [Email Marketing Calendar 2027: Key Dates and What to Send](https://www.emlet.app/blog/email-marketing-calendar-2027)
+- [Designing for Dark Mode: What Actually Breaks in Email](https://www.emlet.app/blog/dark-mode-email-design-what-breaks)
+- [Product Launch Email Examples: 5 Patterns to Adapt](https://www.emlet.app/blog/product-launch-email-examples)
+- [Mobile Email Design: The Specific Things That Still Break on Phones](https://www.emlet.app/blog/mobile-email-design-what-still-breaks)
 
 ## Comparisons
 

@@ -10,6 +10,7 @@ import { ArrowLeftIcon } from '@/components/ui/icons';
 import { TOOLS, getTool, toolUrl } from '@/lib/content/tools';
 import { getAllPostsMeta } from '@/lib/content/posts';
 import { SITE_URL } from '@/lib/content/templates';
+import { faqPageJsonLdHtml } from '@/lib/faq-jsonld';
 
 export interface ToolSection {
   heading: string;
@@ -67,6 +68,7 @@ export default async function ToolPage({
   return (
     <MarketingLayout contentClassName="max-w-5xl">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      {faq.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqPageJsonLdHtml(faq) }} />}
 
       <Button asChild variant="ghost" size="sm" className="mb-8 -ml-3 text-muted-foreground">
         <Link href="/tools">
