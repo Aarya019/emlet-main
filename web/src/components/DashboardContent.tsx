@@ -33,6 +33,7 @@ import { FONT_REGISTRY, fontFamilyCSS, resolveFontName } from '@/lib/email/rende
 import { useEspConnections } from '@/components/esp/useEspConnections';
 import WebsiteOnboardingDialog, { hasSeenWebsiteOnboarding, starterPromptFor } from '@/components/dashboard/WebsiteOnboardingDialog';
 import { INDUSTRY_GROUPS, INDUSTRY_VALUES } from '@/lib/brand/industries';
+import { DEFAULT_PRIMARY_COLOR } from '@/lib/colors/defaults';
 
 /** Mirrors each design style's signature look (from renderer.tsx styleConfigs) for the picker swatches. */
 const STYLE_SWATCHES: Record<DesignStyle, { style: React.CSSProperties; dot?: string }> = {
@@ -185,7 +186,7 @@ export default function DashboardContent() {
     brand_name: '',
     industry: '',
     brand_voice: 'professional' as BrandVoice,
-    primary_color: '#5c5cf0',
+    primary_color: DEFAULT_PRIMARY_COLOR,
     secondary_color: '#111827',
     background_color: '#ffffff',
     brand_description: '',
@@ -557,7 +558,7 @@ export default function DashboardContent() {
       brand_name: '',
       industry: '',
       brand_voice: 'professional' as BrandVoice,
-      primary_color: '#5c5cf0',
+      primary_color: DEFAULT_PRIMARY_COLOR,
       secondary_color: '#111827',
       background_color: '#ffffff',
       brand_description: '',
@@ -1911,7 +1912,7 @@ export default function DashboardContent() {
                             if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) setBrandForm({ ...brandForm, primary_color: val });
                           }}
                           maxLength={7}
-                          placeholder="#5c5cf0"
+                          placeholder={DEFAULT_PRIMARY_COLOR}
                           className="flex-1 min-w-0 font-mono"
                         />
                       </div>

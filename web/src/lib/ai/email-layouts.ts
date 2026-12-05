@@ -349,9 +349,10 @@ export function applyLayout(
     const photoBehind = Boolean(out.backgroundImageKeyword || out.backgroundImageUrl);
 
     if (bg === 'band') {
-      out.backgroundColor = palette.primary;
-      out.textColor = palette.onPrimary;
-      out.buttonColor = palette.onPrimary;
+      // The band colour: the brand primary, calmed first if it is too loud to fill a whole block.
+      out.backgroundColor = palette.band;
+      out.textColor = palette.onBand;
+      out.buttonColor = palette.onBand;
     } else if (photoBehind) {
       // A photo background keeps its light text; the colour under it is only the fallback.
       out.backgroundColor = palette.primaryDark;
@@ -365,7 +366,8 @@ export function applyLayout(
       delete out.buttonColor;
       if (s.type === 'hero' || s.type === 'cta') {
         out.textColor = page.text;
-        out.buttonColor = palette.primary;
+        // The brand colour shifted along its own hue just enough to stay readable (a pastel becomes a deeper shade).
+        out.buttonColor = page.dark ? palette.primary : palette.button;
       }
     }
 

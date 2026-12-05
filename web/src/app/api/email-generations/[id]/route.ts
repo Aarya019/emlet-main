@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getEmailGeneration, getBrandProfile, getOrCreateProfile } from '@/lib/db/queries';
 import { generateEmailHtml, styleConfigs } from '@/lib/email/renderer';
+import { DEFAULT_PRIMARY_COLOR } from '@/lib/colors/defaults';
 
 export async function GET(
   request: NextRequest,
@@ -34,8 +35,8 @@ export async function GET(
   const defaultColors = {
     bodyBg:      config.bodyBg,
     bodyColor:   config.bodyColor,
-    primaryColor: brand?.primary_color   || '#5c5cf0',
-    secondaryColor: brand?.secondary_color || brand?.primary_color || '#5c5cf0',
+    primaryColor: brand?.primary_color   || DEFAULT_PRIMARY_COLOR,
+    secondaryColor: brand?.secondary_color || brand?.primary_color || DEFAULT_PRIMARY_COLOR,
   };
 
   const profile = await getOrCreateProfile(user.id);

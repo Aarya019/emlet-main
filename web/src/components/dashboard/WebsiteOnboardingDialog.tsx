@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SparklesIcon } from '@/components/ui/icons';
 import type { BrandProfile } from '@/lib/db/types';
+import { DEFAULT_PRIMARY_COLOR } from '@/lib/colors/defaults';
 
 /** Set once the popup has been skipped or finished, so it never comes back on this browser. */
 export const WEBSITE_ONBOARDING_SEEN_KEY = 'emletWebsiteOnboardingSeen';
@@ -110,7 +111,7 @@ export default function WebsiteOnboardingDialog({ open, onDismiss, onDone, onEdi
         typeof data?.brandDescription === 'string' && data.brandDescription !== 'Brand description not available'
           ? data.brandDescription
           : '';
-      const primary = hexOr(data?.primaryColor, '#5c5cf0');
+      const primary = hexOr(data?.primaryColor, DEFAULT_PRIMARY_COLOR);
 
       const saveRes = await fetch('/api/brand-profiles', {
         method: 'POST',

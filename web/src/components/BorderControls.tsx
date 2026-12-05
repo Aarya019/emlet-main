@@ -1,6 +1,7 @@
 'use client';
 
 import type { BorderOverride, FrameOverride } from '@/lib/ai/claude';
+import { DEFAULT_PRIMARY_COLOR } from '@/lib/colors/defaults';
 
 type Value = BorderOverride & Partial<FrameOverride>;
 
@@ -236,7 +237,7 @@ export default function BorderControls({ value, onChange, allowOutline, allowAcc
               </div>
               <div>
                 <label className={labelCls}>Color</label>
-                <ColorField value={v.accentBarColor} fallback="#5c5cf0" onChange={c => set({ accentBarColor: c || undefined })} />
+                <ColorField value={v.accentBarColor} fallback={DEFAULT_PRIMARY_COLOR} onChange={c => set({ accentBarColor: c || undefined })} />
               </div>
             </div>
           )}

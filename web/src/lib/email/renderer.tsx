@@ -98,6 +98,7 @@ function Container({ children, style, className, ...props }: SectionProps) {
         React.createElement('td', { className: Object.keys(cell).length ? 'em-wrap-pad' : undefined, style: Object.keys(cell).length ? cell : undefined }, children))));
 }
 import { solidifyColors } from './solid-colors';
+import { DEFAULT_PRIMARY_COLOR } from '@/lib/colors/defaults';
 
 // ─────────────────────────────────────────────
 // Font resolver — fetches Google Fonts CSS on the server with a real browser
@@ -1483,11 +1484,14 @@ function renderFeatureList(section: EmailSection, config: StyleConfig, primaryCo
       ...pairs.map((pair, rowIdx) =>
         React.createElement(Section, { key: rowIdx, style: { marginBottom: '16px' } },
           fixedRow(
+            // An odd card out on the last row keeps a card's width and sits centred, instead of stretching across
+            // the whole row and looking twice the size of the cards above it.
+            ...(pair.length === 1 && features.length > 1 ? [React.createElement(Column, { key: 'l', className: 'em-col', style: { width: '25%' } })] : []),
             ...pair.map((feature, i) =>
             React.createElement(Column, {
               key: i,
               className: 'em-col',
-              style: { verticalAlign: 'top', padding: '0 8px', width: `${100 / pair.length}%` }
+              style: { verticalAlign: 'top', padding: '0 8px', width: pair.length === 1 && features.length > 1 ? '50%' : `${100 / pair.length}%` }
             },
               React.createElement('div', { style: { ...config.cardStyle, textAlign: 'center' as const } },
                 React.createElement('div', { style: { margin: '0 0 10px 0' } },
@@ -1513,20 +1517,23 @@ function renderFeatureList(section: EmailSection, config: StyleConfig, primaryCo
                 }, feature.description)
               )
             )
-            )
+            ),
+            ...(pair.length === 1 && features.length > 1 ? [React.createElement(Column, { key: 'r', className: 'em-col', style: { width: '25%' } })] : []),
           )
         )
       )
     );
   }
 
-  // Default vertical list (numbered badges or icon bullets)
+  // Default vertical list (numbered badges or icon bullets). The marker column is as wide as the marker plus a
+  // gap: the icon chip is 48px wide, so the old 40px column pushed it over the feature's title.
+  const markerCol = isNumbered ? 44 : 64;
   return React.createElement(Section, { className: 'em-section', style: { padding: config.sectionPadding, ...bgFillStyle(section, config.sectionBorderRadius) } },
     eyebrowEl,
     headingEl,
     ...features.map((feature, i) =>
       React.createElement(Section, { key: i, style: {
-        marginBottom: '16px',
+        marginBottom: i < features.length - 1 ? '16px' : '0',
         paddingBottom: i < features.length - 1 ? '16px' : '0',
         borderBottom: i < features.length - 1
           ? `${config.hrStyle.borderWidth ?? '1px'} ${config.hrStyle.borderStyle ?? 'solid'} ${config.hrStyle.borderColor ?? '#eeeeee'}`
@@ -1534,7 +1541,7 @@ function renderFeatureList(section: EmailSection, config: StyleConfig, primaryCo
         display: 'table', width: '100%',
       } },
         fixedRow(
-          React.createElement(Column, { style: { width: '40px', verticalAlign: 'top' } },
+          React.createElement(Column, { style: { width: `${markerCol}px`, verticalAlign: 'top' } },
             isNumbered
               ? React.createElement('div', {
                   style: {
@@ -2216,6 +2223,25 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           style: { height: `${footerLogo.height}px`, maxWidth: `${footerLogo.maxWidth}px`, width: 'auto', margin: '0 auto 14px auto', display: 'block', opacity: '0.7', ...logoBackingStyle(logoBackingColor(section, config)) }
         }))
       : null,
+    // Quick links (Shop · About · Help), as most brand footers carry: section.columns [{heading, buttonUrl}].
+    section.columns?.some(c => c.heading)
+      ? React.createElement(Text, {
+          style: { fontFamily: config.fontFamily, fontSize: '13px', lineHeight: '1.6', margin: '0 0 14px 0', color: fg },
+        },
+          ...section.columns.filter(c => c.heading).flatMap((nav, i) => [
+            i > 0 ? React.createElement('span', { key: `d${i}`, style: { color: muted, padding: '0 10px' } }, '\u00b7') : null,
+            React.createElement(Link, {
+              key: `l${i}`,
+              href: nav.buttonUrl || '#',
+              style: { fontFamily: config.fontFamily, fontSize: '13px', fontWeight: '600', color: fg, textDecoration: 'none' },
+            }, nav.heading),
+          ]),
+        )
+      : null,
+    section.socialLinks?.length
+      ? React.createElement('div', { style: { margin: '0 0 12px 0' } },
+          socialIconRow(section.socialLinks, section.socialIconStyle, muted, sizeIn(section.socialIconSize, 18, 14, 48), config))
+      : null,
     React.createElement(Text, {
       ...pv(preview, si, 'text'),
       style: {
@@ -2262,14 +2288,28 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           }
         }, section.secondaryButtonText)
       : null,
+    section.copyright
+      ? React.createElement(Text, {
+          ...pv(preview, si, 'copyright'),
+          style: { fontFamily: config.fontFamily, fontSize: '13px', color: muted, lineHeight: '1.6', margin: '10px 0 0 0' },
+        }, section.copyright)
+      : null,
     React.createElement(Text, {
       style: {
         fontFamily: config.fontFamily,
         fontSize: '13px',
         color: muted,
-        margin: '10px 0 0 0',
+        margin: section.copyright ? '4px 0 0 0' : '10px 0 0 0',
       }
     },
+      // Manage preferences sits before unsubscribe: readers who only want fewer emails pick it instead of leaving.
+      section.preferencesUrl
+        ? React.createElement(Link, {
+            href: section.preferencesUrl,
+            style: { fontFamily: config.fontFamily, fontSize: '13px', color: muted, textDecoration: 'underline' },
+          }, section.preferencesLinkText || 'Manage preferences')
+        : null,
+      section.preferencesUrl ? React.createElement('span', { style: { padding: '0 8px' } }, '\u00b7') : null,
       (section.unsubscribeText ?? 'Don\'t want these emails?') ? `${section.unsubscribeText ?? 'Don\'t want these emails?'} ` : null,
       React.createElement(Link, {
         href: section.unsubscribeUrl || '{{unsubscribe_url}}',
@@ -2575,17 +2615,78 @@ const SOCIAL_ICON_MAP: Record<string, string> = {
   youtube:   `${SOCIAL_ICON_BASE}/youtube.png`,
 };
 
-function getSocialIconUrl(link: { platform: string; iconUrl?: string }): string | null {
+/** Phosphor's line glyph for each platform, so social icons can sit quietly in the text colour. */
+const SOCIAL_GLYPHS: Record<string, string> = {
+  twitter: 'x-logo', x: 'x-logo', instagram: 'instagram-logo', facebook: 'facebook-logo', linkedin: 'linkedin-logo',
+  tiktok: 'tiktok-logo', youtube: 'youtube-logo', pinterest: 'pinterest-logo', threads: 'threads-logo',
+  spotify: 'spotify-logo', whatsapp: 'whatsapp-logo', discord: 'discord-logo', github: 'github-logo',
+  dribbble: 'dribbble-logo', behance: 'behance-logo', medium: 'medium-logo', snapchat: 'snapchat-logo',
+  telegram: 'telegram-logo', twitch: 'twitch-logo', reddit: 'reddit-logo', bluesky: 'butterfly',
+  website: 'globe', web: 'globe', site: 'globe', email: 'envelope-simple', mail: 'envelope-simple',
+};
+
+/**
+ * The image a social link shows: the user's own icon first; otherwise the platform's line glyph in `color`
+ * ("mono", the default), or its full-colour app icon ("color"). Null for a platform with no icon, which then
+ * shows its name as a small text link (there are no emoji stand-ins).
+ */
+function socialIconSrc(link: { platform: string; iconUrl?: string }, iconStyle: 'mono' | 'color' | undefined, color: string, size: number): string | null {
   if (link.iconUrl) return link.iconUrl;
   const key = link.platform.toLowerCase().trim();
-  return SOCIAL_ICON_MAP[key] || null;
+  if (iconStyle === 'color' && SOCIAL_ICON_MAP[key]) return SOCIAL_ICON_MAP[key];
+  const glyph = SOCIAL_GLYPHS[key];
+  // Iconify SVG in the editor's preview; sent and exported emails swap it for Emlet's PNG copy (pngIcons).
+  return glyph ? `https://api.iconify.design/ph/${glyph}.svg?color=${encodeURIComponent(color)}&width=${size * 2}&height=${size * 2}` : null;
 }
 
-function renderSocialLinks(section: EmailSection, config: StyleConfig, primaryColor: string, si = 0, preview = false): React.ReactElement {
+/** A centred row of social links, shared by the social block and the footer. */
+function socialIconRow(
+  links: NonNullable<EmailSection['socialLinks']>,
+  iconStyle: 'mono' | 'color' | undefined,
+  color: string,
+  size: number,
+  config: StyleConfig,
+): React.ReactElement {
+  return React.createElement('div', { style: { textAlign: 'center' as const } },
+    ...links.filter(l => l.platform || l.iconUrl).map((link, i) => {
+      const src = socialIconSrc(link, iconStyle, color, size);
+      return React.createElement(Link, {
+        key: i,
+        href: link.url,
+        style: {
+          display: 'inline-block',
+          margin: '0 4px',
+          padding: '6px',
+          color,
+          textDecoration: 'none',
+          fontFamily: config.fontFamily,
+          fontSize: src ? undefined : '12px',
+          fontWeight: src ? undefined : '600',
+          letterSpacing: src ? undefined : '0.04em',
+          verticalAlign: 'middle',
+        }
+      },
+        src
+          ? React.createElement(Img, {
+              src,
+              alt: link.platform || 'Social link',
+              width: String(size),
+              height: String(size),
+              style: { width: `${size}px`, height: `${size}px`, display: 'block' }
+            })
+          : link.platform
+      );
+    })
+  );
+}
+
+function renderSocialLinks(section: EmailSection, config: StyleConfig, _primaryColor: string, si = 0, preview = false): React.ReactElement {
   const fg  = section.textColor   || config.bodyColor;
-  const btn = section.buttonColor || primaryColor;
+  const bg = /^#[0-9a-f]{6}$/i.test(section.backgroundColor ?? '') ? section.backgroundColor! : config.bodyBg;
+  // Line glyphs take the block's text colour, like the quiet icon rows in hand-designed emails.
+  const iconColor = (contrastRatio(fg, bg) ?? 0) >= 3 ? fg : mutedTextOn(fg, bg);
   const links = section.socialLinks || [];
-  const iconSize = sizeIn(section.socialIconSize, 28, 16, 64);
+  const iconSize = sizeIn(section.socialIconSize, section.socialIconStyle === 'color' ? 28 : 22, 16, 64);
   return React.createElement(Section, {
     style: { padding: spacedPadding('16px 0', section.spacing), textAlign: 'center' as const, ...bgFillStyle(section, config.sectionBorderRadius) }
   },
@@ -2598,43 +2699,12 @@ function renderSocialLinks(section: EmailSection, config: StyleConfig, primaryCo
             fontWeight: '700',
             textTransform: 'uppercase' as const,
             letterSpacing: '0.1em',
-            color: fg + '88',
+            color: mutedTextOn(fg, bg),
             margin: '0 0 12px 0',
           }
         }, section.heading)
       : null,
-    React.createElement('div', {
-      style: { textAlign: 'center' as const }
-    },
-      ...links.map((link, i) => {
-        const resolvedIconUrl = getSocialIconUrl(link);
-        return React.createElement(Link, {
-          key: i,
-          href: link.url,
-          style: {
-            display: 'inline-block',
-            margin: '0 2px',
-            padding: '8px',
-            color: btn,
-            textDecoration: 'none',
-            fontFamily: config.fontFamily,
-            fontSize: resolvedIconUrl ? undefined : (link.icon ? '22px' : '12px'),
-            fontWeight: resolvedIconUrl ? undefined : (link.icon ? '400' : '700'),
-            verticalAlign: 'middle',
-          }
-        },
-          resolvedIconUrl
-            ? React.createElement(Img, {
-                src: resolvedIconUrl,
-                alt: link.platform,
-                width: String(iconSize),
-                height: String(iconSize),
-                style: { width: `${iconSize}px`, height: `${iconSize}px`, display: 'block' }
-              })
-            : (link.icon || link.platform)
-        );
-      })
-    )
+    socialIconRow(links, section.socialIconStyle, iconColor, iconSize, config)
   );
 }
 
@@ -3483,7 +3553,7 @@ export async function generateEmailHtml(
     config.headingFontFamily = chosenVariant.headingFontFamily;
     config.googleFontsUrl    = chosenVariant.googleFontsUrl;
   }
-  const primaryColor    = brandProfile?.primary_color    || '#5c5cf0';
+  const primaryColor    = brandProfile?.primary_color    || DEFAULT_PRIMARY_COLOR;
   const backgroundColor = brandProfile?.background_color || null;
   // Same HSL-derived palette used to instruct the AI's color choices (see
   // lib/colors/palette.ts) — reused here so the renderer's own structural
@@ -3523,7 +3593,8 @@ export async function generateEmailHtml(
     // Header: inject brand logo only if the section doesn't already have one set
     if (sec.type === 'header') {
       if (logoUrl && !sec.logoUrl) sec.logoUrl = logoUrl;
-      if (!sec.logoAlt) sec.logoAlt = brandName;
+      // With no brand the header shows a plain "Your brand" wordmark for the user to replace, not "Company".
+      if (!sec.logoAlt) sec.logoAlt = brandProfile?.brand_name || 'Your brand';
     }
 
     // Footer: inject brand logo only if not already set

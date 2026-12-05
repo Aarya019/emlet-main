@@ -4,6 +4,7 @@ import { buildEmailPalette } from '@/lib/colors/palette';
 import { applyLayout, detectBusinessType, layoutPrompt, type BusinessType } from './email-layouts';
 import { styleConfigs } from '@/lib/email/renderer';
 import { tidyCopy, findAiPhrases, applyRewrites, type TidyContext } from './humanize';
+import { colourTheoryPrompt, noBrandPrimary } from '@/lib/colors/theory';
 
 // Shared Anthropic client — reused by analyze-brand/route.ts too.
 // Resolves ANTHROPIC_API_KEY from the environment automatically.
@@ -168,6 +169,11 @@ export interface EmailSection {
   unsubscribeUrl?: string;
   /** For footer sections: the sender's postal address (marketing law in most countries expects one). */
   address?: string;
+  /** For footer sections: a copyright line, e.g. "© 2026 Brand. All rights reserved." */
+  copyright?: string;
+  /** For footer sections: link to the sender's email preferences page, shown as "Manage preferences" before Unsubscribe. */
+  preferencesUrl?: string;
+  preferencesLinkText?: string;
   // For product sections: 1 product shows large; 2–4 sit side by side, 2 per row (3 per row for 3, 5 or 6).
   products?: Array<{
     name: string;
@@ -206,6 +212,8 @@ export interface EmailSection {
     icon?: string;
     iconUrl?: string;
   }>;
+  /** For social-links and footer sections: 'mono' (default) draws each platform as a line glyph in the text colour; 'color' uses the full-colour app icons. */
+  socialIconStyle?: 'mono' | 'color';
   // For columns sections
   columns?: Array<{
     heading?: string;
@@ -431,7 +439,7 @@ export async function generateEmailContent(
   designStyle: string = 'minimalist',
 ): Promise<GeneratedEmail> {
   const businessType = detectBusinessType(brandProfile, prompt);
-  const systemPrompt = buildSystemPrompt(brandProfile, designStyle, businessType);
+  const systemPrompt = buildSystemPrompt(brandProfile, designStyle, businessType, prompt);
   const userPrompt = `Generate an email for the following request:
 
 ${prompt}
@@ -445,7 +453,7 @@ Remember to:
 - No emoji, no em dashes
 - Return ONLY valid JSON matching the schema — no markdown, no code fences, no explanation`;
   const palette = buildEmailPalette(
-    brandProfile?.primary_color ?? '#5c5cf0',
+    brandProfile?.primary_color ?? noBrandPrimary(prompt).color,
     brandProfile?.background_color ?? null,
     brandProfile?.secondary_color ?? null,
   );
@@ -494,10 +502,13 @@ Remember to:
 /**
  * Build system prompt with brand context and design style
  */
-function buildSystemPrompt(brandProfile: BrandProfile | null, designStyle: string, businessType: BusinessType): Anthropic.TextBlockParam[] {
+function buildSystemPrompt(brandProfile: BrandProfile | null, designStyle: string, businessType: BusinessType, request = ''): Anthropic.TextBlockParam[] {
   const currentYear = new Date().getFullYear();
+  // No brand: a quiet colour that suits the business the request describes (espresso for a café, sage for a
+  // florist, slate for software), else near-black ink. Never purple, never loud.
+  const noBrand = noBrandPrimary(request);
   const palette = buildEmailPalette(
-    brandProfile?.primary_color ?? '#5c5cf0',
+    brandProfile?.primary_color ?? noBrand.color,
     brandProfile?.background_color ?? null,
     brandProfile?.secondary_color ?? null,
   );
@@ -526,7 +537,7 @@ ${brandProfile.website_url ? `- Set all CTA button URLs to ${brandProfile.websit
     : `
 BRAND PROFILE:
 - No brand profile selected. Write plainly and specifically for whatever business the request describes, as someone who works there.
-- Primary Color: #5c5cf0 (a refined indigo — use it exactly as provided in the palette below)
+- Primary Color: ${noBrand.color} (${noBrand.name}, chosen to suit this kind of business: keep the email light and restrained, white and soft tints with this colour only for buttons and the one closing band)
 - Do not invent a company name. Write CTAs and copy that work without naming the sender directly — lean on second-person framing ("you", "your team", "your inbox") instead of a placeholder brand name.
 - Use # for button URLs.
 `;
@@ -948,8 +959,8 @@ ${designRules}
 
 COLOR PALETTE — the only hex values you may use for backgroundColor, textColor and buttonColor, and only as the COLOURS rules below allow. Each text role (ON_PRIMARY, ON_DARK) is already contrast-checked against its background:
 - SURFACE_ALT    (a quiet tint for one coupon or hours box): "${palette.surfaceAlt}"
-- PRIMARY        (the one closing brand-colour band):      "${palette.primary}"
-- ON_PRIMARY     (text + button on PRIMARY):               "${palette.onPrimary}"
+- PRIMARY        (the one closing brand-colour band):      "${palette.band}"
+- ON_PRIMARY     (text + button on PRIMARY):               "${palette.onBand}"
 - ON_DARK        (text on a photo background):             "${palette.onDark}"
 
 ${layoutPrompt(businessType)}
@@ -960,6 +971,8 @@ COLOURS (non-negotiable) — one or two colours, like a well-made small-shop ema
 3. The closing CTA marked [PRIMARY band] is the email's ONE brand-colour band: backgroundColor PRIMARY, textColor and buttonColor ON_PRIMARY. No other block sets a background colour.
 4. Never set backgroundGradient. No dark sections.
 5. HERO: a photo above the text (imageKeyword), not behind it. Only for a business that is not a shop or café, and only when the request is about a place or an atmosphere, may the hero use backgroundImageKeyword (a 5–8 word wide-angle scene) with textColor ON_DARK; then keep its text to a heading, one line and one button.
+
+${colourTheoryPrompt(palette)}
 
 FONT VARIANT — pick the pairing that best fits the email topic and brand personality. Output a "fontVariant" number (0–3) in the root JSON object.
 Available variants for ${designStyle}:
@@ -1157,7 +1170,8 @@ RULES:
 6. Copy sectionPrompt fields exactly from the input.
 7. NO emojis anywhere. Plain text only.
 8. Never add backgroundGradient to any section (gradients aren't offered: Outlook drops them). Use backgroundColor for a block colour.
-9. Return ONLY the JSON object — no markdown, no code fences, no explanation outside the "summary" field.`;
+9. Colour taste, whenever you choose a colour the user didn't give as an exact hex: keep it elegant and restrained. Stay in the hues the email already uses (tints and shades of the brand colour, plus white and soft greys), keep roughly 60% page colour, 30% text and photos, 10% brand colour, prefer muted over saturated, and never use neon or a purple the email doesn't already have. Every text and button colour must reach WCAG AA contrast (4.5:1) against what it sits on. A colour the user names (e.g. "make the button orange") is used, picked as a refined shade of it.
+10. Return ONLY the JSON object — no markdown, no code fences, no explanation outside the "summary" field.`;
 
   async function callModel(modelName: string): Promise<EmailEditResult> {
     const response = await anthropic.messages.create({
