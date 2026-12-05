@@ -29,7 +29,7 @@ import { InteractiveGrid } from '@/components/magicui/interactive-grid';
 import { TypingPlaceholder } from '@/components/dashboard/TypingPlaceholder';
 import { BrandKitArt, EmailStackArt } from '@/components/dashboard/EmptyArt';
 import { PlusIcon, SearchIcon, SparklesIcon } from '@/components/ui/icons';
-import { FONT_REGISTRY, fontFamilyCSS } from '@/lib/email/renderer';
+import { FONT_REGISTRY, fontFamilyCSS, resolveFontName } from '@/lib/email/renderer';
 import { useEspConnections } from '@/components/esp/useEspConnections';
 import { INDUSTRY_GROUPS, INDUSTRY_VALUES } from '@/lib/brand/industries';
 
@@ -569,8 +569,8 @@ export default function DashboardContent() {
       brand_description: brand.brand_description || '',
       website_url: brand.website_url || '',
       logo_url: brand.logo_url || '',
-      heading_font: brand.heading_font || '',
-      body_font: brand.body_font || ''
+      heading_font: resolveFontName(brand.heading_font) ?? '',
+      body_font: resolveFontName(brand.body_font) ?? ''
     });
     setShowBrandForm(true);
   };
@@ -1090,7 +1090,12 @@ export default function DashboardContent() {
                   onPointerEnter={() => setPromptHovered(true)}
                   onPointerLeave={() => setPromptHovered(false)}
                 >
-                  <div className="relative rounded-xl sm:rounded-2xl border border-white/10 bg-black/80 p-1 sm:p-1.5 shadow-2xl backdrop-blur-sm transition-[border-color,box-shadow] group-hover:border-primary-bright/50 group-focus-within:border-primary-bright/60 group-focus-within:ring-4 group-focus-within:ring-primary-bright/15">
+                  {/* Soft orange glow behind the prompt box; it warms up a little on hover and while typing */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-8 -inset-y-1 sm:inset-x-4 sm:-inset-y-3 rounded-[2rem] bg-primary-bright/20 blur-2xl opacity-70 transition-opacity duration-300 group-hover:opacity-90 group-focus-within:opacity-100"
+                  />
+                  <div className="relative rounded-xl sm:rounded-2xl border border-white/10 bg-surface p-1 sm:p-1.5 shadow-lg shadow-primary-bright/10 transition-[border-color,box-shadow] duration-200 group-hover:border-primary-bright/30 group-focus-within:border-primary-bright/50 group-focus-within:shadow-xl group-focus-within:shadow-primary-bright/15">
                     {/* Example prompts that type themselves out while the box is empty and idle */}
                     <TypingPlaceholder
                       paused={promptHovered || promptFocused}
@@ -1109,7 +1114,7 @@ export default function DashboardContent() {
                           if (!generating && emailInput.trim()) handleGenerateEmail();
                         }
                       }}
-                      className="w-full resize-none rounded-lg sm:rounded-xl border-0 bg-black/60 px-4 py-3 sm:px-5 sm:py-4 text-sm sm:text-base text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-primary focus:text-white min-h-[140px] sm:min-h-[160px]"
+                      className="w-full resize-none rounded-lg sm:rounded-xl border-0 bg-black/70 px-4 py-3 sm:px-5 sm:py-4 text-sm sm:text-base text-white placeholder-white/40 shadow-none outline-none ring-0 transition-colors duration-200 focus:bg-black/40 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 min-h-[140px] sm:min-h-[160px]"
                     />
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-3 py-2.5 sm:px-4 sm:py-3.5">
                       <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-white/60 justify-center sm:justify-start flex-wrap">
@@ -1949,13 +1954,18 @@ export default function DashboardContent() {
                             style={brandForm[key] ? { fontFamily: fontFamilyCSS(brandForm[key]) } : undefined}
                           >
                             <option value="">Design style&apos;s own font</option>
-                            {Object.keys(FONT_REGISTRY).map((name) => (
-                              <option key={name} value={name}>{name}</option>
+                            {([['sans-serif', 'Sans serif'], ['serif', 'Serif'], ['monospace', 'Monospace']] as const).map(([category, groupLabel]) => (
+                              <optgroup key={category} label={groupLabel}>
+                                {Object.entries(FONT_REGISTRY).filter(([, def]) => def.category === category).map(([name, def]) => (
+                                  <option key={name} value={name}>{def.note ? `${name} (${def.note.toLowerCase()})` : name}</option>
+                                ))}
+                              </optgroup>
                             ))}
                           </NativeSelect>
                         </div>
                       ))}
                     </div>
+                    <p className="mt-2 text-xs text-white/50">These fonts work in Outlook, Gmail and Apple Mail.</p>
                     {(brandForm.heading_font || brandForm.body_font) && (
                       <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3">
                         <p className="text-lg text-white" style={{ fontFamily: fontFamilyCSS(brandForm.heading_font || brandForm.body_font, 'serif') }}>

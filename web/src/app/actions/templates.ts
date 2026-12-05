@@ -29,8 +29,8 @@ export async function startTemplate(_prev: StartTemplateState, formData: FormDat
   }
 
   const brand = await getDefaultBrandProfile(user.id);
-  // The brand kit's fonts carry over, unless the template sets its own pairing.
-  const emailContent = withBrandFonts(template.email, brand);
+  // The brand kit's fonts carry over (or the style's email-safe fonts), unless the template sets its own pairing.
+  const emailContent = withBrandFonts(template.email, brand, template.meta.style);
   const { html, reactCode } = await generateEmailHtml(emailContent, template.meta.style, brand);
 
   const generation = await createEmailGeneration({

@@ -106,6 +106,7 @@ import { solidifyColors } from './solid-colors';
 const _fontCSSCache = new Map<string, string>();
 
 async function resolveFontFaceCSS(googleFontsUrl: string): Promise<string> {
+  if (!googleFontsUrl) return '';  // system fonts only: nothing to fetch
   if (_fontCSSCache.has(googleFontsUrl)) return _fontCSSCache.get(googleFontsUrl)!;
   try {
     const controller = new AbortController();
@@ -177,92 +178,110 @@ function fixedRow(...children: React.ReactNode[]): React.ReactElement {
 }
 
 // ─────────────────────────────────────────────
-// Font registry — all supported fonts
+// Font registry: the fonts a user can pick for an email.
+// Only fonts already installed on Windows, Mac and iPhone are offered, so the
+// email looks the same in Outlook on Windows, Gmail and Apple Mail. The list is
+// the set Email on Acid, Litmus and Buttondown all treat as email-safe, plus
+// Helvetica, which brands use first with Arial behind it. Outlook on
+// Windows can't load web fonts (it drops to Times New Roman) and Gmail ignores
+// them, so a web font would only ever show in Apple Mail.
 // css      : exact CSS font-family value (with quotes if needed)
-// fallback : appended fallback generic stack
-// gfParam  : Google Fonts API param string (undefined = system font)
+// fallback : appended fallback stack
+// note     : where a reader may see a stand-in, shown in the font picker
 // ─────────────────────────────────────────────
+
+export type FontCategory = 'sans-serif' | 'serif' | 'monospace';
 
 export interface FontDef {
   css: string;
   fallback: string;
+  category: FontCategory;
+  note?: string;
+  /** Google Fonts API param string. No font in the registry has one now; kept so older callers type-check. */
   gfParam?: string;
 }
 
 export const FONT_REGISTRY: Record<string, FontDef> = {
-  // ── Google Fonts ──────────────────────────────────────────────────────
-  'Alegreya':            { css: "'Alegreya'",            fallback: "Georgia, serif",          gfParam: "Alegreya:ital,wght@0,400;0,700;1,400" },
-  'Alegreya Sans':       { css: "'Alegreya Sans'",       fallback: "Georgia, serif",          gfParam: "Alegreya+Sans:wght@400;700" },
-  'Bitter':              { css: "'Bitter'",              fallback: "Georgia, serif",          gfParam: "Bitter:ital,wght@0,400;0,700" },
-  'Cormorant':           { css: "'Cormorant'",           fallback: "Georgia, serif",          gfParam: "Cormorant:ital,wght@0,400;0,600;1,400" },
-  'DM Sans':             { css: "'DM Sans'",             fallback: "Arial, sans-serif",       gfParam: "DM+Sans:wght@400;500;700" },
-  'EB Garamond':         { css: "'EB Garamond'",         fallback: "Georgia, serif",          gfParam: "EB+Garamond:ital,wght@0,400;0,700;1,400" },
-  'Eczar':               { css: "'Eczar'",               fallback: "Georgia, serif",          gfParam: "Eczar:wght@400;700" },
-  'Gothic A1':           { css: "'Gothic A1'",           fallback: "Arial, sans-serif",       gfParam: "Gothic+A1:wght@400;700" },
-  'IBM Plex Sans':       { css: "'IBM Plex Sans'",       fallback: "Arial, sans-serif",       gfParam: "IBM+Plex+Sans:ital,wght@0,400;0,700;1,400" },
-  'Instrument Sans':     { css: "'Instrument Sans'",     fallback: "Arial, sans-serif",       gfParam: "Instrument+Sans:wght@400;500;700" },
-  'Instrument Serif':    { css: "'Instrument Serif'",    fallback: "Georgia, serif",          gfParam: "Instrument+Serif:ital@0;1" },
-  'Inter':               { css: "'Inter'",               fallback: "Arial, sans-serif",       gfParam: "Inter:wght@400;500;700" },
-  'Karla':               { css: "'Karla'",               fallback: "Arial, sans-serif",       gfParam: "Karla:ital,wght@0,400;0,700" },
-  'Lato':                { css: "'Lato'",                fallback: "Arial, sans-serif",       gfParam: "Lato:ital,wght@0,400;0,700;1,400" },
-  'Libre Baskerville':   { css: "'Libre Baskerville'",   fallback: "Georgia, serif",          gfParam: "Libre+Baskerville:ital,wght@0,400;0,700;1,400" },
-  'Libre Franklin':      { css: "'Libre Franklin'",      fallback: "Arial, sans-serif",       gfParam: "Libre+Franklin:wght@400;700" },
-  'Lora':                { css: "'Lora'",                fallback: "Georgia, serif",          gfParam: "Lora:ital,wght@0,400;0,600;1,400" },
-  'Merriweather':        { css: "'Merriweather'",        fallback: "Georgia, serif",          gfParam: "Merriweather:ital,wght@0,400;0,700;1,400" },
-  'Montserrat':          { css: "'Montserrat'",          fallback: "Arial, sans-serif",       gfParam: "Montserrat:wght@400;500;700" },
-  'Noto Sans':           { css: "'Noto Sans'",           fallback: "Arial, sans-serif",       gfParam: "Noto+Sans:wght@400;700" },
-  'Noto Serif':          { css: "'Noto Serif'",          fallback: "Georgia, serif",          gfParam: "Noto+Serif:wght@400;700" },
-  'Open Sans':           { css: "'Open Sans'",           fallback: "Arial, sans-serif",       gfParam: "Open+Sans:ital,wght@0,400;0,700;1,400" },
-  'Oswald':              { css: "'Oswald'",              fallback: "Arial, sans-serif",       gfParam: "Oswald:wght@400;700" },
-  'Playfair Display':    { css: "'Playfair Display'",    fallback: "Georgia, serif",          gfParam: "Playfair+Display:ital,wght@0,700;0,900;1,700" },
-  'Poppins':             { css: "'Poppins'",             fallback: "Arial, sans-serif",       gfParam: "Poppins:ital,wght@0,400;0,700;1,400" },
-  'PT Sans':             { css: "'PT Sans'",             fallback: "Arial, sans-serif",       gfParam: "PT+Sans:ital,wght@0,400;0,700;1,400" },
-  'PT Serif':            { css: "'PT Serif'",            fallback: "Georgia, serif",          gfParam: "PT+Serif:ital,wght@0,400;0,700;1,400" },
-  'Raleway':             { css: "'Raleway'",             fallback: "Arial, sans-serif",       gfParam: "Raleway:wght@400;700" },
-  'Roboto':              { css: "'Roboto'",              fallback: "Arial, sans-serif",       gfParam: "Roboto:ital,wght@0,400;0,700;1,400" },
-  'Source Sans 3':       { css: "'Source Sans 3'",       fallback: "Arial, sans-serif",       gfParam: "Source+Sans+3:ital,wght@0,400;0,700;1,400" },
-  'Space Grotesk':       { css: "'Space Grotesk'",       fallback: "Arial, sans-serif",       gfParam: "Space+Grotesk:wght@400;700" },
-  'Space Mono':          { css: "'Space Mono'",          fallback: "'Courier New', monospace", gfParam: "Space+Mono:ital,wght@0,400;0,700;1,400" },
-  'Spectral':            { css: "'Spectral'",            fallback: "Georgia, serif",          gfParam: "Spectral:ital,wght@0,400;0,700;1,400" },
-  'Syne':                { css: "'Syne'",                fallback: "Arial, sans-serif",       gfParam: "Syne:wght@400;700;800" },
-  'Taviraj':             { css: "'Taviraj'",             fallback: "Georgia, serif",          gfParam: "Taviraj:ital,wght@0,400;0,700;1,400" },
-  'Work Sans':           { css: "'Work Sans'",           fallback: "Arial, sans-serif",       gfParam: "Work+Sans:wght@400;500;700" },
-  // ── System fonts (no Google Fonts fetch needed) ───────────────────────
-  'Arial':               { css: "Arial",                 fallback: "Helvetica, sans-serif" },
-  'Courier':             { css: "'Courier New'",         fallback: "Courier, monospace" },
-  'Georgia':             { css: "Georgia",               fallback: "'Times New Roman', serif" },
-  'Helvetica':           { css: "Helvetica",             fallback: "Arial, sans-serif" },
-  'Lucida Console':      { css: "'Lucida Console'",      fallback: "'Courier New', monospace" },
-  'Palatino':            { css: "'Palatino Linotype'",   fallback: "Georgia, serif" },
-  'Times New Roman':     { css: "'Times New Roman'",     fallback: "Times, serif" },
-  'Trebuchet MS':        { css: "'Trebuchet MS'",        fallback: "Arial, sans-serif" },
-  'Verdana':             { css: "Verdana",               fallback: "Geneva, sans-serif" },
+  'Arial':           { css: 'Arial',                 fallback: 'Helvetica, sans-serif',          category: 'sans-serif' },
+  'Helvetica':       { css: "'Helvetica Neue', Helvetica", fallback: 'Arial, sans-serif',        category: 'sans-serif', note: 'Shows as Arial on Windows' },
+  'Verdana':         { css: 'Verdana',               fallback: 'Geneva, sans-serif',             category: 'sans-serif' },
+  'Trebuchet MS':    { css: "'Trebuchet MS'",        fallback: 'Arial, sans-serif',              category: 'sans-serif' },
+  'Georgia':         { css: 'Georgia',               fallback: "'Times New Roman', Times, serif", category: 'serif' },
+  'Times New Roman': { css: "'Times New Roman'",     fallback: 'Times, serif',                   category: 'serif' },
+  'Courier New':     { css: "'Courier New'",         fallback: 'Courier, monospace',             category: 'monospace' },
 };
 
-/** Builds a Google Fonts CSS2 URL for up to two font names. Returns '' if both are system fonts. */
+/**
+ * Fonts that earlier versions of Emlet offered, mapped to the closest font that
+ * works in every inbox. Saved emails and brand kits that use one keep working.
+ */
+const RETIRED_FONTS: Record<string, string> = {
+  // Clean, neutral sans-serifs
+  'Inter': 'Helvetica', 'Roboto': 'Helvetica', 'IBM Plex Sans': 'Helvetica', 'Instrument Sans': 'Helvetica',
+  'Libre Franklin': 'Helvetica', 'Gothic A1': 'Helvetica', 'Noto Sans': 'Helvetica', 'Space Grotesk': 'Helvetica',
+  'Syne': 'Helvetica', 'Oswald': 'Helvetica',
+  // Wide, geometric sans-serifs
+  'DM Sans': 'Verdana', 'Montserrat': 'Verdana', 'Poppins': 'Verdana', 'Work Sans': 'Verdana', 'Raleway': 'Verdana',
+  // Friendly, humanist sans-serifs
+  'Open Sans': 'Trebuchet MS', 'Lato': 'Trebuchet MS', 'Source Sans 3': 'Trebuchet MS', 'PT Sans': 'Trebuchet MS',
+  'Karla': 'Trebuchet MS', 'Alegreya Sans': 'Trebuchet MS',
+  // Serifs
+  'Merriweather': 'Georgia', 'Lora': 'Georgia', 'Bitter': 'Georgia', 'PT Serif': 'Georgia', 'Noto Serif': 'Georgia',
+  'Libre Baskerville': 'Georgia', 'Spectral': 'Georgia', 'Taviraj': 'Georgia', 'Eczar': 'Georgia', 'Alegreya': 'Georgia',
+  'Playfair Display': 'Georgia', 'Instrument Serif': 'Georgia',
+  'EB Garamond': 'Georgia', 'Cormorant': 'Georgia', 'Palatino': 'Georgia',
+  // Monospace and old system names
+  'Space Mono': 'Courier New', 'Lucida Console': 'Courier New', 'Courier': 'Courier New',
+};
+
+/**
+ * The fonts a new email starts in, per design style, when the brand kit has none.
+ * One pair per font variant the AI can pick (fontVariant 0 to 3), each close in feel
+ * to the web fonts that variant used to load, and all of them email-safe.
+ */
+export const STYLE_START_FONTS: Record<string, { heading: string; body: string }[]> = {
+  simple:      [{ heading: 'Helvetica', body: 'Helvetica' }, { heading: 'Arial', body: 'Arial' }, { heading: 'Trebuchet MS', body: 'Trebuchet MS' }, { heading: 'Verdana', body: 'Verdana' }],
+  minimalist:  [{ heading: 'Helvetica', body: 'Helvetica' }, { heading: 'Verdana', body: 'Helvetica' }, { heading: 'Trebuchet MS', body: 'Trebuchet MS' }, { heading: 'Arial', body: 'Helvetica' }],
+  editorial:   [{ heading: 'Georgia', body: 'Georgia' }, { heading: 'Times New Roman', body: 'Georgia' }, { heading: 'Georgia', body: 'Times New Roman' }, { heading: 'Georgia', body: 'Helvetica' }],
+  retro:       [{ heading: 'Georgia', body: 'Trebuchet MS' }, { heading: 'Georgia', body: 'Verdana' }, { heading: 'Times New Roman', body: 'Trebuchet MS' }, { heading: 'Trebuchet MS', body: 'Trebuchet MS' }],
+  brutalist:   [{ heading: 'Arial', body: 'Arial' }, { heading: 'Helvetica', body: 'Helvetica' }, { heading: 'Arial', body: 'Courier New' }, { heading: 'Verdana', body: 'Arial' }],
+  cyberpunk:   [{ heading: 'Verdana', body: 'Courier New' }, { heading: 'Arial', body: 'Courier New' }, { heading: 'Courier New', body: 'Courier New' }, { heading: 'Courier New', body: 'Verdana' }],
+  handwritten: [{ heading: 'Georgia', body: 'Trebuchet MS' }, { heading: 'Trebuchet MS', body: 'Trebuchet MS' }, { heading: 'Georgia', body: 'Verdana' }, { heading: 'Times New Roman', body: 'Trebuchet MS' }],
+  bauhaus:     [{ heading: 'Arial', body: 'Helvetica' }, { heading: 'Arial', body: 'Verdana' }, { heading: 'Helvetica', body: 'Helvetica' }, { heading: 'Verdana', body: 'Verdana' }],
+};
+
+/** The email-safe pair a new email in this style starts in. */
+export function styleStartFonts(style: string, variant?: number): { heading: string; body: string } {
+  const pairs = STYLE_START_FONTS[style] || STYLE_START_FONTS.minimalist;
+  return pairs[variant ?? 0] ?? pairs[0];
+}
+
+/** The registry name to use for a saved font name: itself, its replacement if it was retired, or null if unknown. */
+export function resolveFontName(name: unknown): string | null {
+  if (typeof name !== 'string' || !name) return null;
+  if (Object.prototype.hasOwnProperty.call(FONT_REGISTRY, name)) return name;
+  return Object.prototype.hasOwnProperty.call(RETIRED_FONTS, name) ? RETIRED_FONTS[name] : null;
+}
+
+/** Builds a Google Fonts CSS2 URL for up to two font names. Returns '' when neither needs one (all registry fonts are system fonts). */
 export function buildGoogleFontsUrl(heading: string, body: string): string {
-  const hDef = FONT_REGISTRY[heading];
-  const bDef = FONT_REGISTRY[body];
+  const hName = resolveFontName(heading);
+  const bName = resolveFontName(body);
+  const hDef = hName ? FONT_REGISTRY[hName] : undefined;
+  const bDef = bName ? FONT_REGISTRY[bName] : undefined;
   const params: string[] = [];
   if (hDef?.gfParam) params.push(`family=${hDef.gfParam}`);
-  if (bDef?.gfParam && body !== heading) params.push(`family=${bDef.gfParam}`);
+  if (bDef?.gfParam && bName !== hName) params.push(`family=${bDef.gfParam}`);
   if (params.length === 0) return '';
   return `https://fonts.googleapis.com/css2?${params.join('&')}&display=swap`;
 }
 
-/** Returns the full CSS font-family string for a named font (with fallbacks). */
+/** Returns the full CSS font-family string for a named font (with fallbacks). Retired fonts get their replacement. */
 export function fontFamilyCSS(name: string, genericFallback = 'sans-serif'): string {
-  const def = FONT_REGISTRY[name];
+  const resolved = resolveFontName(name);
+  const def = resolved ? FONT_REGISTRY[resolved] : undefined;
   if (!def) return genericFallback;
   return `${def.css}, ${def.fallback}`;
-}
-
-/** Builds a single Google Fonts CSS2 URL covering every font in the registry — used to render live previews in the font picker UI. */
-export function buildAllFontsGoogleUrl(): string {
-  const params = Object.values(FONT_REGISTRY)
-    .filter((def): def is FontDef & { gfParam: string } => !!def.gfParam)
-    .map(def => `family=${def.gfParam}`);
-  return `https://fonts.googleapis.com/css2?${params.join('&')}&display=swap`;
 }
 
 // ─────────────────────────────────────────────
