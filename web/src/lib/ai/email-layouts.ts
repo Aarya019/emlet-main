@@ -13,6 +13,34 @@ import type { EmailSection, GeneratedEmail } from './claude';
 
 export type BusinessType = 'shop' | 'cafe-venue' | 'general';
 
+/**
+ * The overall shape of the email. Real brands vary this from send to send; an inbox where every email is
+ * "centred photo, centred headline, centred button, coloured band" is one of the clearest signs of a template.
+ * - letter: a note from the owner. Left-aligned headline and text first, the photo after, a plain button, no band.
+ * - catalogue: product-led. Edge-to-edge photo on top, left-aligned headline under it, products, a quiet tinted close.
+ * - poster: one message, centred, photo first, a closing band. Sales and events.
+ */
+export type Composition = 'letter' | 'catalogue' | 'poster';
+const COMPOSITIONS: Composition[] = ['letter', 'catalogue', 'poster'];
+
+/** What a designer would usually pick for each layout when the model doesn't say. */
+const DEFAULT_COMPOSITION: Record<string, Composition> = {
+  'shop-new-arrivals': 'catalogue',
+  'shop-sale': 'poster',
+  'shop-back-in-stock': 'catalogue',
+  'shop-welcome': 'letter',
+  'shop-news': 'letter',
+  'venue-specials': 'poster',
+  'venue-event': 'poster',
+  'venue-new-menu': 'catalogue',
+  'venue-news': 'letter',
+  'general-announcement': 'letter',
+  'general-offer': 'poster',
+  'general-newsletter': 'letter',
+  'general-welcome': 'letter',
+  'general-event': 'poster',
+};
+
 /** Palette roles a block can use. Everything is on the page colour except the one brand-colour band. */
 type Bg = 'surface' | 'surfaceAlt' | 'band';
 
@@ -31,7 +59,7 @@ export interface EmailLayout {
   blocks: LayoutBlock[];
 }
 
-const header: LayoutBlock = { type: 'header', note: 'logo, optional 2-5 word tagline' };
+const header: LayoutBlock = { type: 'header', note: 'logo only, no tagline' };
 const footer: LayoutBlock = { type: 'footer', note: 'one short line on why they get this email, the postal address in "address" when the brand gives one' };
 const closing = (note: string): LayoutBlock => ({ type: 'cta', bg: 'band', note });
 
@@ -285,14 +313,17 @@ ${lines.join('\n')}${hidden.length ? `\nNever use these blocks for this business
  * Returns a new email; the "layout" id the model returned is not kept.
  */
 export function applyLayout(
-  email: GeneratedEmail & { layout?: string },
+  email: GeneratedEmail & { layout?: string; composition?: string },
   type: BusinessType,
   palette: EmailColorPalette,
   /** The page colour (the brand's background, else the design style's) and the text colour that goes on it. */
   page: { color: string; text: string; dark: boolean },
 ): GeneratedEmail {
-  const { layout: layoutId, ...rest } = email;
+  const { layout: layoutId, composition: asked, ...rest } = email;
   const layout = LAYOUTS[type].find((l) => l.id === layoutId);
+  const composition: Composition = COMPOSITIONS.includes(asked as Composition)
+    ? (asked as Composition)
+    : (layoutId && DEFAULT_COMPOSITION[layoutId]) || 'poster';
   const hidden = HIDDEN_BLOCKS[type];
   const bgFor = (section: EmailSection): Bg => layout?.blocks.find((b) => b.type === section.type)?.bg ?? (section.type === 'cta' ? 'band' : 'surface');
 
@@ -305,6 +336,10 @@ export function applyLayout(
     delete out.backgroundGradient;
     let bg = bgFor(s);
     if (bg === 'band' && i !== lastCta) bg = 'surface';
+    // A letter ends the way a note does: a plain button on the page, not a coloured band.
+    if (bg === 'band' && composition === 'letter') bg = 'surface';
+    // Shop emails from real brands keep the brand colour to the buttons; a full-width colour block is a poster move.
+    if (bg === 'band' && composition === 'catalogue') bg = 'surfaceAlt';
 
     if (s.type === 'hero' && type !== 'general' && out.backgroundImageKeyword) {
       if (!out.imageKeyword) out.imageKeyword = out.backgroundImageKeyword;
@@ -333,8 +368,18 @@ export function applyLayout(
         out.buttonColor = palette.primary;
       }
     }
+
+    if (s.type === 'header') delete out.tagline;
+    if (s.type === 'hero' && !photoBehind) {
+      if (composition === 'letter') { out.align = 'left'; out.heroLayout = 'text-first'; }
+      else if (composition === 'catalogue') { out.align = 'left'; out.heroLayout = 'photo-bleed'; }
+      else { out.align = 'center'; out.heroLayout = 'photo-first'; }
+    }
+    if (s.type === 'cta' && composition === 'letter') out.align = 'left';
     return out;
   });
 
-  return { ...rest, sections };
+  // The 4px brand-colour stripe across the top of every email is a template tell; real brand emails don't have one.
+  const frame = { ...(rest.frame ?? {}), accentBar: rest.frame?.accentBar === 'custom' ? 'custom' as const : 'none' as const };
+  return { ...rest, frame, sections };
 }

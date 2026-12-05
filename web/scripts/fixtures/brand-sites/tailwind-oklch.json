@@ -1,0 +1,3 @@
+{"name":"Tailwind 4 site with oklch tokens, violet brand","expect":{"primary":"#7c3aed"},
+"html":"<html><head><meta name=\"theme-color\" content=\"#7c3aed\"></head></html>",
+"css":":root{--color-brand-600:oklch(0.541 0.281 293.009);--background:oklch(1 0 0);--foreground:oklch(0.145 0 0);--destructive:oklch(0.577 0.245 27.325)}.btn-primary{background:var(--color-brand-600)}.alert{background:#fde68a}"}

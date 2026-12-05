@@ -66,20 +66,23 @@ interface RankedCandidate {
 }
 
 /**
- * Per design style: a 1-2 word aesthetic modifier appended to the keyword
- * and an optional Pexels-accepted color name to filter results by palette.
- * Pexels accepted color names: red orange yellow green turquoise blue violet pink brown black gray white
- * Leave color empty ("") to skip the filter where it would be too restrictive.
+ * Per design style: words appended to every photo search and a colour filter.
+ *
+ * Both are now empty on purpose. The old ones ("minimal bright clean" with a white filter, "editorial film
+ * grain" with a gray filter, "cozy warm" with gray...) pushed every search towards washed-out, grey or
+ * beige-on-white stock shots, which is a big part of why photos looked flat and fake. A plain, concrete search
+ * ("ceramic mugs on a shelf") returns real-looking, colourful photos; the design style is carried by the
+ * email's type and colours, not by bending the photos.
  */
 export const styleImageConfig: Record<string, { modifier: string; color: string }> = {
-  simple:      { modifier: 'plain natural light',        color: 'white'  },
-  minimalist:  { modifier: 'minimal bright clean',       color: 'white'  },
-  editorial:   { modifier: 'editorial film grain',        color: 'gray'   },
-  retro:       { modifier: 'vintage warm sunlight',       color: 'orange' },
-  brutalist:   { modifier: 'bold high contrast',          color: ''       },
-  cyberpunk:   { modifier: 'neon dark futuristic rain',   color: 'blue'   },
-  handwritten: { modifier: 'cozy warm natural light',     color: 'gray'   },
-  bauhaus:     { modifier: 'geometric architectural flat', color: ''       },
+  simple:      { modifier: '', color: '' },
+  minimalist:  { modifier: '', color: '' },
+  editorial:   { modifier: '', color: '' },
+  retro:       { modifier: '', color: '' },
+  brutalist:   { modifier: '', color: '' },
+  cyberpunk:   { modifier: '', color: '' },
+  handwritten: { modifier: '', color: '' },
+  bauhaus:     { modifier: '', color: '' },
 };
 
 /**

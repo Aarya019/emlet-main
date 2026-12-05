@@ -1,0 +1,3 @@
+{"name":"Squarespace café, olive green buttons, warm off-white page","expect":{"primary":"#4f5b3a","background":"#f4efe6"},
+"html":"<html><head><style>:root{--siteBackgroundColor:hsla(37,39%,93%,1);--primaryButtonBackgroundColor:hsla(80,22%,29%,1);--headingExtraLargeColor:hsla(0,0%,13%,1);--navigationLinkColor:hsla(0,0%,13%,1)}body{background-color:hsla(37,39%,93%,1)}.sqs-button-element--primary{background-color:hsla(80,22%,29%,1)}</style></head></html>",
+"css":".sqs-announcement-bar{background:#222}"}
