@@ -299,6 +299,8 @@ interface StyleConfig {
   borderRadius: string;
   sectionBorderRadius: string;
   sectionPadding: string;
+  /** Width of the email in px (frame width), for blocks that size things to it. */
+  frameWidth?: number;
   buttonBorderRadius: string;
   buttonPadding: string;
   containerBorder: string;
@@ -2905,10 +2907,73 @@ function onButton(btn: string): string {
   return cardTextColor(btn) === '#1a1a1a' ? '#1a1a1a' : '#ffffff';
 }
 
+/** Gap between product cards, as a % of the row. */
+const PRODUCT_GAP = 3;
+const productWidth = (perRow: number) => (100 - PRODUCT_GAP * (perRow - 1)) / perRow;
+
+/** Left + right padding in px of a CSS padding shorthand ('48px 40px' is 80). */
+function sidePadding(pad: unknown): number {
+  const v = String(pad ?? '').split(/\s+/).map(x => parseFloat(x)).map(n => (Number.isFinite(n) ? n : 0));
+  if (v.length === 0) return 0;
+  const right = v[1] ?? v[0];
+  const left = v[3] ?? right;
+  return left + right;
+}
+
+/**
+ * About how tall a run of text is in a box `width` px wide: a greedy word wrap at an average glyph width.
+ * The glyph widths are on the wide side on purpose, so the estimate is at least the real height.
+ */
+function textHeight(text: string, width: number, fontSize: number, lineHeight: number, glyph: number): number {
+  const perLine = Math.max(4, Math.floor(width / (fontSize * glyph)));
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    let len = word.length;
+    if (used > 0 && used + 1 + len > perLine) { lines++; used = 0; }
+    while (len > perLine) { len -= perLine; lines++; }
+    used += (used > 0 ? 1 : 0) + len;
+  }
+  return Math.ceil(lines * fontSize * lineHeight);
+}
+
+/** A Pexels photo cropped square, so every product photo in a row is the same height. Other images are left as they are. */
+function squareProductImage(url: string): string {
+  try {
+    const u = new URL(url);
+    if (u.hostname !== 'images.pexels.com') return url;
+    for (const k of ['h', 'w', 'dpr', 'fit']) u.searchParams.delete(k);
+    u.searchParams.set('auto', 'compress');
+    u.searchParams.set('cs', 'tinysrgb');
+    u.searchParams.set('fit', 'crop');
+    u.searchParams.set('w', '600');
+    u.searchParams.set('h', '600');
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 function productsPerRow(count: number): number {
   if (count <= 1) return 1;
   if (count === 2 || count === 4) return 2;
   return 3;
+}
+
+/** The name and description of a product card, in a cell at least `height` px tall (none when height is 0). */
+function textBox(height: number, ...children: React.ReactNode[]): React.ReactNode {
+  if (!height) return React.createElement(React.Fragment, null, ...children);
+  return React.createElement('table', {
+    role: 'presentation', width: '100%', cellPadding: 0, cellSpacing: 0, border: 0,
+    style: { width: '100%', borderCollapse: 'collapse' },
+  },
+    React.createElement('tbody', null,
+      React.createElement('tr', null,
+        React.createElement('td', {
+          className: 'em-card-text',
+          height: String(height),
+          style: { height: `${height}px`, verticalAlign: 'top', textAlign: 'inherit' },
+        }, ...children))));
 }
 
 function renderProduct(section: EmailSection, config: StyleConfig, primaryColor: string, si = 0, preview = false): React.ReactElement {
@@ -2920,6 +2985,15 @@ function renderProduct(section: EmailSection, config: StyleConfig, primaryColor:
   const rows: typeof products[] = [];
   for (let i = 0; i < products.length; i += perRow) rows.push(products.slice(i, i + perRow));
   const single = perRow === 1;
+  // Name and description sit in a box of the same height in every card of a row (the tallest one's), so the
+  // prices and buttons below line up even when one name wraps to two lines. A cell height works as a minimum
+  // height in every email app, Outlook included; on phones the cards stack and the box goes back to auto.
+  const textWidth = ((config.frameWidth ?? 600) - sidePadding(config.sectionPadding)) * productWidth(perRow) / 100
+    - sidePadding(config.cardStyle.padding) - 6;
+  const textBlock = (p: typeof products[number]) =>
+    (p.name ? textHeight(p.name, textWidth, 15, 1.35, 0.57) + 6 : 0) +
+    (p.description ? textHeight(p.description, textWidth, 13, 1.5, 0.52) + 8 : 0);
+  const rowText = rows.map(row => (row.length > 1 ? Math.max(...row.map(textBlock)) : 0));
 
   return React.createElement(Section, {
     className: 'em-section',
@@ -2927,32 +3001,44 @@ function renderProduct(section: EmailSection, config: StyleConfig, primaryColor:
   },
     blockHeading(section, config, fg, si, preview),
     blockText(section, config, fg, si, preview),
+    // The card is the table cell itself, not a box inside it: cells in one table row always share a height, in
+    // Outlook and Gmail too, so every card in a row is as tall as the tallest. Gaps are narrow empty cells.
     ...rows.map((row, ri) => React.createElement('div', { key: ri, style: { margin: ri === 0 ? '0' : '16px 0 0 0' } },
       fixedRow(
-        ...row.map((p, i) => React.createElement(Column, {
+        ...row.flatMap((p, i) => [
+          ...(i > 0 ? [React.createElement(Column, {
+            key: `gap-${i}`,
+            className: 'em-col-gap',
+            width: `${PRODUCT_GAP}%`,
+            style: { width: `${PRODUCT_GAP}%`, fontSize: '1px', lineHeight: '1px' },
+          }, '\u00a0')] : []),
+          React.createElement(Column, {
           key: i,
-          className: 'em-col',
-          style: { verticalAlign: 'top', padding: perRow === 1 ? '0' : '0 8px', width: `${100 / perRow}%` }
+          className: 'em-col em-card',
+          width: `${productWidth(perRow)}%`,
+          style: { ...config.cardStyle, verticalAlign: 'top', textAlign: 'center' as const, width: `${productWidth(perRow)}%` }
         },
-          React.createElement('div', { style: { ...config.cardStyle, textAlign: 'center' as const } },
+          React.createElement(React.Fragment, null,
             p.imageUrl
               ? linkImage(p.url, React.createElement(Img, {
-                  src: p.imageUrl,
+                  src: single ? p.imageUrl : squareProductImage(p.imageUrl),
                   alt: p.name || '',
                   width: single ? '480' : perRow === 2 ? '240' : '160',
                   style: { width: '100%', maxWidth: single ? '480px' : '100%', height: 'auto', borderRadius: config.borderRadius, margin: '0 auto 14px auto', display: 'block' }
                 }))
               : null,
-            p.name
-              ? React.createElement(Text, {
-                  style: { fontFamily: config.fontFamily, fontSize: single ? '18px' : '15px', fontWeight: '700', color: cFg, margin: '0 0 6px 0', lineHeight: '1.35' }
-                }, p.name)
-              : null,
-            p.description
-              ? React.createElement(Text, {
-                  style: { fontFamily: config.fontFamily, fontSize: '13px', color: cFg + '99', lineHeight: '1.5', margin: '0 0 8px 0' }
-                }, p.description)
-              : null,
+            textBox(rowText[ri],
+              p.name
+                ? React.createElement(Text, {
+                    style: { fontFamily: config.fontFamily, fontSize: single ? '18px' : '15px', fontWeight: '700', color: cFg, margin: '0 0 6px 0', lineHeight: '1.35' }
+                  }, p.name)
+                : null,
+              p.description
+                ? React.createElement(Text, {
+                    style: { fontFamily: config.fontFamily, fontSize: '13px', color: cFg + '99', lineHeight: '1.5', margin: '0 0 8px 0' }
+                  }, p.description)
+                : null,
+            ),
             (p.price || p.oldPrice)
               ? React.createElement(Text, { style: { fontFamily: config.fontFamily, fontSize: single ? '18px' : '15px', margin: '0 0 14px 0', lineHeight: '1.4' } },
                   p.oldPrice
@@ -2979,7 +3065,13 @@ function renderProduct(section: EmailSection, config: StyleConfig, primaryColor:
               }
             }, p.buttonText || 'Shop now')
           )
-        ))
+        )]),
+        // A short last row keeps its cards the same width as the rows above it.
+        ...(row.length < perRow ? [React.createElement(Column, {
+          key: 'fill',
+          width: `${100 - row.length * productWidth(perRow) - (row.length - 1) * PRODUCT_GAP}%`,
+          style: { width: `${100 - row.length * productWidth(perRow) - (row.length - 1) * PRODUCT_GAP}%` },
+        }, '\u00a0')] : []),
       )
     ))
   );
@@ -3326,7 +3418,7 @@ export async function generateEmailHtml(
 
   // Build section elements
   const sectionElements = processedSections
-    .map((s, i) => renderSection(s, i, config, primaryColor, secondaryColor, palette, preview))
+    .map((s, i) => renderSection(s, i, { ...config, frameWidth: email.frame?.width ?? 600 }, primaryColor, secondaryColor, palette, preview))
     .filter((el): el is React.ReactElement => el !== null);
 
   // Fetch @font-face declarations from Google Fonts on the server using a real browser
@@ -3364,6 +3456,9 @@ export async function generateEmailHtml(
         '.em-wrap{width:100%!important;border-left:none!important;border-right:none!important;border-radius:0!important;box-sizing:border-box!important}' +
         '.em-wrap-pad{padding-left:16px!important;padding-right:16px!important}' +
         '.em-col{display:block!important;width:100%!important;max-width:100%!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box!important;margin-bottom:12px!important}' +
+        '.em-col.em-card{padding:20px!important}' +
+        '.em-card-text{height:auto!important}' +
+        '.em-col-gap{display:none!important}' +
         '.em-section{padding-left:16px!important;padding-right:16px!important}' +
         'h1{font-size:28px!important;line-height:1.2!important}' +
         'h2{font-size:21px!important;line-height:1.3!important}' +
