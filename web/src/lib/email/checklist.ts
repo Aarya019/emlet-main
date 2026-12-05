@@ -6,6 +6,7 @@
 
 import type { EmailSection, GeneratedEmail } from '@/lib/ai/claude';
 import { contrastRatio } from '@/lib/colors/contrast';
+import { clipLevel, emailHtmlBytes, formatKb } from '@/lib/email/gmail-clip';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail';
 
@@ -82,11 +83,12 @@ function buildComplianceChecks(sections: EmailSection[]): CheckResult[] {
   );
 
   const footerText = footer?.text || '';
-  const hasAddressSignal = /\b\d{5}\b/.test(footerText) || /\b(st|street|ave|avenue|suite|ste|blvd|road|rd|po box)\b/i.test(footerText);
+  // The footer's own address field counts, as does an address written into its text.
+  const hasAddressSignal = Boolean(footer?.address?.trim()) || /\b\d{5}\b/.test(footerText) || /\b(st|street|ave|avenue|suite|ste|blvd|road|rd|lane|ln|po box)\b/i.test(footerText);
   checks.push(
     footer && hasAddressSignal
       ? { id: 'physical-address', label: 'Physical mailing address', status: 'pass', message: 'Footer text appears to include a mailing address.' }
-      : { id: 'physical-address', label: 'Physical mailing address', status: 'warn', message: 'No physical mailing address detected in the footer. CAN-SPAM requires a valid postal address in every commercial email — add yours to the footer text.' }
+      : { id: 'physical-address', label: 'Physical mailing address', status: 'warn', message: 'No physical mailing address detected in the footer. CAN-SPAM requires a valid postal address in every commercial email — add it to the footer block\'s address field.' }
   );
 
   return checks;
@@ -210,17 +212,22 @@ function buildAccessibilityChecks(sections: EmailSection[], colors: ResolvedColo
 
 // ─── Category: Professional polish ──────────────────────────────────────────
 
-function buildPolishChecks(htmlCode?: string | null): CheckResult[] {
-  if (!htmlCode) {
-    return [{ id: 'email-size', label: 'Email HTML size', status: 'pass', message: 'Save the email to check its rendered size.' }];
+function buildPolishChecks(htmlCode?: string | null, liveBytes?: number): CheckResult[] {
+  const live = liveBytes != null && liveBytes > 0;
+  if (!live && !htmlCode) {
+    return [{ id: 'email-size', label: 'Email HTML size', status: 'pass', message: 'Save the email to check its size.' }];
   }
-  const bytes = new TextEncoder().encode(htmlCode).length;
-  const kb = Math.round(bytes / 1024);
-  return [
-    bytes > 95_000
-      ? { id: 'email-size', label: 'Email HTML size', status: 'warn', message: `~${kb}KB (based on the last saved version) — approaching Gmail's ~102KB clipping limit, which would hide your footer and unsubscribe link. Consider trimming sections/images.` }
-      : { id: 'email-size', label: 'Email HTML size', status: 'pass', message: `~${kb}KB (based on the last saved version) — well under Gmail's clipping limit.` },
-  ];
+  const bytes = live ? liveBytes! : emailHtmlBytes(htmlCode);
+  const size = formatKb(bytes);
+  const basis = live ? '' : ' (from the last saved version)';
+  const level = clipLevel(bytes);
+  if (level === 'over') {
+    return [{ id: 'email-size', label: 'Email HTML size', status: 'fail', message: `About ${size}${basis}, over Gmail's 102 KB limit. Gmail will cut off the end of this email, often the footer and unsubscribe link. Remove a block or two, or shorten long text.` }];
+  }
+  if (level === 'near') {
+    return [{ id: 'email-size', label: 'Email HTML size', status: 'warn', message: `About ${size}${basis}. Gmail clips emails over 102 KB, and your email platform adds a little for tracking links, so leave some room.` }];
+  }
+  return [{ id: 'email-size', label: 'Email HTML size', status: 'pass', message: `About ${size}${basis}, well under Gmail's 102 KB clipping limit.` }];
 }
 
 // ─── Entry point ─────────────────────────────────────────────────────────────
@@ -228,13 +235,15 @@ function buildPolishChecks(htmlCode?: string | null): CheckResult[] {
 export function runEmailChecklist(
   email: GeneratedEmail,
   colors: ResolvedColors,
-  htmlCode?: string | null
+  htmlCode?: string | null,
+  /** Size of the email as it stands in the editor now; preferred over the saved HTML when given. */
+  liveBytes?: number
 ): ChecklistCategory[] {
   const sections = email.sections || [];
   return [
     { name: 'Compliance', checks: buildComplianceChecks(sections) },
     { name: 'Deliverability', checks: buildDeliverabilityChecks(email, sections) },
     { name: 'Accessibility', checks: buildAccessibilityChecks(sections, colors) },
-    { name: 'Professional polish', checks: buildPolishChecks(htmlCode) },
+    { name: 'Professional polish', checks: buildPolishChecks(htmlCode, liveBytes) },
   ];
 }

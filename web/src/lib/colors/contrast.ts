@@ -29,3 +29,21 @@ export function contrastRatio(hexA: string, hexB: string): number | null {
   const darker = Math.min(lA, lB);
   return (lighter + 0.05) / (darker + 0.05);
 }
+
+/**
+ * A softer version of `fg` for secondary text (footers, captions) that still reads on `bg`: `fg` faded toward
+ * `bg` as far as it can go while keeping at least `minRatio` contrast (4.5:1 is WCAG AA for normal text).
+ * Returns a solid hex, so every email client shows the same colour. If `fg` itself can't reach the ratio, it
+ * is returned unchanged.
+ */
+export function mutedTextOn(fg: string, bg: string, minRatio = 4.5, softest = 0.6): string {
+  const f = hexToRgb(fg);
+  const b = hexToRgb(bg);
+  if (!f || !b) return fg;
+  const toHex = (c: number[]) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  for (let alpha = softest; alpha < 1; alpha += 0.05) {
+    const mixed = toHex(f.map((v, i) => v * alpha + b[i] * (1 - alpha)));
+    if ((contrastRatio(mixed, bg) ?? 0) >= minRatio) return mixed;
+  }
+  return fg;
+}

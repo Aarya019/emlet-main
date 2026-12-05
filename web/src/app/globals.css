@@ -146,8 +146,8 @@
   --color-grad-1: var(--grad-1);
   --color-grad-2: var(--grad-2);
   --color-grad-3: var(--grad-3);
-  --font-sans: var(--font-inter);
-  --font-heading: var(--font-bricolage);
+  --font-sans: var(--font-dm-sans);
+  --font-heading: var(--font-space-grotesk);
   --font-mono: var(--font-geist-mono);
 
   /* shadcn/ui's colour names, pointed at Emlet's existing tokens so shadcn components match both themes. */
@@ -308,7 +308,7 @@ body {
   line-height: 1.5;
 }
 
-/* Headings and titles use the heading face (Bricolage Grotesque); everything else stays on Inter.
+/* Headings and titles use the heading face (Space Grotesk); everything else stays on DM Sans.
    Emails render in their own iframes or with inline font-family, so this never reaches them. */
 @layer base {
   h1, h2, h3, h4, h5, h6, [data-slot='card-title'], [data-slot='dialog-title'], [data-slot='sheet-title'] {

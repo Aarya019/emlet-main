@@ -5,8 +5,7 @@ import {
   Head,
   Body,
   Preview,
-  Container,
-  Section,
+  Section as REmailSection,
   Row,
   Column,
   Heading,
@@ -36,6 +35,66 @@ import {
   applyElementStyles,
 } from '@/lib/email/overrides';
 import { addOutlookShell, gradientWithFallback, solidFromGradient } from '@/lib/email/outlook';
+import { contrastRatio, mutedTextOn } from '@/lib/colors/contrast';
+import { fitImageWidths } from './image-widths';
+
+// ─────────────────────────────────────────────
+// Outlook-safe Section and Container
+// ─────────────────────────────────────────────
+
+const PADDING_KEYS = ['padding', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const;
+
+/** Splits a style into what stays on the <table> and the padding, which Outlook for Windows only draws on a cell. */
+function splitPadding(style: React.CSSProperties | undefined): { table: React.CSSProperties; cell: React.CSSProperties } {
+  const table: Record<string, unknown> = { ...(style ?? {}) };
+  const cell: Record<string, unknown> = {};
+  for (const key of PADDING_KEYS) {
+    if (key in table) {
+      cell[key] = table[key];
+      delete table[key];
+    }
+  }
+  return { table: table as React.CSSProperties, cell: cell as React.CSSProperties };
+}
+
+type SectionProps = React.ComponentPropsWithoutRef<'table'>;
+
+/**
+ * React Email's Section (table > tbody > tr > td), with any padding moved from the table onto its cell.
+ * Outlook for Windows ignores padding on a table, so sections lost their spacing and text ran to the edge.
+ * The nesting is the same; the section's class goes on the cell with the padding, so the mobile rule
+ * (.em-section) still trims the side padding there.
+ */
+function Section({ children, style, className, ...props }: SectionProps) {
+  const { table, cell } = splitPadding(style);
+  if (Object.keys(cell).length === 0) {
+    return React.createElement(REmailSection, { ...props, className, style }, children);
+  }
+  return React.createElement('table', {
+    align: 'center', width: '100%', border: 0, cellPadding: '0', cellSpacing: '0', role: 'presentation',
+    ...props, style: table,
+  },
+    React.createElement('tbody', null,
+      React.createElement('tr', null,
+        React.createElement('td', { className, style: cell }, children))));
+}
+
+/**
+ * React Email's Container (max-width table > tbody > tr > td), with the frame's padding on the cell for
+ * the same reason as Section. The table keeps class em-wrap (the Outlook shell looks for it); the cell gets
+ * em-wrap-pad, which the mobile rule narrows.
+ */
+function Container({ children, style, className, ...props }: SectionProps) {
+  const { table, cell } = splitPadding(style);
+  return React.createElement('table', {
+    align: 'center', width: '100%', ...props, border: 0, cellPadding: '0', cellSpacing: '0', role: 'presentation',
+    className, style: { maxWidth: '37.5em', ...table },
+  },
+    React.createElement('tbody', null,
+      React.createElement('tr', { style: { width: '100%' } },
+        React.createElement('td', { className: Object.keys(cell).length ? 'em-wrap-pad' : undefined, style: Object.keys(cell).length ? cell : undefined }, children))));
+}
+import { solidifyColors } from './solid-colors';
 
 // ─────────────────────────────────────────────
 // Font resolver — fetches Google Fonts CSS on the server with a real browser
@@ -878,6 +937,28 @@ function bgFillStyle(section: EmailSection, borderRadius?: string): React.CSSPro
   if (section.backgroundColor) return { backgroundColor: section.backgroundColor, ...(borderRadius ? { borderRadius } : {}) };
   return {};
 }
+
+/**
+ * The solid colour behind a header or footer logo, used as the logo's own backing, or null when the
+ * section has a gradient (a flat box would show on it).
+ *
+ * Mail apps that force dark mode (Gmail's apps, Outlook) invert background and text colours but leave images
+ * alone, so a dark logo on a transparent background ends up dark on dark and vanishes. Giving the logo its
+ * section's colour as both a background colour and a one-colour gradient keeps the logo on the colour it was
+ * designed against: Gmail doesn't invert background images, and Outlook.com is told to keep the colour by the
+ * [data-ogsb] rule in the head. In light mode it's the same colour as behind it, so nothing changes.
+ */
+function logoBackingColor(section: EmailSection, config: StyleConfig): string | null {
+  if (section.backgroundGradient) return null;
+  const bg = /^#[0-9a-f]{6}$/i.test(section.backgroundColor ?? '') ? section.backgroundColor! : config.bodyBg;
+  return /^#[0-9a-f]{6}$/i.test(bg) ? bg.toLowerCase() : null;
+}
+
+function logoBackingStyle(color: string | null): React.CSSProperties {
+  return color ? { backgroundColor: color, backgroundImage: `linear-gradient(${color},${color})` } : {};
+}
+
+const logoClass = (color: string | null) => (color ? `em-logo em-logo-bg-${color.slice(1)}` : 'em-logo');
 
 function renderHero(section: EmailSection, config: StyleConfig, primaryColor: string, palette: EmailColorPalette, si = 0, preview = false): React.ReactElement {
   const hasBgImage = !!section.backgroundImageUrl;
@@ -1985,6 +2066,10 @@ function renderCta(section: EmailSection, config: StyleConfig, primaryColor: str
 function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor: string, si = 0, preview = false): React.ReactElement {
   const fg  = section.textColor   || config.bodyColor;
   const btn = section.buttonColor || secondaryColor;
+  // Footer text is small print, but it still has to be readable: at least 13px and 4.5:1 contrast.
+  const bg = /^#[0-9a-f]{6}$/i.test(section.backgroundColor ?? '') ? section.backgroundColor! : config.bodyBg;
+  const muted = mutedTextOn(fg, bg);
+  const linkColor = (contrastRatio(btn, bg) ?? 0) >= 4.5 ? btn : muted;
   return React.createElement(Section, {
     style: { padding: spacedPadding('24px 0 20px 0', section.spacing), textAlign: 'center' as const, ...bgFillStyle(section, config.sectionBorderRadius) }
   },
@@ -1994,17 +2079,17 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           src: section.logoUrl,
           alt: section.logoAlt || '',
           height: String(section.logoHeight ?? 28),
-          className: 'em-logo',
-          style: { height: `${section.logoHeight ?? 28}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '120px', width: 'auto', margin: '0 auto 14px auto', display: 'block', opacity: '0.7' }
+          className: logoClass(logoBackingColor(section, config)),
+          style: { height: `${section.logoHeight ?? 28}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '120px', width: 'auto', margin: '0 auto 14px auto', display: 'block', opacity: '0.7', ...logoBackingStyle(logoBackingColor(section, config)) }
         }))
       : null,
     React.createElement(Text, {
       ...pv(preview, si, 'text'),
       style: {
         fontFamily: config.fontFamily,
-        fontSize: '12px',
-        color: fg + '66',
-        lineHeight: '1.7',
+        fontSize: '13px',
+        color: muted,
+        lineHeight: '1.6',
         margin: '0 0 8px 0',
       }
     }, section.text || ''),
@@ -2013,8 +2098,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           ...pv(preview, si, 'address'),
           style: {
             fontFamily: config.fontFamily,
-            fontSize: '12px',
-            color: fg + '66',
+            fontSize: '13px',
+            color: muted,
             lineHeight: '1.6',
             margin: '0 0 8px 0',
             whiteSpace: 'pre-line' as const,
@@ -2026,8 +2111,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           href: section.buttonUrl || '#',
           style: {
             fontFamily: config.fontFamily,
-            fontSize: '11px',
-            color: btn,
+            fontSize: '13px',
+            color: linkColor,
             textDecoration: 'underline',
           }
         }, section.buttonText)
@@ -2037,8 +2122,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
           href: section.secondaryButtonUrl || '#',
           style: {
             fontFamily: config.fontFamily,
-            fontSize: '11px',
-            color: btn,
+            fontSize: '13px',
+            color: linkColor,
             textDecoration: 'underline',
             marginLeft: section.buttonText ? '14px' : '0',
           }
@@ -2047,8 +2132,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
     React.createElement(Text, {
       style: {
         fontFamily: config.fontFamily,
-        fontSize: '11px',
-        color: fg + '44',
+        fontSize: '13px',
+        color: muted,
         margin: '10px 0 0 0',
       }
     },
@@ -2057,8 +2142,8 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
         href: section.unsubscribeUrl || '{{unsubscribe_url}}',
         style: {
           fontFamily: config.fontFamily,
-          fontSize: '11px',
-          color: fg + '66',
+          fontSize: '13px',
+          color: muted,
           textDecoration: 'underline',
         }
       }, section.unsubscribeLinkText ?? 'Unsubscribe')
@@ -2080,8 +2165,8 @@ function renderHeader(section: EmailSection, config: StyleConfig, primaryColor: 
               src: section.logoUrl,
               alt: section.logoAlt || 'Logo',
               height: String(section.logoHeight ?? 40),
-              className: 'em-logo',
-              style: { height: `${section.logoHeight ?? 40}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '160px', width: 'auto', display: 'block' }
+              className: logoClass(logoBackingColor(section, config)),
+              style: { height: `${section.logoHeight ?? 40}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '160px', width: 'auto', display: 'block', ...logoBackingStyle(logoBackingColor(section, config)) }
             }))
           : React.createElement(Text, {
               style: {
@@ -3202,6 +3287,14 @@ export async function generateEmailHtml(
   // no UA checks — so email clients can fetch the actual font files directly.
   const fontFaceCSS = await resolveFontFaceCSS(config.googleFontsUrl);
 
+  // Outlook.com's dark mode marks the email with data-ogsb; these rules keep each logo's backing colour.
+  const logoKeepCSS = [...new Set(processedSections
+    .filter(sec => (sec.type === 'header' || sec.type === 'footer') && sec.logoUrl)
+    .map(sec => logoBackingColor(sec, config))
+    .filter((c): c is string => !!c))]
+    .map(c => `[data-ogsb] .em-logo-bg-${c.slice(1)}{background-color:${c}!important}`)
+    .join('');
+
   // Build full email element
   const emailElement = React.createElement(
     Html, { lang: 'en' },
@@ -3210,15 +3303,19 @@ export async function generateEmailHtml(
         name: 'viewport',
         content: 'width=device-width, initial-scale=1.0',
       }),
-      // Declares this email as light-only so dark-mode clients (Apple Mail, Outlook.com)
-      // render our chosen colors as-is instead of auto-inverting them.
-      React.createElement('meta', { name: 'color-scheme', content: 'light' }),
-      React.createElement('meta', { name: 'supported-color-schemes', content: 'light' }),
+      // Declares this email as light-only so dark-mode apps show our chosen colours instead of
+      // inverting them. "light only" (not just "light") is the value Gmail's iPhone and Android apps
+      // honour; Apple Mail reads it too. Outlook and Yahoo ignore it (see the logo backing above).
+      React.createElement('meta', { name: 'color-scheme', content: 'light only' }),
+      React.createElement('meta', { name: 'supported-color-schemes', content: 'light only' }),
       // All fonts are system fonts — no external loading needed, renders correctly on every client
       React.createElement('style', null,
         fontFaceCSS + '\n' +
+        ':root{color-scheme:light only;supported-color-schemes:light only}' +
+        logoKeepCSS +
         '@media only screen and (max-width:620px){' +
-        '.em-wrap{width:100%!important;padding:0 16px!important;border-left:none!important;border-right:none!important;border-radius:0!important;box-sizing:border-box!important}' +
+        '.em-wrap{width:100%!important;border-left:none!important;border-right:none!important;border-radius:0!important;box-sizing:border-box!important}' +
+        '.em-wrap-pad{padding-left:16px!important;padding-right:16px!important}' +
         '.em-col{display:block!important;width:100%!important;max-width:100%!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box!important;margin-bottom:12px!important}' +
         '.em-section{padding-left:16px!important;padding-right:16px!important}' +
         'h1{font-size:28px!important;line-height:1.2!important}' +
@@ -3249,7 +3346,9 @@ export async function generateEmailHtml(
   );
 
   // Outlook-only additions (namespaces, DPI fix, system-font fallbacks, fixed-width wrapper).
-  const html = addOutlookShell(await render(emailElement), {
+  // See-through colours become the solid colour they show on their background (Outlook can't draw alpha).
+  // Image width attributes are set to the space each image is shown in (Outlook sizes images by them).
+  const html = addOutlookShell(await fitImageWidths(solidifyColors(await render(emailElement)), email.frame?.width ?? 600), {
     width: email.frame?.width ?? 600,
     bodyFont: config.fontFamily,
     headingFont: config.headingFontFamily,

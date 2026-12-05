@@ -16,6 +16,7 @@ import { decrypt } from '@/lib/crypto/encrypt';
 import { getAdapter, ESP_SLUGS } from '@/lib/esp';
 import { getEmailGeneration, getBrandProfile } from '@/lib/db/queries';
 import { generateEmailHtml } from '@/lib/email/renderer';
+import { emailHtmlBytes } from '@/lib/email/gmail-clip';
 import { localizeMergeTags } from '@/lib/esp/merge-tags';
 import type { EspSlug } from '@/lib/esp/types';
 
@@ -113,7 +114,8 @@ export async function POST(request: NextRequest) {
         listId: listId,
       });
     }
-    return NextResponse.json({ result });
+    // The size of what was pushed, so the app can warn when Gmail would clip it.
+    return NextResponse.json({ result, sizeBytes: emailHtmlBytes(html) });
   } catch (e: any) {
     return NextResponse.json({ error: e.message ?? 'Push failed' }, { status: 502 });
   }
