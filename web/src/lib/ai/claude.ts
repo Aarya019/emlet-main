@@ -3,6 +3,8 @@ import type { BrandProfile } from '@/lib/db/types';
 import { buildEmailPalette } from '@/lib/colors/palette';
 import { applyLayout, detectBusinessType, layoutPrompt, type BusinessType } from './email-layouts';
 import { styleConfigs } from '@/lib/email/renderer';
+import { tidyCopy, findAiPhrases, applyRewrites, type TidyContext } from './humanize';
+import { storeMediaPrompt, resolveStorePhotos, type StoreMedia } from './store-photos';
 
 // Shared Anthropic client — reused by analyze-brand/route.ts too.
 // Resolves ANTHROPIC_API_KEY from the environment automatically.
@@ -140,6 +142,8 @@ export interface EmailSection {
     keyword?: string;
     /** Where clicking this image goes. */
     linkUrl?: string;
+    /** Generation only: id of a real store photo to use instead of a stock photo. */
+    photo?: string;
   }>;
   // For stats sections
   stats?: Array<{
@@ -180,6 +184,8 @@ export interface EmailSection {
     buttonText?: string;
     /** 5–8 word Pexels description of the product photo. */
     keyword?: string;
+    /** Generation only: id of a real store photo (e.g. "P2") to use instead of a stock photo. Resolved and removed before saving. */
+    photo?: string;
   }>;
   /** For button sections: stretch the button to the full width. */
   buttonFullWidth?: boolean;
@@ -245,6 +251,14 @@ export interface EmailSection {
   // ── Small layout / wording controls (all optional; undefined = the renderer's own default) ──
   /** Text alignment for hero, content, CTA, announcement and quote blocks. */
   align?: 'left' | 'center' | 'right';
+  /**
+   * Hero only: where the photo goes. 'photo-first' (default) photo above the text; 'text-first' headline and
+   * line first, then the photo, then the button (reads like a letter); 'photo-bleed' the photo across the full
+   * width of the email with the text under it.
+   */
+  heroLayout?: 'photo-first' | 'text-first' | 'photo-bleed';
+  /** Generation only: id of a real store photo (e.g. "P2", "S1") to use instead of a stock photo. Resolved and removed before saving. */
+  photo?: string;
   /** Padding above/below the block in px. */
   spacing?: { top?: number; bottom?: number };
   /** Where the hero's inline image / the image-text image links to. */
@@ -354,6 +368,44 @@ async function tryGenerateWithModel(modelName: string, systemPrompt: Anthropic.T
   return emailData;
 }
 
+/**
+ * When stock marketing phrases slip through ("elevate your mornings", "Ready to treat yourself?"), ask the fast
+ * model to rewrite just those lines in plain words. Bounded in time and fail-open: on any problem the email
+ * keeps its lines as they are.
+ */
+async function rewriteStockPhrases(email: GeneratedEmail, brandProfile: BrandProfile | null, tidy: TidyContext): Promise<void> {
+  const hits = findAiPhrases(email);
+  if (!hits.length) return;
+  const lines = Object.fromEntries(hits.map((h) => [h.path, h.text]));
+  const prompt = `These lines from a marketing email${brandProfile ? ` by ${brandProfile.brand_name}` : ''} sound machine-written. Rewrite each one plainly and specifically, the way someone who works at the business would write it to regular customers. Keep every fact, name, price and date. Keep roughly the same length. Sentence case, no em dashes, no exclamation marks, no emoji. Avoid these words: ${[...new Set(hits.flatMap((h) => h.phrases))].join(', ')}, and also: elevate, unlock, indulge, curated, discover, journey, treat yourself, don't miss, your new favourite, introducing.
+A heading that is a question becomes a plain statement.
+
+Return ONLY a JSON object with the same keys:
+${JSON.stringify(lines, null, 2)}`;
+  try {
+    const response = await Promise.race([
+      anthropic.messages.create({
+        model: MODEL_FALLBACK,
+        max_tokens: 1024,
+        thinking: { type: 'disabled' },
+        messages: [{ role: 'user', content: prompt }],
+      }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('rewrite timed out')), 8000)),
+    ]);
+    const text = response.content.find((b): b is Anthropic.TextBlock => b.type === 'text')?.text ?? '';
+    const json = text.match(/\{[\s\S]*\}/);
+    if (!json) return;
+    const rewrites = JSON.parse(json[0]) as Record<string, unknown>;
+    const flagged = new Set(hits.map((h) => h.path));
+    applyRewrites(email, Object.fromEntries(Object.entries(rewrites).filter(([path]) => flagged.has(path))));
+    tidyCopy(email, tidy);
+    const after = findAiPhrases(email);
+    console.log(`Rewrote ${hits.length} stock line(s); ${after.length} still flagged`);
+  } catch (error) {
+    console.warn('Stock-phrase rewrite skipped:', error instanceof Error ? error.message : error);
+  }
+}
+
 const RETRYABLE_PARSE_ERRORS = new Set([
   'Failed to extract JSON from response',
   'Failed to parse JSON from response',
@@ -376,10 +428,12 @@ function isRetryableError(error: unknown): boolean {
 export async function generateEmailContent(
   prompt: string,
   brandProfile: BrandProfile | null,
-  designStyle: string = 'minimalist'
+  designStyle: string = 'minimalist',
+  /** The brand's own products and photos, read from its website (empty when it has none we can read). */
+  storeMedia: StoreMedia | null = null,
 ): Promise<GeneratedEmail> {
   const businessType = detectBusinessType(brandProfile, prompt);
-  const systemPrompt = buildSystemPrompt(brandProfile, designStyle, businessType);
+  const systemPrompt = buildSystemPrompt(brandProfile, designStyle, businessType, storeMedia);
   const userPrompt = `Generate an email for the following request:
 
 ${prompt}
@@ -388,7 +442,9 @@ Remember to:
 - Use the brand voice and identity specified
 - Pick one layout from the LAYOUT list, set "layout" to its id, and output exactly its blocks
 - Use only facts, prices, dates, quotes and numbers that the request or the brand gives; never invent them
-- Do NOT use emojis anywhere — not in subject lines, headings, body copy, or CTAs
+- Write it the way someone who works there would: plain, specific, sentence case, none of the banned words
+- Set "composition" and, where the brand's own photos are listed, use their ids
+- No emoji, no em dashes
 - Return ONLY valid JSON matching the schema — no markdown, no code fences, no explanation`;
   const palette = buildEmailPalette(
     brandProfile?.primary_color ?? '#5c5cf0',
@@ -402,7 +458,13 @@ Remember to:
     text: style.bodyColor,
     dark: darkStyle,
   };
-  const finish = (email: GeneratedEmail) => applyLayout(email, businessType, palette, page);
+  const finish = async (email: GeneratedEmail) => {
+    resolveStorePhotos(email, storeMedia);
+    const tidy = { request: prompt, brandName: brandProfile?.brand_name, productNames: storeMedia?.products.map((p) => p.name) };
+    tidyCopy(email, tidy);
+    await rewriteStockPhrases(email, brandProfile, tidy);
+    return applyLayout(email, businessType, palette, page);
+  };
 
   // Try primary model with up to 2 attempts (exponential backoff on 429/5xx/overloaded)
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -412,7 +474,7 @@ Remember to:
         console.log(`Retrying with ${MODEL_PRIMARY} (attempt ${attempt + 1}) after ${delay}ms...`);
         await new Promise(res => setTimeout(res, delay));
       }
-      return finish(await tryGenerateWithModel(MODEL_PRIMARY, systemPrompt, userPrompt));
+      return await finish(await tryGenerateWithModel(MODEL_PRIMARY, systemPrompt, userPrompt));
     } catch (error) {
       console.error(`Error with ${MODEL_PRIMARY} (attempt ${attempt + 1}):`, error);
       if (!isRetryableError(error) || attempt === 2) {
@@ -425,7 +487,7 @@ Remember to:
   // Fallback to fast/cheap model
   console.log(`Falling back to ${MODEL_FALLBACK}...`);
   try {
-    return finish(await tryGenerateWithModel(MODEL_FALLBACK, systemPrompt, userPrompt));
+    return await finish(await tryGenerateWithModel(MODEL_FALLBACK, systemPrompt, userPrompt));
   } catch (error) {
     console.error('Error generating email with Claude:', error);
     throw error instanceof Error ? error : new Error('Failed to generate email content');
@@ -435,7 +497,7 @@ Remember to:
 /**
  * Build system prompt with brand context and design style
  */
-function buildSystemPrompt(brandProfile: BrandProfile | null, designStyle: string, businessType: BusinessType): Anthropic.TextBlockParam[] {
+function buildSystemPrompt(brandProfile: BrandProfile | null, designStyle: string, businessType: BusinessType, storeMedia: StoreMedia | null = null): Anthropic.TextBlockParam[] {
   const currentYear = new Date().getFullYear();
   const palette = buildEmailPalette(
     brandProfile?.primary_color ?? '#5c5cf0',
@@ -457,16 +519,16 @@ ${brandProfile.website_url ? `- Website URL: ${brandProfile.website_url}` : ''}
 
 BRAND PERSONALIZATION INSTRUCTIONS:
 - Use the brand logo URL in the header section (logoUrl) and footer section (logoUrl) only. NEVER set the hero's imageUrl to the logo, and never use it as a gallery/image-text/image-block photo — the hero and every other photo slot must use imageKeyword/backgroundImageKeyword to fetch a real photo. The logo is a small mark, not a hero visual, and it already appears in the header directly above — repeating it large in the hero reads as a mistake, not a design choice.
-- Use primary color for main CTAs, headings, and key elements
+- The primary colour is for buttons and the one closing band; headings stay in the text colour
 ${brandProfile.secondary_color ? '- Secondary color is available as the ACCENT role in the palette below — use it there, not as a raw standalone hex, so it stays contrast-checked and harmonious' : ''}
 ${brandProfile.background_color ? `- The background_color (${brandProfile.background_color}) becomes the page colour automatically; don't set it on blocks yourself` : ''}
 ${brandProfile.website_url ? `- Set all CTA button URLs to ${brandProfile.website_url} (or relevant subpages like ${brandProfile.website_url}/pricing)` : '- Use # for button URLs'}
 - Maintain consistent brand voice (${brandProfile.brand_voice}) throughout all copy
-- Reference the brand name naturally in content
+- Mention the brand name at most once in the body
 `
     : `
 BRAND PROFILE:
-- No brand profile selected — write for a modern, professional company with confident, benefit-led copy. Do not sound generic or placeholder-y.
+- No brand profile selected. Write plainly and specifically for whatever business the request describes, as someone who works there.
 - Primary Color: #5c5cf0 (a refined indigo — use it exactly as provided in the palette below)
 - Do not invent a company name. Write CTAs and copy that work without naming the sender directly — lean on second-person framing ("you", "your team", "your inbox") instead of a placeholder brand name.
 - Use # for button URLs.
@@ -592,45 +654,30 @@ DESIGN STYLE (Bauhaus/Geometric Modern):
   // ── Static block: universal instructions, identical across every user/request/brand/color.
   // Cached with cache_control so it's read at ~0.1x cost after the first write within the TTL
   // window — shared across ALL users since Emlet calls Claude with one service-level API key.
-  const staticBlock = `You are an expert email marketing copywriter and designer. Your task is to generate email content in the specified design style.
+  const staticBlock = `You are the designer and copywriter at a small brand, making one marketing email. People will read it in Gmail and Outlook between emails from brands they love. It has to read like someone at the brand wrote it and look like a designer laid it out. If a reader could guess it was generated, it has failed.
 
-IMPORTANT: Analyze the user's prompt to identify:
-- Target audience (e.g., existing customers, new leads, enterprise clients)
-- Campaign goal (e.g., announce, nurture, convert, educate)
-- Campaign type (e.g., welcome series, product launch, newsletter, promotional)
+First work out from the request: who it is for (regulars, new subscribers, people who haven't bought in a while), the one thing it is about (a new product, a sale, a menu, an event, some news) and the one thing you want them to do.
 
-Use these insights to tailor the content, tone, and structure appropriately.
+HOW PEOPLE AT REAL BRANDS WRITE (non-negotiable):
+1. Say the thing. The headline names it: "The winter menu starts Monday", "Glazed mugs, back in four colours", "20% off everything until Sunday". No wordplay for its own sake, no rhetorical questions ("Ready to...?", "Looking for...?", "Craving...?"), no "Not just X, it's Y", no "Meet your new...".
+2. Specific beats clever. Use the real names, dates, prices, sizes and details from the request and the brand. If you don't have a detail, leave the sentence out; never pad with adjectives.
+3. Sound like one person who works there, writing to people who know the place: plain words, contractions, "we" and "you". Not an ad, not a press release.
+4. Never use these words or phrases: elevate, unlock, unleash, discover (as a headline), indulge, curated, meticulously, game-changer, next level, seamless, effortless, transform, journey, immerse, embark, delve, treat yourself, look no further, don't miss out, you won't want to miss, something special, must-have, your new favourite, say hello to, introducing, the wait is over, we're thrilled / excited / delighted to, level up, timeless, vibes, exquisite, sanctuary, testament, nestled, boasts, ultimate, irresistible, embrace, dive into, experience the, perfect blend, like never before, crafted with love.
+5. No lists of three adjectives ("bold, fresh and vibrant"). No em dashes. At most one exclamation mark in the whole email. No emoji. No ALL CAPS words.
+6. Headings, buttons and the subject line in sentence case: "New mugs are in", not "New Mugs Are In".
+7. No small label above every block. Give the hero an eyebrow only when it carries a real fact ("Back in stock", "Saturday 14 Dec", "Members only"); otherwise leave it out. The header has no tagline.
+8. Say the brand name at most once in the body; the logo already says who it is from.
+9. Buttons: 2 to 4 plain words that say where the click goes: "Shop mugs", "See the menu", "Book a table", "Shop the sale". Repeating the same label in one email is normal.
+10. Subject line: what is inside, calm and specific, 25 to 45 characters, the way someone at the shop would title it: "The winter menu is here", "20% off all ceramics until Sunday", "Back in stock: the oat jumper". No clickbait, no teasing, no hype.
+11. Preview text carries on from the subject with the next useful detail (a date, a price, what is new), 40 to 90 characters. Never repeat the subject.
+12. Facts: use ONLY the facts, prices, dates, numbers, reviews and quotes that the request or the brand gives. Never invent statistics, ratings, reviews, testimonials, quotes, customer counts or results; if you don't have one, leave that block out. No fake urgency: a deadline only when the request gives one.
+13. Say it once. A paragraph is 1 to 3 short sentences. Good brand emails rarely have more than 120 words of body copy, and many have under 60.
+14. Avoid spam-filter language: no "FREE!!!", "Act now", "Click here", "100% guaranteed", "Risk-free", no $$$.
 
-COPYWRITING FRAMEWORKS (Use appropriate framework based on goal):
-
-1. AIDA (Attention, Interest, Desire, Action):
-   - Attention: Bold headline that stops scrolling
-   - Interest: Hook them with a compelling benefit or story
-   - Desire: Build emotional connection, show value
-   - Action: Clear, urgent CTA
-
-2. PAS (Problem, Agitate, Solution):
-   - Problem: Identify the pain point
-   - Agitate: Make them feel the urgency
-   - Solution: Present your offer as the answer
-
-3. BAB (Before, After, Bridge):
-   - Before: Current frustrating situation
-   - After: Dream outcome/transformation
-   - Bridge: Your product/service as the path
-
-4. FOMO (Fear of Missing Out):
-   - Scarcity: Limited time, limited quantity
-   - Urgency: Deadlines, countdowns
-   - Social proof: only real reviews, names or numbers that the request or brand gives you
-   - Exclusive access: "VIP members only"
-
-VARIETY GUIDELINES (CRITICAL - Make each email unique):
-- Vary headline styles: questions, plain statements, the product or dish name itself
-- Alternate CTA approaches: direct ("Shop the drop", "Book a table"), curiosity ("See what's new"), value ("Claim 20% off")
-- Change tone intensity to fit the brand voice: warm, playful, calm, excited
-- Alternate imagePosition ("left"/"right") across multiple image-text sections in the same email
-- The structure itself comes from the LAYOUT you pick (see the LAYOUT section below), so vary the words and photos, not the block list
+COMPOSITION — set "composition" in the root object. Real brands don't send every email in the same shape, so choose what a designer would for this request:
+- "letter": reads like a note from the owner. Left-aligned headline and a couple of short paragraphs first, then the photo, then a plain button. For news, welcomes, thank-yous, a menu change, a story, a win-back.
+- "catalogue": product-led. A large edge-to-edge photo at the top, a short left-aligned headline under it, then the products. For new arrivals, restocks, collections.
+- "poster": one bold message, centred, photo first. For a sale or an event.
 
 ICONS: When you use feature-list, stats or columns, set BOTH fields for every feature, stat and column:
 - "icon": an emoji fallback (renders in basic clients)
@@ -638,28 +685,11 @@ ICONS: When you use feature-list, stats or columns, set BOTH fields for every fe
 Valid Phosphor icon names are lowercase kebab-case, e.g.: rocket, check-circle, lightning, chart-bar, users, shield-check, clock, star, arrow-right, code, globe, lock, chat-circle, gear, trophy, chart-line-up, currency-dollar, envelope, bell, image-square, device-mobile, hand-heart, leaf, magnifying-glass, paint-brush, person, planet, plug, question, sparkle, tag, target, thumbs-up, timer, translate, vault, warning, wifi-high, wrench
 Full icon set: https://phosphoricons.com (use the base name without weight suffix, lowercase kebab-case)
 
-IMAGE KEYWORD RULES (non-negotiable):
-1. All imageKeyword and gallery image keyword values MUST be 5–8 specific, descriptive words: subject + setting + mood/lighting. NEVER use single words or vague category names.
-2. Match the visual to the section content and brand industry:
-   - SaaS / software email → "developer focused dual monitor dark office", "woman typing laptop bright minimal desk"
-   - Fitness / wellness → "athlete trail running sunrise forest path", "yoga pose beach golden hour soft light"
-   - Food / restaurant → "chef plating gourmet dish restaurant kitchen steam", "fresh ingredients wooden table natural light"
-   - Finance / B2B → "business handshake modern glass lobby", "charts analysis laptop coffee desk morning"
-   - E-commerce / fashion → "model wearing product natural outdoor light", "product flat lay minimal white surface"
-3. Include human subjects when the section is about people, results, community, or testimonials.
-4. backgroundImageKeyword must describe wide-angle atmospheric scenes: landscapes, architecture, cityscapes, or abstract textures with strong perspective — NOT close-up portraits.
-5. MINIMUM TWO IMAGES PER EMAIL — every email must contain at least two real photographic images total, counted across all sections' imageKeyword, backgroundImageKeyword, and gallery/image-block image entries (a single gallery/image-block section with 2+ images satisfies this on its own). A sparse or text-only email reads as unfinished.
-   - Product cards count: each product's keyword is a photo, so a hero photo plus a product block is plenty.
-   - For a short email, give the hero a photo (imageKeyword) and keep the product or gallery block from the layout.
-   - Never end up with fewer than two imageKeyword/backgroundImageKeyword/gallery/image-block values across the sections array.
-
-COPY QUALITY RULES (non-negotiable):
-1. Be concrete: name the actual product, dish, event, date, time and price. Use ONLY the facts, prices, dates, numbers, reviews and quotes that the request or the brand gives you. NEVER invent statistics, customer counts, percentages, ratings, results, reviews, testimonials or quotes; if you don't have one, leave that block out.
-2. Every hero heading is plain, specific and under 8 words ("New linen aprons are here", "Pumpkin bread is back").
-3. Write like the owner of a small business talking to a regular: warm, short sentences, no corporate or startup words ("leverage", "unlock", "transform", "seamless", "next level", "game-changer").
-4. Every CTA button says what happens: "Shop new arrivals", "Book a table", "See the menu", "Claim 20% off" — never just "Click Here" or "Learn More" alone.
-5. eyebrow labels, when used, are 2–4 words: "Just in", "This week", "Back in stock", "Limited offer".
-6. Avoid spam-filter trigger language: no ALL-CAPS words, no excessive punctuation (!!!, ???), and avoid overused spam-flagged phrases ("FREE!!!", "Act now!!!", "100% guaranteed", "Click here", "Earn $$$", "Risk-free"). Urgency and offers are fine — write them like a real marketer, not a spam email.
+PHOTOS (non-negotiable):
+1. The brand's own photos come first. When the STORE PRODUCTS / STORE PHOTOS lists appear below, use them: set "photo" to an id from those lists on the hero, on image-text, on each image-block or gallery image and on each product. A real photo of the actual product always beats a stock photo. Don't write a keyword where you used a photo id.
+2. Only where no store photo fits, write a stock photo keyword: 2 to 5 concrete words naming what is in the photo, the way a photographer would tag it: "glazed ceramic mugs", "barista pouring latte", "dog eating treat", "woman applying face serum", "linen shirt on hanger". Name the actual thing the brand sells or serves. No mood or style words (no "golden hour", "cinematic", "aesthetic", "vibrant", "cozy", "minimal", "moody", "soft light"). No people at laptops or in offices unless the business is an office.
+3. At least two photos in the email; a hero photo plus product cards, or a gallery, is enough.
+4. backgroundImageKeyword, when allowed, names a wide real place: "cafe interior with plants", "bakery counter".
 
 FONT VARIANT — pick the pairing that best fits the email topic and brand personality. Output a "fontVariant" number (0–3) in the root JSON object.
 Available variants for ${designStyle}:
@@ -669,18 +699,18 @@ Choose thoughtfully — consider the brand industry, campaign tone, and email co
 OUTPUT FORMAT:
 Return a JSON object with this exact structure:
 {
-  "subject": "Short punchy subject line (30 characters max, ideally under 20)",
-  "previewText": "Preview text shown in inbox (80-100 characters)",
+  "subject": "What is inside, calm and specific (25-45 characters)",
+  "previewText": "The next useful detail after the subject (40-90 characters)",
   "emailType": "promotional|newsletter|educational|transactional|other",
   "fontVariant": 0,
   "layout": "shop-new-arrivals",
+  "composition": "catalogue",
   "sections": [
     {
       "type": "hero",
-      "eyebrow": "Just in",
       "heading": "Plain, specific headline under 8 words",
       "subheading": "One short line with the detail that matters (what, when, how much).",
-      "imageKeyword": "linen aprons hanging rustic kitchen wall morning light",
+      "imageKeyword": "linen aprons on hooks",
       "imageAlt": "Linen aprons in three colours",
       "buttonText": "Shop new arrivals",
       "buttonUrl": "#"
@@ -853,14 +883,14 @@ Return a JSON object with this exact structure:
 }
 
 MORE SECTION EXAMPLES (use when they fit):
-{ "type": "product", "heading": "New this week", "products": [{ "name": "Linen apron", "price": "$28", "oldPrice": "$35", "url": "https://example.com/apron", "buttonText": "Shop now", "keyword": "linen kitchen apron hanging rustic wall" }] }
+{ "type": "product", "heading": "New this week", "products": [{ "name": "Linen apron", "price": "$28", "oldPrice": "$35", "url": "https://example.com/apron", "buttonText": "Shop now", "keyword": "linen apron" }] }
 { "type": "button", "buttonText": "See the full menu", "buttonUrl": "https://example.com/menu" }
 { "type": "table", "heading": "Holiday hours", "tableRows": [["Day", "Hours"], ["Dec 24", "9am – 2pm"], ["Dec 25", "Closed"]] }
 
 SECTION TYPES:
-- header: Brand logo bar with optional tagline — ALWAYS the very first section. Optionally supply 'columns' as an array of nav links [{heading:'About', buttonUrl:'/about'}, ...] to add a centered nav row below the logo.
+- header: Brand logo bar (no tagline) — ALWAYS the very first section. Optionally supply 'columns' as an array of nav links [{heading:'About', buttonUrl:'/about'}, ...] to add a centered nav row below the logo.
 - hero: Main banner — the first thing readers see. A big photo (imageKeyword, with imageAlt) showing the actual product, dish or place, then heading + one short subheading line + one button, on the page colour. Never set backgroundGradient.
-- content: Text content block. Add 'eyebrow' (e.g. "Behind The Scenes") for a small coloured label above the heading.
+- content: Text content block: an optional heading and 1-2 short paragraphs.
 - testimonial: Single customer quote with author info. ONLY when the request or brand gives a real quote; never write one yourself. Include 'authorImage' URL to render a side-by-side avatar layout instead of centered card.
 - testimonials: Grid of 2–4 customer quote cards (2 per row). ONLY with real quotes the request or brand gives. Each item has 'quote' (required), 'author' (required), 'authorTitle', optional 'rating' (1–5 stars, default 5), and optional 'authorImage' URL. Use this instead of a single testimonial when you have multiple quotes to showcase. Add an optional 'subheading' below the main heading.
 - feature-list: List of product/service features with icons and descriptions. Set 'numbered: true' for step-by-step numbered badges. Set 'layout: "grid"' for a 2-column centered card grid.
@@ -878,7 +908,7 @@ SECTION TYPES:
 - code-block: Syntax-highlighted code snippet. Use 'text' for the raw code, 'language' for the language (e.g. 'javascript', 'typescript', 'python', 'bash', 'json', 'html', 'sql'), 'heading' for an optional label above the block, and 'subheading' for an optional caption/explanation below.
 - cta: Closing call-to-action with heading + one line + button. It is the email's one brand-colour band (see COLOURS below).
 - footer: Footer with company details and unsubscribe notice. Put the sender's postal address in 'address' when the brand gives one.
-- product: Product cards for shops, and menu items for cafés. 'products' is 1–6 items, each { name, price, oldPrice (optional, shown struck through), description (optional, one short line), url (the product page, else the brand's website_url), buttonText (default "Shop now"), keyword (5–8 word Pexels description of the product photo) }. Optional 'heading' above. Use it for sales, new arrivals and restocks.
+- product: Product cards for shops, and menu items for cafés. 'products' is 1–6 items, each { name, price, oldPrice (optional, shown struck through), description (optional, one short line), url (the product page, else the brand's website_url), buttonText (default "Shop now"), photo (an id from STORE PRODUCTS when it is that product) or keyword (2-5 words naming the product, for a stock photo) }. Optional 'heading' above. Use it for sales, new arrivals and restocks.
 - button: A single centered button on its own (buttonText + buttonUrl). Use between content blocks when a second click target helps; set 'align' to left/center/right if needed.
 - video: A clickable video thumbnail. Set 'videoUrl' only when the brand or prompt gives a real video link; otherwise do not use this block. Optional 'heading', 'text', and 'buttonText' (default "Watch the video").
 - table: A simple table, e.g. opening hours, sizes or a schedule. 'tableRows' is an array of rows (arrays of short strings); the first row is the header. Optional 'heading'.
@@ -897,17 +927,17 @@ RULES:
    - content: 1-2 short paragraphs (separated by \n\n), each 1-3 sentences. Write like the owner talking to a regular customer.
    - product: real product or dish names; prices only when the request or brand gives them; a one-line description at most.
    - testimonials, quotes, stats and numbers: ONLY when the request or brand gives them. Never invent a review, a rating, a customer count, a percentage or a result.
-   - CTA heading: a friendly nudge, not pressure ("See you Saturday", "Find your new favourite"). Urgency only when there is a real deadline.
+   - CTA heading: a plain closing line ("See you Saturday", "The sale ends Sunday night"). Urgency only when there is a real deadline.
    - announcement: say what changes and when, in one or two sentences.
 5. BRAND PERSONALIZATION (CRITICAL):
    - Include logo in the header and footer sections only when logo_url is provided. Do NOT put the logo in the hero's imageUrl or any other photo field (imageKeyword/backgroundImageKeyword fields must describe a real photographic scene, never the logo) — the hero needs its own photo or gradient treatment, not a repeat of the header's logo.
    - The renderer already uses primary_color for buttons and accents, and background_color as the page colour; follow the COLOURS rules below for anything else
    - Set all button URLs to the brand's website_url or relevant subpages
-   - Weave the brand_name naturally into copy (headlines, content, CTAs)
+   - Mention the brand name at most once in the body copy
    - Match the brand_voice tone in all written content
-6. Keep subject lines as short as possible — ideally under 20 characters, hard max 30. No filler words. Punchy, direct, curiosity-driving.
+6. Subject lines follow rule 10 of HOW PEOPLE AT REAL BRANDS WRITE: what is inside, calm and specific, 25-45 characters.
 7. Make CTAs clear and action-oriented
-8. For sections that need photos (hero, image-text, gallery, image-block, product), output an "imageKeyword" (or "keyword" per gallery/image-block image or product) — a specific 5-8 word English photo description, as in the IMAGE KEYWORD RULES above. Do NOT output imageUrl for non-logo images — the system will fetch real photos from Pexels using the keyword.
+8. For sections that need photos (hero, image-text, gallery, image-block, product), set "photo" to a store photo id when one fits, else an "imageKeyword" (or "keyword" per gallery/image-block image or product) of 2-5 concrete words, as in the PHOTOS rules above. Do NOT output imageUrl for non-logo images — the system will fetch real photos from Pexels using the keyword.
 9. Return ONLY the JSON object, no markdown formatting
 10. Adapt all content and structure to match the design style given in the CONTEXT FOR THIS EMAIL section below, perfectly
 11. CRITICAL: ALL string values in the JSON must be PLAIN TEXT ONLY. Never use HTML tags, <span>, <b>, <i>, CSS styles, or any markup inside JSON string fields. The renderer will handle all styling — your job is content only.
@@ -927,6 +957,8 @@ COLOR PALETTE — the only hex values you may use for backgroundColor, textColor
 - ON_DARK        (text on a photo background):             "${palette.onDark}"
 
 ${layoutPrompt(businessType)}
+
+${storeMediaPrompt(storeMedia)}
 
 COLOURS (non-negotiable) — one or two colours, like a well-made small-shop email:
 1. Every block sits on the page colour: do NOT set backgroundColor, textColor or buttonColor on any block, except the two cases below.

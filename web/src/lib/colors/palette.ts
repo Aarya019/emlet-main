@@ -28,12 +28,9 @@ export interface EmailColorPalette {
   /** Text / button colour on dark-bg sections — contrast-checked */
   onDark: string;
   /**
-   * A second, distinct hue for small pops of visual interest (badges, icon
-   * accents, dividers, highlight borders) — brand secondary_color when
-   * provided, otherwise a split-complementary hue derived from primary (150°
-   * offset, not a flat 180°) for a livelier, more art-directed pairing than a
-   * textbook complement. Never used as a large surface — see the 60-30-10
-   * usage rule in the AI prompt.
+   * Small accents (links, dividers, highlight borders): brand secondary_color
+   * when provided, otherwise a deeper shade of the primary's own hue. Never a
+   * hue the brand doesn't use.
    */
   accent: string;
   /** Text / button colour on accent-coloured backgrounds — contrast-checked */
@@ -143,21 +140,14 @@ export function buildEmailPalette(
   // primaryDark: deep brand-hued dark — feels intentional, not generic charcoal
   const primaryDark = hslToHex(h, Math.min(s * 0.55, 42), 11);
 
-  // accent hue/saturation: brand secondary colour's own hue when given, otherwise
-  // a split-complementary hue (150° offset rather than a flat 180°) — research on
-  // 2026 palette trends favours split-complementary over pure-complement for a
-  // pairing that reads as art-directed rather than mechanically "opposite", plus
-  // a higher, more saturated floor for the bold/electric look Gen Z palettes lean
-  // into (vs. the muted 45-70% range this used to clamp to).
-  const [accentH, accentS] = isValidHex(secondaryColor)
-    ? hexToHsl(secondaryColor)
-    : [(h + 150) % 360, Math.min(Math.max(s, 55), 85)];
-
-  // accent: brand secondary colour kept exactly (it's a deliberate brand choice)
-  // when given, otherwise built from the derived split-complementary hue/sat above
+  // accent: the brand's own secondary colour when it has one. Without one, a deeper shade of the primary's own
+  // hue, never an invented second hue: a colour the brand doesn't use (the old split-complementary pick) is the
+  // quickest way to make an email look machine-made rather than on-brand.
+  const [, , l] = hexToHsl(primary);
+  const [accentH, accentS] = isValidHex(secondaryColor) ? hexToHsl(secondaryColor) : [h, s];
   const accent = isValidHex(secondaryColor)
     ? secondaryColor
-    : hslToHex(accentH, accentS, 50);
+    : hslToHex(h, s, l > 55 ? Math.max(28, l - 30) : Math.max(18, l - 12));
 
   // accentDark: same hue as accent, pinned to primaryDark's near-black lightness —
   // lets duotone gradients blend primaryDark + accentDark while staying uniformly
