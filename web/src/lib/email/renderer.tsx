@@ -341,7 +341,7 @@ export const styleConfigs: Record<string, StyleConfig> = {
     cardStyle: { backgroundColor: '#ffffff', borderRadius: '10px', padding: '24px', border: '1px solid #f0f0f0' },
     iconBoxStyle: { backgroundColor: '#f7f7f8', border: '1px solid #ececec', borderRadius: '10px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' },
     badgeStyle: { padding: '5px 12px', borderRadius: '20px' },
-    buttonShadow: '0 2px 8px rgba(0,0,0,0.08)',
+    buttonShadow: '',
   },
   editorial: {
     fontFamily: "'Lora', Georgia, 'Palatino Linotype', serif",
@@ -385,14 +385,14 @@ export const styleConfigs: Record<string, StyleConfig> = {
     cardStyle: { backgroundColor: '#fffbf0', borderRadius: '16px', padding: '24px', border: '2px solid #c8a96e' },
     iconBoxStyle: { backgroundColor: '#fffbf0', border: '2px solid #c8a96e', borderRadius: '50%', boxShadow: '0 2px 6px rgba(200,169,110,0.35)' },
     badgeStyle: { padding: '5px 14px', borderRadius: '20px' },
-    buttonShadow: '0 3px 10px rgba(200,169,110,0.4)',
+    buttonShadow: '',
   },
   brutalist: {
     fontFamily: "'Space Grotesk', Arial, Helvetica, sans-serif",
     headingFontFamily: "'Space Grotesk', 'Arial Black', Gadget, sans-serif",
     googleFontsUrl: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap",
     bodyBg: '#ffffff',
-    bodyColor: '#000000',
+    bodyColor: '#111111',
     headingWeight: '900',
     headingLetterSpacing: '-0.03em',
     borderRadius: '0',
@@ -451,14 +451,14 @@ export const styleConfigs: Record<string, StyleConfig> = {
     cardStyle: { backgroundColor: '#fffef9', padding: '24px', borderRadius: '14px', border: '1px dashed #d4c5a9' },
     iconBoxStyle: { backgroundColor: '#fffef9', border: '1px dashed #d4c5a9', borderRadius: '50%', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' },
     badgeStyle: { padding: '5px 14px', borderRadius: '20px' },
-    buttonShadow: '0 3px 8px rgba(0,0,0,0.10)',
+    buttonShadow: '',
   },
   bauhaus: {
     fontFamily: "'Work Sans', Verdana, Arial, Helvetica, sans-serif",
     headingFontFamily: "'Bebas Neue', Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif",
     googleFontsUrl: "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;700&display=swap",
     bodyBg: '#ffffff',
-    bodyColor: '#000000',
+    bodyColor: '#111111',
     headingWeight: '900',
     headingLetterSpacing: '-0.02em',
     borderRadius: '0',
@@ -511,7 +511,6 @@ function applyBrandPalette(designStyle: string, base: StyleConfig, palette: Emai
       config.iconBoxStyle = { ...base.iconBoxStyle, backgroundColor: palette.accentLight, border: `2px solid ${palette.accent}`, boxShadow: `0 2px 6px ${palette.accent}55` };
       config.hrStyle = { ...base.hrStyle, borderColor: palette.accent };
       config.containerBorder = `2px solid ${palette.accent}`;
-      config.buttonShadow = `0 3px 10px ${palette.accent}55`;
       break;
     case 'brutalist':
       config.cardStyle = { ...base.cardStyle, backgroundColor: palette.surfaceAlt };
@@ -969,6 +968,8 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
   const needsLightTreatment = hasBgImage || noExplicitBg;
   const fg  = section.textColor || (needsLightTreatment ? '#ffffff' : config.bodyColor);
   const btn = section.buttonColor || primaryColor;
+  const align  = section.align ?? config.heroAlign;
+  const layout = hasBgImage ? 'photo-first' : (section.heroLayout ?? 'photo-first');
 
   // Section-level background: photo → gradient → solid color → brand duotone gradient
   const sectionBgStyle: React.CSSProperties = hasBgImage
@@ -993,38 +994,47 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
         background: section.backgroundImageOverlay ||
           `linear-gradient(to bottom, ${palette.primaryDark}1a 0%, ${palette.accentDark}e6 100%)`,
         padding: spacedPadding('80px 48px', section.spacing),
-        textAlign: config.heroAlign,
+        textAlign: align,
       }
     : {
-        padding: spacedPadding('72px 40px', section.spacing),
-        textAlign: config.heroAlign,
+        padding: spacedPadding(layout === 'photo-bleed' && section.imageUrl ? '36px 40px 56px 40px' : '72px 40px', section.spacing),
+        textAlign: align,
       };
 
   const eyebrowColor = needsLightTreatment ? 'rgba(255,255,255,0.75)' : btn;
   const subColor     = needsLightTreatment ? 'rgba(255,255,255,0.82)' : fg + '99';
   const btnBg        = needsLightTreatment ? '#ffffff' : btn;
-  const btnFg        = needsLightTreatment ? primaryColor : '#ffffff';
-  const btnShadow    = needsLightTreatment ? '0 4px 24px rgba(0,0,0,0.35)' : `0 4px 20px ${btn}55`;
+  const btnFg        = needsLightTreatment ? primaryColor : onButton(btn);
+  // Flat buttons: a coloured glow under a button is one of the surest signs of a generated email.
+  const btnShadow    = config.buttonShadow;
   const linkColor    = needsLightTreatment ? 'rgba(255,255,255,0.88)' : btn;
 
-  return React.createElement(Section, { style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
-    React.createElement('div', { className: 'em-section', style: innerStyle },
-      // Show inline image only when there is no background photo
-      !hasBgImage && section.imageUrl
-        ? linkImage(section.imageLinkUrl, React.createElement(Img, {
-            src: section.imageUrl,
-            alt: section.imageAlt || '',
-            width: '1040',
-            style: {
+  // The photo: above the text (default), between the text and the button ("text-first", reads like a letter),
+  // or edge to edge across the top of the email ("photo-bleed", how most shop emails open).
+  const bleed = layout === 'photo-bleed';
+  const heroImage = !hasBgImage && section.imageUrl
+    ? linkImage(section.imageLinkUrl, React.createElement(Img, {
+        src: section.imageUrl,
+        alt: section.imageAlt || '',
+        width: bleed ? '1200' : '1040',
+        style: bleed
+          ? { width: '100%', display: 'block', margin: '0' }
+          : {
               width: '100%',
               maxWidth: `${section.imageMaxWidth ?? 520}px`,
-              marginBottom: '32px',
               borderRadius: config.borderRadius,
               display: 'block',
-              margin: section.align === 'left' ? '0 0 32px 0' : section.align === 'right' ? '0 0 32px auto' : '0 auto 32px auto',
+              margin: layout === 'text-first'
+                ? (align === 'center' ? '8px auto 28px auto' : align === 'right' ? '8px 0 28px auto' : '8px 0 28px 0')
+                : (align === 'left' ? '0 0 32px 0' : align === 'right' ? '0 0 32px auto' : '0 auto 32px auto'),
             }
-          }))
-        : null,
+      }))
+    : null;
+
+  return React.createElement(Section, { style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
+    bleed ? heroImage : null,
+    React.createElement('div', { className: 'em-section', style: innerStyle },
+      layout === 'photo-first' ? heroImage : null,
       // Eyebrow label
       section.eyebrow
         ? renderEyebrow(section.eyebrow, eyebrowColor, config, preview, si)
@@ -1072,6 +1082,7 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
             }
           }, section.subheading)
         : null,
+      layout === 'text-first' ? heroImage : null,
       // Primary CTA button
       section.buttonText
         ? React.createElement(Button, {
@@ -2040,7 +2051,7 @@ function renderCta(section: EmailSection, config: StyleConfig, primaryColor: str
               fontSize: '16px',
               borderRadius: config.buttonBorderRadius,
               textDecoration: 'none',
-              boxShadow: hasBgImage ? '0 4px 24px rgba(0,0,0,0.4)' : '0 4px 20px rgba(0,0,0,0.25)',
+              boxShadow: config.buttonShadow,
             }
           }, section.buttonText)
         : null,

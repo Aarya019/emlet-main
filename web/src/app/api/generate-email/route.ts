@@ -9,6 +9,7 @@ import { generateEmailHtml } from '@/lib/email/renderer';
 import { brandFontPairing } from '@/lib/brand-fonts';
 import { batchFetchPexelsImages, styleImageConfig } from '@/lib/images/pexels';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
+import { readStoreMedia } from '@/lib/brand/site-scrape';
 
 // Vercel max function duration (Pro plan allows up to 300s; target well under that)
 export const maxDuration = 60;
@@ -71,6 +72,11 @@ export async function POST(request: NextRequest) {
         ? await getDefaultBrandProfile(user.id)
         : null;
 
+    // The brand's own products and photos, read while the record is created (at most 6s, never fails the email).
+    const storeMediaPromise = brandProfile?.website_url
+      ? readStoreMedia(brandProfile.website_url, 6000).catch(() => null)
+      : Promise.resolve(null);
+
     // Create initial generation record with 'generating' status
     const initialGeneration = await createEmailGeneration({
       user_id: user.id,
@@ -97,10 +103,13 @@ export async function POST(request: NextRequest) {
 
     try {
       // Generate email content with Claude
+      const storeMedia = await storeMediaPromise;
+      if (storeMedia) console.log(`Store media: ${storeMedia.products.length} products, ${storeMedia.photos.length} photos`);
       const emailContent = await generateEmailContent(
-        prompt.trim(), 
-        brandProfile, 
-        designStyle
+        prompt.trim(),
+        brandProfile,
+        designStyle,
+        storeMedia,
       );
 
       // Strip any HTML tags Claude may have injected into plain text fields
@@ -138,70 +147,49 @@ export async function POST(request: NextRequest) {
       // it to chance.
       const countImages = () => emailContent.sections.reduce((total, s) => {
         let n = 0;
-        if (s.imageKeyword) n++;
+        if (s.imageKeyword || (s.imageUrl && s.type !== 'header' && s.type !== 'footer')) n++;
         if (s.backgroundImageKeyword) n++;
-        n += s.images?.filter(img => img.keyword).length ?? 0;
-        n += s.products?.filter(p => p.keyword).length ?? 0;
+        n += s.images?.filter(img => img.keyword || img.url).length ?? 0;
+        n += s.products?.filter(p => p.keyword || p.imageUrl).length ?? 0;
         return total + n;
       }, 0);
 
-      const fallbackKeywordByType: Record<string, string> = {
-        promotional: 'product showcase display modern studio light',
-        newsletter: 'team collaboration bright modern office',
-        educational: 'focused person learning workspace natural light',
-        transactional: 'clean modern office desk laptop',
-        other: 'modern professional workspace natural light',
-      };
-      // A different keyword from the primary fallback — using the same string
-      // twice would dedupe to the identical photo in both spots (batch image
-      // fetching treats identical keywords as one request).
-      const secondaryFallbackKeywordByType: Record<string, string> = {
-        promotional: 'customer using product lifestyle natural light',
-        newsletter: 'person reading laptop cafe morning light',
-        educational: 'notebook desk study bright natural light',
-        transactional: 'hands typing keyboard close up soft light',
-        other: 'team working together bright office window light',
-      };
+      // Fallback photos: plain, concrete subjects for the kind of business, never office stock for a café or shop.
+      const industry = (brandProfile?.industry || '').toLowerCase();
+      const fallbackPair: [string, string] =
+        /food|beverage|caf|coffee|bakery|restaurant/.test(industry) ? ['coffee and pastries on table', 'cafe counter']
+        : /fashion|apparel/.test(industry) ? ['folded clothes on shelf', 'clothing rack in shop']
+        : /beauty|wellness/.test(industry) ? ['skincare bottles on shelf', 'woman applying face cream']
+        : /sport|fitness/.test(industry) ? ['running shoes on track', 'gym weights']
+        : /travel|hospitality/.test(industry) ? ['hotel room with window', 'coastal town street']
+        : /retail|e-commerce|commerce/.test(industry) ? ['shop shelf with products', 'packed parcel on table']
+        : ['notebook and coffee on desk', 'people talking at table'];
 
       if (countImages() === 0) {
-        const fallbackKeyword = brandProfile?.industry
-          ? `${brandProfile.industry} professional workspace natural light`
-          : fallbackKeywordByType[normalizedEmailType] || fallbackKeywordByType.other;
-
         const heroSection = emailContent.sections.find(s => s.type === 'hero');
-        if (heroSection) {
-          heroSection.backgroundImageKeyword = fallbackKeyword;
-        }
+        if (heroSection) heroSection.imageKeyword = fallbackPair[0];
       }
 
       if (countImages() < 2) {
-        const secondaryKeyword = brandProfile?.industry
-          ? `${brandProfile.industry} team at work bright natural light`
-          : secondaryFallbackKeywordByType[normalizedEmailType] || secondaryFallbackKeywordByType.other;
-
         // Prefer filling an existing image-capable section that has no image yet.
-        const emptyImageTextSection = emailContent.sections.find(s => s.type === 'image-text' && !s.imageKeyword);
+        const emptyImageTextSection = emailContent.sections.find(s => s.type === 'image-text' && !s.imageKeyword && !s.imageUrl);
         const emptyGallerySection = emailContent.sections.find(s => (s.type === 'gallery' || s.type === 'image-block') && !s.images?.length);
 
         if (emptyImageTextSection) {
-          emptyImageTextSection.imageKeyword = secondaryKeyword;
+          emptyImageTextSection.imageKeyword = fallbackPair[1];
         } else if (emptyGallerySection) {
-          emptyGallerySection.images = [{ keyword: secondaryKeyword, url: '', alt: '' }];
+          emptyGallerySection.images = [{ keyword: fallbackPair[1], url: '', alt: '' }];
         } else {
-          // No existing section can hold a second image — add a lightweight one.
+          // No section can hold a second photo: add a photo on its own, with no made-up words around it.
           const newSection = {
-            type: 'image-text' as const,
-            heading: 'Built for people like you',
-            text: "We're glad you're here - here's a closer look at what makes this worth your time.",
-            imageKeyword: secondaryKeyword,
-            imagePosition: 'left' as const,
+            type: 'image-block' as const,
+            images: [{ keyword: fallbackPair[1], url: '', alt: '' }],
           };
+          const ctaIndex = emailContent.sections.map(s => s.type).lastIndexOf('cta');
           const footerIndex = emailContent.sections.findIndex(s => s.type === 'footer');
-          if (footerIndex >= 0) {
-            emailContent.sections.splice(footerIndex, 0, newSection);
-          } else {
-            emailContent.sections.push(newSection);
-          }
+          const at = ctaIndex >= 0 ? ctaIndex : footerIndex;
+          if (at >= 0) emailContent.sections.splice(at, 0, newSection);
+          else emailContent.sections.push(newSection);
         }
       }
 

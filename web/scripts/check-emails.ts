@@ -174,6 +174,11 @@ async function main() {
   for (const style of STYLES) {
     const page = { color: styleConfigs[style].bodyBg, text: styleConfigs[style].bodyColor, dark: style === 'cyberpunk' };
     emails.push({ label: `ai-shop/${style}`, email: applyLayout(shopEmail(), 'shop', palette, page), style, brand });
+    // The other two compositions (the shop email defaults to "catalogue"): letter puts the photo after the text
+    // and ends without a band; poster centres everything.
+    for (const composition of ['letter', 'poster']) {
+      emails.push({ label: `ai-shop-${composition}/${style}`, email: applyLayout({ ...shopEmail(), composition }, 'shop', palette, page), style, brand });
+    }
   }
   for (const meta of await getAllTemplatesMeta()) {
     const tpl = await loadTemplate(meta.slug);
