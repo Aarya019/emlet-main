@@ -25,9 +25,21 @@ const px = (style: string, prop: string): number | null => {
  * padding of the tables and cells around it (what Outlook goes by; divs are not counted).
  */
 export function imageSlots(html: string, emailWidth = EMAIL_WIDTH): Array<{ tag: string; index: number; slot: number }> {
+  return tagSlots(html, emailWidth, (name) => name === 'img');
+}
+
+/**
+ * The same walk for any tags: each opening <img>, <a>, <table> or <td> that `want` picks, with the width it has to
+ * work in (for an img or a link, the cell it sits in; for a table or cell, its own inner width).
+ */
+export function tagSlots(
+  html: string,
+  emailWidth: number,
+  want: (name: 'img' | 'a' | 'table' | 'td', tag: string) => boolean,
+): Array<{ tag: string; index: number; slot: number }> {
   const out: Array<{ tag: string; index: number; slot: number }> = [];
   const stack: Array<{ name: string; inner: number }> = [];
-  const re = /<!--[\s\S]*?-->|<\/?(table|td|th|img)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+  const re = /<!--[\s\S]*?-->|<\/?(table|td|th|img|a)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
   const current = () => (stack.length ? stack[stack.length - 1].inner : emailWidth);
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
@@ -39,8 +51,8 @@ export function imageSlots(html: string, emailWidth = EMAIL_WIDTH): Array<{ tag:
       if (i >= 0) stack.length = i;
       continue;
     }
-    if (name === 'img') {
-      out.push({ tag, index: m.index, slot: current() });
+    if (name === 'img' || name === 'a') {
+      if (want(name, tag)) out.push({ tag, index: m.index, slot: current() });
       continue;
     }
     const outer = current();
@@ -64,6 +76,7 @@ export function imageSlots(html: string, emailWidth = EMAIL_WIDTH): Array<{ tag:
       right = px(style, 'padding-right') ?? right;
       w = Math.max(0, w - left - right);
     }
+    if (want(name as 'table' | 'td', tag)) out.push({ tag, index: m.index, slot: Math.floor(w) });
     stack.push({ name, inner: Math.floor(w) });
   }
   return out;

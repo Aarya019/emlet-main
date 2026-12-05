@@ -8,7 +8,7 @@ import type { GeneratedEmail, EmailSection, FrameOverride, BorderOverride, Eleme
 import { FONT_REGISTRY, fontFamilyCSS, fontVariants, resolveFontName, styleStartFonts, type FontCategory } from '@/lib/email/renderer';
 import { outlookFontStack, SYSTEM_FONT_NAMES } from '@/lib/email/outlook';
 import { runEmailChecklist } from '@/lib/email/checklist';
-import { clipLevel, EDITOR_ATTR_RE, formatKb, GMAIL_CLIP_BYTES } from '@/lib/email/gmail-clip';
+import { clipLevel, emailHtmlBytes, formatKb, GMAIL_CLIP_BYTES } from '@/lib/email/gmail-clip';
 import PollResults from '@/components/PollResults';
 import ImageUploadInput from '@/components/ImageUploadInput';
 import IconPicker from '@/components/IconPicker';
@@ -113,7 +113,7 @@ type InboxSim = 'design' | 'dark' | 'outlook' | 'gmail';
 const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
   { value: 'design', label: 'Design', note: '' },
   { value: 'dark', label: 'Dark mode', note: 'Simulates apps that fully invert colours in dark mode, like Outlook on Windows. Your email asks to stay light, which Gmail\u2019s apps and Apple Mail respect, so this is the worst case. Photos keep their colours, and your logo keeps the colour behind it, though Outlook on Windows can still darken that. A logo with a thin white outline is safest.' },
-  { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners, no shadows, gradients or background photos, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts (the fonts in Email settings are kept). It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
+  { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners (rounded buttons keep theirs), no shadows or gradients, background photos only from Emlet\u2019s own photos and uploads, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts (the fonts in Email settings are kept). It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
   { value: 'gmail', label: 'Gmail', note: 'Approximates Gmail: web fonts fall back to Arial or Georgia (the fonts in Email settings are kept), and anything past Gmail\u2019s 102KB limit is cut off behind \u201cMessage clipped\u201d.' },
 ];
 
@@ -124,14 +124,13 @@ const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
  */
 function measureEmailHtml(html: string | null | undefined): { bytes: number; clipFrom: number | null } {
   if (!html) return { bytes: 0, clipFrom: null };
-  const enc = new TextEncoder();
-  const bytes = enc.encode(html.replace(EDITOR_ATTR_RE, '')).length;
+  const bytes = emailHtmlBytes(html);
   let clipFrom: number | null = null;
   if (bytes > GMAIL_CLIP_BYTES) {
     const re = /data-em-root="(\d+)"/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(html))) {
-      const before = enc.encode(html.slice(0, m.index).replace(EDITOR_ATTR_RE, '')).length;
+      const before = emailHtmlBytes(html.slice(0, m.index));
       if (before > GMAIL_CLIP_BYTES) { clipFrom = parseInt(m[1], 10); break; }
     }
   }
@@ -1157,8 +1156,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         'img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
     }
     if (mode === 'outlook') {
-      css = 'body *{border-radius:0!important;box-shadow:none!important;text-shadow:none!important;background-image:none!important}' +
+      css = 'body *:not(.em-btn){border-radius:0!important}' +
+        'body *{box-shadow:none!important;text-shadow:none!important;background-image:none!important}' +
         'table[style*="padding"],div[style*="padding"]{padding:0!important}';
+      // Sent emails carry an Outlook-only copy (VML) of rounded buttons and of background photos from Emlet's own
+      // image hosts, with the tint drawn into the photo and the block's padding kept, so those stay as designed.
+      Array.from(document.querySelectorAll('[data-em-bgphoto]')).forEach(function(el) {
+        el.style.setProperty('background-image', el.style.backgroundImage, 'important');
+        var inner = el.querySelector('.em-section');
+        if (inner) {
+          inner.style.setProperty('background-image', inner.style.backgroundImage, 'important');
+          ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'].forEach(function(p) {
+            inner.style.setProperty(p, inner.style.getPropertyValue(p), 'important');
+          });
+        }
+      });
       Array.from(document.querySelectorAll('img[width]')).forEach(function(img) {
         var w = img.getAttribute('width');
         if (!/^\\d+$/.test(w || '')) return;

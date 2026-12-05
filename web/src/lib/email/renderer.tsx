@@ -35,6 +35,8 @@ import {
   applyElementStyles,
 } from '@/lib/email/overrides';
 import { addOutlookShell, gradientWithFallback, solidFromGradient } from '@/lib/email/outlook';
+import { vmlBackgrounds, vmlButtons } from '@/lib/email/outlook-vml';
+import { tintablePhoto } from '@/lib/email/bg-photo';
 import { contrastRatio, mutedTextOn } from '@/lib/colors/contrast';
 import { fitImageWidths } from './image-widths';
 import { imageSize, type ImageSize } from './image-size';
@@ -1041,6 +1043,22 @@ function fitLogo(section: EmailSection, config: StyleConfig, defaultHeight: numb
 /** Width of the email's content area: the frame width less the frame's own side padding (40px each side). */
 const contentWidth = (config: StyleConfig) => (config.frameWidth ?? 600) - 80;
 
+/**
+ * Marks a block with a background photo for Outlook's VML copy of it (see outlook-vml.ts): the photo, the tint
+ * over it and the fallback colour. In the editor's preview, only a mark the Outlook simulation reads.
+ */
+function photoMarks(section: EmailSection, inner: React.CSSProperties, outer: React.CSSProperties, preview: boolean): Record<string, string> {
+  const src = section.backgroundImageUrl;
+  if (!src || !tintablePhoto(src)) return {};
+  if (preview) return { 'data-em-bgphoto': '1' };
+  const tint = typeof inner.background === 'string' ? inner.background : '';
+  return {
+    'data-vml-src': src,
+    ...(tint ? { 'data-vml-tint': tint } : {}),
+    ...(typeof outer.backgroundColor === 'string' ? { 'data-vml-color': outer.backgroundColor } : {}),
+  };
+}
+
 function renderHero(section: EmailSection, config: StyleConfig, primaryColor: string, palette: EmailColorPalette, si = 0, preview = false): React.ReactElement {
   const hasBgImage = !!section.backgroundImageUrl;
   // True when nothing at all was set — the structural fallback path, which now
@@ -1123,7 +1141,7 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
 
   const bleedTop = bleed && heroImage ? spacingPx(section.spacing?.top) : undefined;
 
-  return React.createElement(Section, { style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
+  return React.createElement(Section, { ...photoMarks(section, innerStyle, sectionBgStyle, preview), style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
     bleedTop ? spacerDiv(bleedTop) : null,
     bleed ? heroImage : null,
     React.createElement('div', { className: 'em-section', style: innerStyle },
@@ -2094,7 +2112,7 @@ function renderCta(section: EmailSection, config: StyleConfig, primaryColor: str
         textAlign: (section.align ?? 'center') as 'left' | 'center' | 'right',
       };
 
-  return React.createElement(Section, { style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
+  return React.createElement(Section, { ...photoMarks(section, innerStyle, sectionBgStyle, preview), style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
     React.createElement('div', { className: 'em-section', style: innerStyle },
       section.eyebrow
         ? renderEyebrow(section.eyebrow, hasBgImage ? 'rgba(255,255,255,0.75)' : btn, config, preview, si)
@@ -3625,7 +3643,9 @@ export async function generateEmailHtml(
 
   // Gmail and Outlook for Windows don't show SVG images, so outside the editor's preview every block icon points
   // at Emlet's own PNG copy (/api/icon) instead of Iconify's SVG.
-  const finalHtml = preview ? html : pngIcons(html);
+  // Outlook for Windows also gets VML copies of rounded buttons and background photos (outlook-vml.ts).
+  const width = email.frame?.width ?? 600;
+  const finalHtml = preview ? html : vmlBackgrounds(vmlButtons(pngIcons(html), width), iconBaseUrl(), width);
 
   // Generate readable React code string (for display/export)
   const reactCode = generateReactCodeString(email, designStyle, brandName, primaryColor);
