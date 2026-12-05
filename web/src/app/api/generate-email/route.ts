@@ -5,7 +5,7 @@ import { generateEmailContent } from '@/lib/ai/claude';
 import { getDefaultBrandProfile, getBrandProfile, getOrCreateProfile } from '@/lib/db/queries';
 import { deductCredits } from '@/lib/db/queries';
 import { createEmailGeneration } from '@/lib/db/queries';
-import { generateEmailHtml } from '@/lib/email/renderer';
+import { generateEmailHtml, styleStartFonts } from '@/lib/email/renderer';
 import { brandFontPairing } from '@/lib/brand-fonts';
 import { batchFetchPexelsImages, styleImageConfig } from '@/lib/images/pexels';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
@@ -305,10 +305,9 @@ export async function POST(request: NextRequest) {
         return updated;
       });
 
-      // The brand kit's fonts replace the style's default fonts when the brand has them.
-      const brandPairing = brandFontPairing(brandProfile);
-      if (brandPairing && !emailContent.fontPairing) {
-        emailContent.fontPairing = brandPairing;
+      // New emails start in the brand kit's fonts, or else the style's email-safe pair for the variant the AI picked.
+      if (!emailContent.fontPairing) {
+        emailContent.fontPairing = brandFontPairing(brandProfile) ?? styleStartFonts(designStyle, emailContent.fontVariant);
         emailContent.fontVariant = undefined;
       }
 

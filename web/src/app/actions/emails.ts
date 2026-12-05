@@ -35,7 +35,7 @@ export async function startBlankEmail(_prev: StartBlankEmailState, formData: For
   // getBrandProfile only returns a brand this user owns, so a forged id falls back to no brand.
   const brand = brandId ? await getBrandProfile(brandId, user.id) : null;
 
-  // The brand kit's fonts carry over to the new email.
+  // The brand kit's fonts carry over to the new email; without them it starts in the style's email-safe fonts.
   const email: GeneratedEmail = withBrandFonts({
     subject: 'Untitled email',
     previewText: '',
@@ -43,7 +43,7 @@ export async function startBlankEmail(_prev: StartBlankEmailState, formData: For
     sections: [],
     // A blank email starts plain: no coloured bar across the top. It can be turned back on under the email's frame settings.
     frame: { accentBar: 'none' },
-  }, brand);
+  }, brand, style);
   const { html, reactCode } = await generateEmailHtml(email, style, brand);
 
   const generation = await createEmailGeneration({
