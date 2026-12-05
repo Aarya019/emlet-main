@@ -74,6 +74,13 @@ export async function POST(request: NextRequest) {
       effectiveDesignStyle,
     );
 
+    // Gradients are no longer an option for blocks. Keep one only where the email already had that exact
+    // gradient (so an edit doesn't silently restyle an older email); drop any the model added.
+    const existingGradients = new Set(emailContent.sections.map(s => s.backgroundGradient).filter(Boolean));
+    for (const section of aiResult.sections) {
+      if (section.backgroundGradient && !existingGradients.has(section.backgroundGradient)) delete section.backgroundGradient;
+    }
+
     // ── Image resolution ─────────────────────────────────────────────────────
     // Build rawKeyword → resolvedUrl cache from the ORIGINAL email so unchanged
     // images don't burn Pexels API quota.

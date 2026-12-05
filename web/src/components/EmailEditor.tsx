@@ -678,18 +678,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     html:          { html: '' },
   };
 
-  const GRADIENT_PRESETS: Array<{ label: string; css: string }> = [
-    { label: 'Midnight',  css: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)' },
-    { label: 'Sunset',    css: 'linear-gradient(135deg, #ff512f 0%, #dd2476 100%)' },
-    { label: 'Ocean',     css: 'linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)' },
-    { label: 'Violet',    css: 'linear-gradient(135deg, #5f2c82 0%, #49a09d 100%)' },
-    { label: 'Emerald',   css: 'linear-gradient(135deg, #0f3d3e 0%, #1a936f 100%)' },
-    { label: 'Peach',     css: 'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)' },
-    { label: 'Blush',     css: 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)' },
-    { label: 'Cyan Glow', css: 'linear-gradient(135deg, #00c2c2 0%, #005f5f 100%)' },
-    { label: 'Slate',     css: 'linear-gradient(135deg, #414345 0%, #232526 100%)' },
-  ];
-
   useEffect(() => {
     loadEmail();
   }, [emailId]);
@@ -4112,47 +4100,27 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         <input
                                           type="color"
                                           value={section.backgroundColor || '#ffffff'}
-                                          onChange={e => updateSection(index, { backgroundColor: e.target.value })}
+                                          onChange={e => updateSection(index, { backgroundColor: e.target.value, backgroundGradient: undefined })}
                                           className="w-7 h-7 rounded cursor-pointer border border-white/20 bg-transparent p-0.5 flex-shrink-0"
                                         />
                                         <input
                                           type="text"
                                           value={section.backgroundColor || ''}
-                                          onChange={e => updateSection(index, { backgroundColor: e.target.value || undefined })}
+                                          onChange={e => updateSection(index, { backgroundColor: e.target.value || undefined, backgroundGradient: undefined })}
                                           className="flex-1 min-w-0 px-1.5 py-1 bg-white/5 border border-white/10 rounded text-white text-[11px] font-mono focus:outline-none focus:border-primary transition-colors placeholder-white/20"
                                           placeholder="default"
                                         />
                                       </div>
-                                      <div className="mt-1.5">
-                                        <label className="block text-[10px] text-white/30 mb-1 uppercase tracking-wider">Gradient <span className="normal-case text-white/20">(overrides background)</span></label>
-                                        <div className="flex flex-wrap gap-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => updateSection(index, { backgroundGradient: undefined })}
-                                            title="None"
-                                            className={`w-7 h-7 rounded border flex items-center justify-center bg-white/5 transition-colors ${!section.backgroundGradient ? 'border-primary' : 'border-white/15 hover:border-white/30'}`}
-                                          >
-                                            <svg className="w-3 h-3 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                                          </button>
-                                          {GRADIENT_PRESETS.map(preset => (
-                                            <button
-                                              key={preset.label}
-                                              type="button"
-                                              onClick={() => updateSection(index, { backgroundGradient: preset.css })}
-                                              title={preset.label}
-                                              style={{ background: preset.css }}
-                                              className={`w-7 h-7 rounded border transition-transform hover:scale-110 ${section.backgroundGradient === preset.css ? 'border-primary ring-1 ring-primary' : 'border-white/15'}`}
-                                            />
-                                          ))}
-                                        </div>
-                                        <input
-                                          type="text"
-                                          value={section.backgroundGradient || ''}
-                                          onChange={e => updateSection(index, { backgroundGradient: e.target.value || undefined })}
-                                          className="mt-1.5 w-full px-1.5 py-1 bg-white/5 border border-white/10 rounded text-white text-[11px] font-mono focus:outline-none focus:border-primary transition-colors placeholder-white/20"
-                                          placeholder="custom CSS, e.g. linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)"
-                                        />
-                                      </div>
+                                      {/* Gradients are no longer offered (Outlook drops them). An older block that still has one can clear it here. */}
+                                      {section.backgroundGradient && (
+                                        <button
+                                          type="button"
+                                          onClick={() => updateSection(index, { backgroundGradient: undefined })}
+                                          className="mt-1.5 text-[11px] text-white/30 hover:text-red-400 transition-colors"
+                                        >
+                                          Remove gradient
+                                        </button>
+                                      )}
                                     </div>
                                     <div>
                                       <label className="block text-[10px] text-white/30 mb-1 uppercase tracking-wider">Text</label>
@@ -4311,20 +4279,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                       className="w-full px-0 py-1 bg-transparent border-0 text-white focus:outline-none focus:ring-0 placeholder-white/30"
                       placeholder="Enter preview text…"
                     />
-                  </div>
-
-                  {/* Email Type */}
-                  <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
-                    <label className="block text-xs font-medium text-white/65 mb-1.5">Email Type</label>
-                    <select
-                      value={editedEmail.emailType || 'other'}
-                      onChange={e => updateEmailField('emailType', e.target.value)}
-                      className="w-full px-0 py-1 bg-transparent border-0 text-white focus:outline-none focus:ring-0"
-                    >
-                      {['promotional', 'newsletter', 'educational', 'transactional', 'other'].map(t => (
-                        <option key={t} value={t} className="bg-surface capitalize">{t}</option>
-                      ))}
-                    </select>
                   </div>
 
                   {/* Font Picker */}
