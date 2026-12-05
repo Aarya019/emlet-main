@@ -11,6 +11,38 @@ const FLOOR = 130;
 const PX = 70, PW = 32, PH = 28;
 const GRAVITY = 0.72, JUMP_V = -14.5;
 
+// ── colours, read from the site's theme tokens (globals.css) so the game matches the app ──
+type Palette = { page: string; surface: string; ink: string; primary: string; bright: string; danger: string; font: string; mono: string };
+
+const FALLBACK: Palette = {
+  page: '#f8fafc', surface: '#ffffff', ink: '#0b1220', primary: '#bd3d0b', bright: '#f97316', danger: '#dc2626',
+  font: 'system-ui, sans-serif', mono: 'ui-monospace, monospace',
+};
+
+function readPalette(el: HTMLElement): Palette {
+  const cs = getComputedStyle(el);
+  const v = (name: string, fb: string) => cs.getPropertyValue(name).trim() || fb;
+  return {
+    page: v('--color-black', FALLBACK.page),
+    surface: v('--surface', FALLBACK.surface),
+    ink: v('--color-white', FALLBACK.ink),
+    primary: v('--primary', FALLBACK.primary),
+    bright: v('--primary-bright', FALLBACK.bright),
+    danger: FALLBACK.danger,
+    font: getComputedStyle(document.body).fontFamily || FALLBACK.font,
+    mono: v('--font-geist-mono', '') ? `${v('--font-geist-mono', '')}, ui-monospace, monospace` : FALLBACK.mono,
+  };
+}
+
+// '#rrggbb' (or '#rgb') at an opacity; any other colour string is returned as is
+function alpha(hex: string, a: number) {
+  let h = hex.replace('#', '');
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return hex;
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 // ── rounded-rect helper ──
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -27,11 +59,11 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 }
 
 // ── draw the cat character ──
-function drawCat(ctx: CanvasRenderingContext2D, x: number, y: number, alive: boolean, frame: number) {
-  const bodyColor  = alive ? '#f0c060' : '#ff5566';
-  const darkColor  = alive ? '#c8983a' : '#cc3344';
-  const eyeColor   = '#1a1a2e';
-  const noseColor  = alive ? '#ff9988' : '#dd2233';
+function drawCat(ctx: CanvasRenderingContext2D, x: number, y: number, alive: boolean, frame: number, pal: Palette) {
+  const bodyColor  = alive ? pal.bright : pal.danger;
+  const darkColor  = alive ? pal.primary : alpha(pal.danger, 0.8);
+  const eyeColor   = pal.ink;
+  const noseColor  = alive ? '#fdba74' : '#fca5a5';
 
   // walking leg bob (only when alive & grounded)
   const legSwing = alive ? Math.sin(frame * 0.22) * 3 : 0;
@@ -115,7 +147,7 @@ function drawCat(ctx: CanvasRenderingContext2D, x: number, y: number, alive: boo
   ctx.fill();
 
   // whiskers
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
   ctx.lineWidth = 0.9;
   for (const [dx, dy, len, dir] of [[-3, 7, 10, -1], [-3, 9, 9, -1], [3, 7, 10, 1], [3, 9, 9, 1]] as [number,number,number,number][]) {
     ctx.beginPath();
@@ -131,31 +163,24 @@ function drawCat(ctx: CanvasRenderingContext2D, x: number, y: number, alive: boo
   ctx.beginPath(); rr(ctx, x + PW - 12, legY - legSwing,  8, 7, 3); ctx.fill();
 }
 
-// ── draw one obstacle (spam email column) ──
-function drawObstacle(ctx: CanvasRenderingContext2D, ob: { x: number; w: number; h: number }) {
+// ── draw one obstacle (spam email column): flat ink block with a white envelope and a red "spam" dot ──
+function drawObstacle(ctx: CanvasRenderingContext2D, ob: { x: number; w: number; h: number }, pal: Palette) {
   const x = ob.x, y = FLOOR - ob.h, w = ob.w, h = ob.h;
   // column body
-  ctx.fillStyle = 'rgba(180,40,80,0.82)';
+  ctx.fillStyle = alpha(pal.ink, 0.88);
   rr(ctx, x, y, w, h, 4);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,100,140,0.35)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  // glowing top
-  const grd = ctx.createLinearGradient(x, y, x, y + 10);
-  grd.addColorStop(0, 'rgba(255,80,130,0.95)');
-  grd.addColorStop(1, 'rgba(180,40,80,0)');
-  ctx.fillStyle = grd;
-  rr(ctx, x, y, w, 10, 4);
-  ctx.fill();
-  // tiny envelope icon on obstacle
-  ctx.fillStyle = 'rgba(255,200,210,0.5)';
+  // envelope icon
   const ex = x + w / 2 - 6, ey = y + 6;
+  ctx.fillStyle = alpha(pal.surface, 0.9);
   rr(ctx, ex, ey, 12, 9, 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,180,200,0.6)';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath(); ctx.moveTo(ex + 1, ey + 1); ctx.lineTo(ex + 6, ey + 4); ctx.lineTo(ex + 11, ey + 1); ctx.stroke();
+  ctx.strokeStyle = alpha(pal.ink, 0.55);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(ex + 1, ey + 1); ctx.lineTo(ex + 6, ey + 4.5); ctx.lineTo(ex + 11, ey + 1); ctx.stroke();
+  // spam badge
+  ctx.fillStyle = pal.danger;
+  ctx.beginPath(); ctx.arc(ex + 12, ey, 2.6, 0, Math.PI * 2); ctx.fill();
 }
 
 function RunnerGame() {
@@ -194,118 +219,122 @@ function RunnerGame() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const s = sRef.current;
+    const pal = readPalette(canvas);
+    // sharp on high-density screens: draw at device pixels, show at CSS size
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = CW * dpr;
+    canvas.height = CH * dpr;
 
     function draw() {
-      // sky gradient background
-      const sky = ctx!.createLinearGradient(0, 0, 0, CH);
-      sky.addColorStop(0, '#0d0d1f');
-      sky.addColorStop(1, '#111128');
-      ctx!.fillStyle = sky;
-      ctx!.fillRect(0, 0, CW, CH);
+      const c = ctx!;
+      c.save();
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // parallax stars
+      // flat light background
+      c.fillStyle = pal.surface;
+      c.fillRect(0, 0, CW, CH);
+
+      // drifting dot field (the "stars"), like the homepage's dots
       s.stars.forEach(st => {
-        ctx!.fillStyle = `rgba(200,220,255,${0.25 + st.r * 0.12})`;
-        ctx!.beginPath();
-        ctx!.arc(st.x, st.y, st.r * 0.7, 0, Math.PI * 2);
-        ctx!.fill();
+        c.fillStyle = alpha(pal.ink, 0.08 + st.r * 0.04);
+        c.beginPath();
+        c.arc(st.x, st.y, 0.6 + st.r * 0.45, 0, Math.PI * 2);
+        c.fill();
       });
 
-      // distant city silhouette (static)
-      ctx!.fillStyle = 'rgba(80,60,140,0.18)';
+      // distant skyline (static), very faint
       const buildings = [
         [20,  50, 18, 40], [42,  55, 14, 35], [60,  45, 22, 45],
         [86,  58, 12, 32], [102, 48, 20, 42], [126, 52, 16, 38],
         [146, 44, 24, 46], [174, 56, 14, 34], [192, 46, 18, 44],
         [480, 50, 18, 40], [502, 42, 24, 48], [528, 55, 15, 35],
       ];
-      buildings.forEach(([bx, by, bw, bh]) => {
-        ctx!.fillRect(bx, FLOOR - bh, bw, bh);
-        // window dots
-        ctx!.fillStyle = 'rgba(200,180,255,0.2)';
+      buildings.forEach(([bx, , bw, bh]) => {
+        c.fillStyle = alpha(pal.ink, 0.045);
+        c.fillRect(bx, FLOOR - bh, bw, bh);
+        c.fillStyle = alpha(pal.bright, 0.18);
         for (let wx = bx + 3; wx < bx + bw - 3; wx += 5) {
           for (let wy = FLOOR - bh + 4; wy < FLOOR - 4; wy += 6) {
-            ctx!.fillRect(wx, wy, 2, 3);
+            c.fillRect(wx, wy, 2, 3);
           }
         }
-        ctx!.fillStyle = 'rgba(80,60,140,0.18)';
       });
 
-      // neon ground strip
-      const groundGrd = ctx!.createLinearGradient(0, FLOOR, 0, CH);
-      groundGrd.addColorStop(0, 'rgba(0,255,180,0.12)');
-      groundGrd.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx!.fillStyle = groundGrd;
-      ctx!.fillRect(0, FLOOR, CW, CH - FLOOR);
+      // ground
+      c.fillStyle = pal.page;
+      c.fillRect(0, FLOOR, CW, CH - FLOOR);
 
       // floor line
-      ctx!.strokeStyle = 'rgba(0,255,200,0.55)';
-      ctx!.lineWidth = 1.5;
-      ctx!.setLineDash([]);
-      ctx!.shadowColor = '#00ffc8';
-      ctx!.shadowBlur = 6;
-      ctx!.beginPath();
-      ctx!.moveTo(0, FLOOR); ctx!.lineTo(CW, FLOOR);
-      ctx!.stroke();
-      ctx!.shadowBlur = 0;
+      c.strokeStyle = alpha(pal.ink, 0.18);
+      c.lineWidth = 1;
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(0, FLOOR + 0.5); c.lineTo(CW, FLOOR + 0.5);
+      c.stroke();
 
       // scrolling dashes
-      ctx!.strokeStyle = 'rgba(0,255,160,0.18)';
-      ctx!.lineWidth = 1;
-      ctx!.setLineDash([14, 10]);
-      ctx!.lineDashOffset = -s.trackOff;
-      ctx!.beginPath();
-      ctx!.moveTo(0, FLOOR + 12); ctx!.lineTo(CW, FLOOR + 12);
-      ctx!.stroke();
-      ctx!.setLineDash([]);
+      c.strokeStyle = alpha(pal.bright, 0.35);
+      c.lineWidth = 1;
+      c.setLineDash([14, 10]);
+      c.lineDashOffset = -s.trackOff;
+      c.beginPath();
+      c.moveTo(0, FLOOR + 12.5); c.lineTo(CW, FLOOR + 12.5);
+      c.stroke();
+      c.setLineDash([]);
 
       // scrolling pebbles
       s.pebbles.forEach(p => {
-        ctx!.fillStyle = 'rgba(0,200,140,0.18)';
-        ctx!.beginPath();
-        ctx!.ellipse(p.x, p.y, p.r * 1.5, p.r, 0, 0, Math.PI * 2);
-        ctx!.fill();
+        c.fillStyle = alpha(pal.ink, 0.1);
+        c.beginPath();
+        c.ellipse(p.x, p.y, p.r * 1.5, p.r, 0, 0, Math.PI * 2);
+        c.fill();
       });
 
       // obstacles
-      s.obstacles.forEach(ob => drawObstacle(ctx!, ob));
+      s.obstacles.forEach(ob => drawObstacle(c, ob, pal));
 
       // cat
-      drawCat(ctx!, PX, s.playerY, s.phase !== 'dead', s.frame);
+      drawCat(c, PX, s.playerY, s.phase !== 'dead', s.frame, pal);
 
       // HUD
-      ctx!.shadowBlur = 0;
-      ctx!.textBaseline = 'middle';
+      c.textBaseline = 'middle';
       if (s.phase === 'playing') {
-        ctx!.fillStyle = 'rgba(0,255,200,0.55)';
-        ctx!.font = '700 13px ui-monospace, monospace';
-        ctx!.textAlign = 'right';
-        ctx!.fillText(String(Math.floor(s.score)).padStart(5, '0'), CW - 12, 16);
+        c.fillStyle = alpha(pal.ink, 0.55);
+        c.font = `600 13px ${pal.mono}`;
+        c.textAlign = 'right';
+        c.fillText(String(Math.floor(s.score)).padStart(5, '0'), CW - 14, 18);
       }
       if (s.phase === 'idle') {
-        // frosted pill
-        ctx!.fillStyle = 'rgba(255,255,255,0.06)';
-        rr(ctx!, CW / 2 - 120, CH / 2 - 16, 240, 32, 16);
-        ctx!.fill();
-        ctx!.strokeStyle = 'rgba(255,255,255,0.1)';
-        ctx!.lineWidth = 1;
-        ctx!.stroke();
-        ctx!.fillStyle = 'rgba(255,255,255,0.7)';
-        ctx!.font = '500 13px system-ui, sans-serif';
-        ctx!.textAlign = 'center';
-        ctx!.fillText('Space / tap to start  •  help the cat dodge spam!', CW / 2, CH / 2 + 1);
+        // white pill with a faint border
+        c.shadowColor = alpha(pal.ink, 0.08);
+        c.shadowBlur = 12;
+        c.shadowOffsetY = 2;
+        c.fillStyle = pal.surface;
+        rr(c, CW / 2 - 140, CH / 2 - 17, 280, 34, 17);
+        c.fill();
+        c.shadowColor = 'transparent';
+        c.shadowBlur = 0;
+        c.shadowOffsetY = 0;
+        c.strokeStyle = alpha(pal.ink, 0.12);
+        c.lineWidth = 1;
+        c.stroke();
+        c.fillStyle = alpha(pal.ink, 0.8);
+        c.font = `500 13px ${pal.font}`;
+        c.textAlign = 'center';
+        c.fillText('Space / tap to start  •  help the cat dodge spam!', CW / 2, CH / 2 + 1);
       }
       if (s.phase === 'dead') {
-        ctx!.fillStyle = 'rgba(0,0,0,0.52)';
-        ctx!.fillRect(0, 0, CW, CH);
-        ctx!.fillStyle = '#ff5566';
-        ctx!.font = '800 18px system-ui, sans-serif';
-        ctx!.textAlign = 'center';
-        ctx!.fillText('GAME OVER', CW / 2, CH / 2 - 10);
-        ctx!.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx!.font = '500 12px system-ui, sans-serif';
-        ctx!.fillText(`Score: ${Math.floor(s.score)}   •   tap or Space to retry`, CW / 2, CH / 2 + 12);
+        c.fillStyle = alpha(pal.surface, 0.82);
+        c.fillRect(0, 0, CW, CH);
+        c.fillStyle = pal.primary;
+        c.font = `700 18px ${pal.font}`;
+        c.textAlign = 'center';
+        c.fillText('Game over', CW / 2, CH / 2 - 10);
+        c.fillStyle = alpha(pal.ink, 0.65);
+        c.font = `500 12px ${pal.font}`;
+        c.fillText(`Score: ${Math.floor(s.score)}   •   tap or Space to retry`, CW / 2, CH / 2 + 13);
       }
+      c.restore();
     }
 
     function loop() {
@@ -415,12 +444,16 @@ function RunnerGame() {
         ref={canvasRef}
         width={CW}
         height={CH}
+        aria-label="Mini game: press Space or tap to help the cat jump over spam emails"
         style={{
           display: 'block',
           margin: '0 auto',
-          borderRadius: 14,
-          border: '1px solid rgba(0,255,180,0.15)',
-          boxShadow: '0 0 32px rgba(0,255,180,0.06), 0 0 1px rgba(0,255,180,0.3)',
+          width: CW,
+          height: 'auto',
+          aspectRatio: `${CW} / ${CH}`,
+          borderRadius: 16,
+          border: '1px solid color-mix(in srgb, var(--color-white) 10%, transparent)',
+          boxShadow: '0 1px 2px color-mix(in srgb, var(--color-white) 6%, transparent), 0 12px 32px -16px color-mix(in srgb, var(--primary-bright) 35%, transparent)',
           cursor: 'pointer',
           maxWidth: '100%',
         }}
@@ -477,19 +510,13 @@ export default function EmailGeneratingOverlay() {
 
   return (
     <div
+      role="status"
+      aria-live="polite"
+      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-y-auto px-4 py-6"
       style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 9999,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflowY: 'auto',
-        background: 'rgba(0,0,0,0.93)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
-        padding: '24px 16px',
+        background: 'color-mix(in srgb, var(--color-black) 94%, transparent)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
       }}
     >
       <style>{`
@@ -499,11 +526,7 @@ export default function EmailGeneratingOverlay() {
         }
         @keyframes floatCube {
           0%, 100% { transform: translateY(0px);   }
-          50%       { transform: translateY(-14px); }
-        }
-        @keyframes progressShimmer {
-          0%   { background-position: -200% center; }
-          100% { background-position:  200% center; }
+          50%       { transform: translateY(-12px); }
         }
         @keyframes orbitA {
           from { transform: rotate(0deg)   translateX(88px) rotate(0deg);    }
@@ -517,19 +540,9 @@ export default function EmailGeneratingOverlay() {
           from { transform: rotate(240deg) translateX(88px) rotate(-240deg); }
           to   { transform: rotate(600deg) translateX(88px) rotate(-600deg); }
         }
-        @keyframes particleDrift {
-          0%   { transform: translateY(0)    opacity: 0; }
-          10%  { opacity: 1; }
-          90%  { opacity: 0.6; }
-          100% { transform: translateY(-80px); opacity: 0; }
-        }
-        @keyframes bgPulse {
-          0%, 100% { opacity: 0.06; }
-          50%       { opacity: 0.12; }
-        }
         .gen-cube-scene {
-          width: 100px;
-          height: 100px;
+          width: 92px;
+          height: 92px;
           perspective: 420px;
         }
         .gen-cube {
@@ -537,53 +550,44 @@ export default function EmailGeneratingOverlay() {
           height: 100%;
           position: relative;
           transform-style: preserve-3d;
-          animation: cubeRotate 5s linear infinite, floatCube 3.5s ease-in-out infinite;
+          animation: cubeRotate 6s linear infinite, floatCube 3.5s ease-in-out infinite;
         }
         .gen-face {
           position: absolute;
-          width: 100px;
-          height: 100px;
-          border-radius: 10px;
+          width: 92px;
+          height: 92px;
+          border-radius: 14px;
           display: flex;
           align-items: center;
           justify-content: center;
           font-size: 26px;
-          border: 1px solid rgba(255,255,255,0.12);
-          backdrop-filter: blur(4px);
+          background: var(--surface);
+          border: 1px solid color-mix(in srgb, var(--primary-bright) 35%, transparent);
+          box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--primary-bright) 6%, transparent);
         }
-        .gen-face-front  { transform: rotateY(  0deg) translateZ(50px); background: linear-gradient(135deg,color-mix(in srgb,var(--primary-bright) 28%,transparent),color-mix(in srgb,var(--primary-bright) 6%,transparent)); box-shadow: inset 0 0 20px color-mix(in srgb,var(--primary-bright) 10%,transparent); }
-        .gen-face-back   { transform: rotateY(180deg) translateZ(50px); background: linear-gradient(135deg,rgba(255,0,255,0.28),rgba(255,0,255,0.06)); box-shadow: inset 0 0 20px rgba(255,0,255,0.1); }
-        .gen-face-right  { transform: rotateY( 90deg) translateZ(50px); background: linear-gradient(135deg,rgba(0,255,128,0.28),rgba(0,255,128,0.06)); box-shadow: inset 0 0 20px rgba(0,255,128,0.1); }
-        .gen-face-left   { transform: rotateY(-90deg) translateZ(50px); background: linear-gradient(135deg,rgba(255,200,0,0.28),rgba(255,200,0,0.06));  box-shadow: inset 0 0 20px rgba(255,200,0,0.1);  }
-        .gen-face-top    { transform: rotateX( 90deg) translateZ(50px); background: linear-gradient(135deg,rgba(120,80,255,0.28),rgba(120,80,255,0.06)); box-shadow: inset 0 0 20px rgba(120,80,255,0.1); }
-        .gen-face-bottom { transform: rotateX(-90deg) translateZ(50px); background: linear-gradient(135deg,rgba(255,80,80,0.28),rgba(255,80,80,0.06));  box-shadow: inset 0 0 20px rgba(255,80,80,0.1);  }
+        .gen-face-front  { transform: rotateY(  0deg) translateZ(46px); background: color-mix(in srgb, var(--primary-bright) 12%, var(--surface)); }
+        .gen-face-back   { transform: rotateY(180deg) translateZ(46px); background: color-mix(in srgb, var(--primary-bright) 12%, var(--surface)); }
+        .gen-face-right  { transform: rotateY( 90deg) translateZ(46px); }
+        .gen-face-left   { transform: rotateY(-90deg) translateZ(46px); }
+        .gen-face-top    { transform: rotateX( 90deg) translateZ(46px); }
+        .gen-face-bottom { transform: rotateX(-90deg) translateZ(46px); }
         .gen-orbit-dot {
           position: absolute;
           top: 50%; left: 50%;
-          width: 9px; height: 9px;
+          width: 8px; height: 8px;
           border-radius: 50%;
-          margin: -4.5px;
+          margin: -4px;
         }
-        .gen-dot-a { background:var(--primary-bright); box-shadow:0 0 10px var(--primary-bright),0 0 20px color-mix(in srgb,var(--primary-bright) 40%,transparent); animation:orbitA 3.2s linear infinite; }
-        .gen-dot-b { background:#ff00ff; box-shadow:0 0 10px #ff00ff,0 0 20px rgba(255,0,255,0.4); animation:orbitB 3.2s linear infinite; }
-        .gen-dot-c { background:#00ff80; box-shadow:0 0 10px #00ff80,0 0 20px rgba(0,255,128,0.4); animation:orbitC 3.2s linear infinite; }
-        .gen-progress-fill {
-          background: var(--primary-bright);
-        }
-        .gen-bg-blob {
-          position: absolute;
-          border-radius: 50%;
-          filter: blur(80px);
-          animation: bgPulse 4s ease-in-out infinite;
-          pointer-events: none;
+        .gen-dot-a { background: var(--primary-bright); animation: orbitA 3.2s linear infinite; }
+        .gen-dot-b { background: var(--primary);        animation: orbitB 3.2s linear infinite; }
+        .gen-dot-c { background: color-mix(in srgb, var(--color-white) 30%, transparent); animation: orbitC 3.2s linear infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .gen-cube, .gen-orbit-dot { animation: none; }
         }
       `}</style>
 
-      {/* Ambient background blobs */}
-      <div className="gen-bg-blob" style={{ width: 400, height: 400, top: '-10%', right: '-5%', background: 'radial-gradient(circle, var(--primary-bright) 0%, transparent 70%)' }} />
-
       {/* 3D cube + orbiting dots */}
-      <div style={{ position: 'relative', width: 200, height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+      <div className="relative mb-4 flex h-[200px] w-[200px] items-center justify-center" aria-hidden="true">
         <div className="gen-orbit-dot gen-dot-a" />
         <div className="gen-orbit-dot gen-dot-b" />
         <div className="gen-orbit-dot gen-dot-c" />
@@ -599,54 +603,52 @@ export default function EmailGeneratingOverlay() {
         </div>
       </div>
 
-      {/* Runner game — below cube, above heading */}
-      <div style={{ width: '100%', maxWidth: 560, margin: '0 auto 20px' }}>
-        <p style={{ color: 'rgba(255,255,255,0.22)', fontSize: 11, margin: '0 0 7px', letterSpacing: '0.08em', textTransform: 'uppercase', textAlign: 'center' }}>
+      {/* Runner game, below the cube and above the heading */}
+      <div className="mx-auto mb-6 w-full max-w-[560px]">
+        <p className="mb-2 text-center text-[11px] font-medium uppercase tracking-[0.12em] text-white/60">
           🐱 Help the cat dodge spam while you wait
         </p>
         <RunnerGame />
       </div>
 
       {/* Heading */}
-      <h2 style={{ color: '#fff', fontSize: 26, fontWeight: 800, margin: '0 0 8px', letterSpacing: '-0.03em', textAlign: 'center' }}>
+      <h2 className="font-heading mb-2 text-center text-2xl font-semibold tracking-tight text-white sm:text-[26px]">
         Generating your email...
       </h2>
-      <p style={{ color: 'rgba(255,255,255,0.38)', fontSize: 14, margin: '0 0 20px', textAlign: 'center' }}>
-        Grab a coffee ☕ — this takes about 15–25 seconds
+      <p className="mb-5 text-center text-sm text-white/60">
+        Grab a coffee ☕ while it&apos;s made. It takes about 15 to 25 seconds.
       </p>
 
       {/* Cycling step label */}
       <div
+        className="mb-5 flex min-w-[290px] items-center justify-center gap-2.5 rounded-full border border-white/10 bg-surface px-5 py-2.5 shadow-sm"
         style={{
           opacity: stepVisible ? 1 : 0,
           transform: stepVisible ? 'translateY(0)' : 'translateY(8px)',
           transition: 'opacity 0.3s ease, transform 0.3s ease',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          background: 'rgba(255,255,255,0.05)',
-          border: '1px solid rgba(255,255,255,0.1)',
-          borderRadius: 100,
-          padding: '10px 22px',
-          marginBottom: 22,
-          minWidth: 290,
-          justifyContent: 'center',
         }}
       >
-        <span style={{ fontSize: 20 }}>{icon}</span>
-        <span style={{ color: 'rgba(255,255,255,0.88)', fontSize: 14, fontWeight: 500 }}>{text}</span>
+        <span className="text-lg" aria-hidden="true">{icon}</span>
+        <span className="text-sm font-medium text-white/80">{text}</span>
       </div>
 
       {/* Progress bar */}
-      <div style={{ width: 290, height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 100, overflow: 'hidden' }}>
+      <div
+        className="h-1 w-[290px] overflow-hidden rounded-full bg-white/10"
+        role="progressbar"
+        aria-label="Email generation progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress)}
+      >
         <div
-          className="gen-progress-fill"
-          style={{ height: '100%', width: `${progress}%`, borderRadius: 100, transition: 'width 0.5s ease' }}
+          className="h-full rounded-full bg-primary-bright"
+          style={{ width: `${progress}%`, transition: 'width 0.5s ease' }}
         />
       </div>
 
-      <p style={{ color: 'rgba(255,255,255,0.18)', fontSize: 11, marginTop: 14, textAlign: 'center' }}>
-        Please don't close or refresh — your email is on its way
+      <p className="mt-3.5 text-center text-[11px] text-white/60">
+        Please don&apos;t close or refresh. Your email is on its way.
       </p>
     </div>
   );
