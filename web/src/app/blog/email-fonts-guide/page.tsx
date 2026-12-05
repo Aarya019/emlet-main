@@ -166,7 +166,7 @@ export default function EmailFontsGuide() {
             <img src="/logo.png" alt="Emlet" className="h-7 w-auto md:h-8" />
           </Link>
           <nav className="hidden items-center justify-center gap-8 text-sm text-white/70 md:flex">
-            <Link href="/pricing" className="transition-colors hover:text-white">Pricing</Link>
+            <Link href="/#pricing" className="transition-colors hover:text-white">Pricing</Link>
             <Link href="/#features" className="transition-colors hover:text-white">Features</Link>
             <Link href="/blog" className="transition-colors hover:text-white">Blog</Link>
           </nav>

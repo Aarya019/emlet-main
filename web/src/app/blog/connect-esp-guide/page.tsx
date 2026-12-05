@@ -135,11 +135,75 @@ const TOC = [
   { id: 'faq', label: 'FAQ' },
 ];
 
+// ─── Structured data ─────────────────────────────────────────────────────────
+// Article for the post itself, and HowTo for the steps it walks through, worded from the steps on this page.
+
+const PAGE_URL = 'https://www.emlet.app/blog/connect-esp-guide';
+
+const articleJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'How to Connect Your Email Service Provider to Emlet',
+  description: metadata.description,
+  datePublished: '2026-03-25',
+  image: 'https://www.emlet.app/og-home.png',
+  author: { '@type': 'Person', name: 'Aarya', url: 'https://www.emlet.app' },
+  publisher: {
+    '@type': 'Organization',
+    name: 'Emlet',
+    logo: { '@type': 'ImageObject', url: 'https://www.emlet.app/icon.png' },
+  },
+  mainEntityOfPage: { '@type': 'WebPage', '@id': PAGE_URL },
+};
+
+const howToJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'HowTo',
+  name: 'How to connect your email tool to Emlet and push an email to it',
+  description:
+    'Connect Mailchimp, Klaviyo, Brevo or Mailerlite to Emlet, then push an email into it as a template or a campaign draft.',
+  tool: [{ '@type': 'HowToTool', name: 'An Emlet account' }, { '@type': 'HowToTool', name: 'A Mailchimp, Klaviyo, Brevo or Mailerlite account' }],
+  step: [
+    {
+      '@type': 'HowToStep',
+      name: 'Open your integrations',
+      text: 'In your Emlet dashboard, go to Settings, then Integrations.',
+      url: `${PAGE_URL}#connect`,
+    },
+    {
+      '@type': 'HowToStep',
+      name: 'Connect your email tool',
+      text: 'Mailchimp: click Connect and allow access in Mailchimp. Klaviyo: create a private API key and paste it in. Brevo and Mailerlite: paste your API key and your verified sender email, then click Save.',
+      url: `${PAGE_URL}#connect`,
+    },
+    {
+      '@type': 'HowToStep',
+      name: 'Open an email and click Publish',
+      text: 'Open an email from the dashboard or generate a new one, then click the Publish button.',
+      url: `${PAGE_URL}#push`,
+    },
+    {
+      '@type': 'HowToStep',
+      name: 'Choose where it goes',
+      text: 'Select the email tool, then choose Template or Campaign Draft. For a campaign draft, add the from name, from email and audience list.',
+      url: `${PAGE_URL}#push`,
+    },
+    {
+      '@type': 'HowToStep',
+      name: 'Push it',
+      text: 'Click Push. A link to the new template or draft appears so you can open it in your email tool.',
+      url: `${PAGE_URL}#push`,
+    },
+  ],
+};
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ConnectEspGuide() {
   return (
     <div className="min-h-screen bg-black text-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(howToJsonLd) }} />
 
       {/* Header */}
       <header className="sticky top-0 z-50 backdrop-blur-xl border-b border-white/5">
@@ -148,7 +212,7 @@ export default function ConnectEspGuide() {
             <img src="/logo.png" alt="Emlet" className="h-7 w-auto md:h-8" />
           </Link>
           <nav className="hidden items-center justify-center gap-8 text-sm text-white/70 md:flex">
-            <Link href="/pricing" className="transition-colors hover:text-white">Pricing</Link>
+            <Link href="/#pricing" className="transition-colors hover:text-white">Pricing</Link>
             <Link href="/#features" className="transition-colors hover:text-white">Features</Link>
             <Link href="/blog" className="transition-colors hover:text-white">Blog</Link>
           </nav>

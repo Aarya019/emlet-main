@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { getAllPostsMeta } from '@/lib/content/posts';
 
-export const metadata: Metadata = {
+const BLOG_METADATA: Metadata = {
   title: 'Blog | Emlet',
   description: 'Practical writing on email design, deliverability, and marketing for people who would rather not think about email HTML.',
   openGraph: {
@@ -20,6 +20,19 @@ export const metadata: Metadata = {
     images: [DEFAULT_OG_IMAGE],
   },
 };
+
+// A category filter (/blog?category=Design) lists the same posts as /blog, so it stays out of search
+// results: noindex, but follow, so Google still reaches the posts it links to. The canonical stays /blog.
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}): Promise<Metadata> {
+  const { category } = await searchParams;
+  return category
+    ? { ...BLOG_METADATA, alternates: { canonical: '/blog' }, robots: { index: false, follow: true } }
+    : { ...BLOG_METADATA, alternates: { canonical: '/blog' } };
+}
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });

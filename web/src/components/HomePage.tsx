@@ -251,12 +251,24 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
             description: 'Generate beautiful, on-brand emails in seconds with AI. Just describe your campaign and get brand-matched HTML emails ready to send.',
             applicationCategory: 'BusinessApplication',
             operatingSystem: 'Web',
-            offers: {
-              '@type': 'Offer',
-              price: BETA_DISCOUNT_CODE ? '19' : '29',
-              priceCurrency: 'USD',
-              url: 'https://www.emlet.app/#pricing',
-            },
+            // Both plans as the pricing section shows them: Free Trial, and Professional at the price on the card
+            // ($19 while the beta discount is on, else $29), billed monthly.
+            offers: [
+              { '@type': 'Offer', name: 'Free Trial', price: '0', priceCurrency: 'USD', url: 'https://www.emlet.app/#pricing' },
+              {
+                '@type': 'Offer',
+                name: 'Professional',
+                price: BETA_DISCOUNT_CODE ? '19' : '29',
+                priceCurrency: 'USD',
+                url: 'https://www.emlet.app/#pricing',
+                priceSpecification: {
+                  '@type': 'UnitPriceSpecification',
+                  price: BETA_DISCOUNT_CODE ? '19' : '29',
+                  priceCurrency: 'USD',
+                  billingDuration: 'P1M',
+                },
+              },
+            ],
           }),
         }}
       />
