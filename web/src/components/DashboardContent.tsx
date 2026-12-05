@@ -31,6 +31,7 @@ import { BrandKitArt, EmailStackArt } from '@/components/dashboard/EmptyArt';
 import { PlusIcon, SearchIcon, SparklesIcon } from '@/components/ui/icons';
 import { FONT_REGISTRY, fontFamilyCSS, resolveFontName } from '@/lib/email/renderer';
 import { useEspConnections } from '@/components/esp/useEspConnections';
+import WebsiteOnboardingDialog, { hasSeenWebsiteOnboarding, starterPromptFor } from '@/components/dashboard/WebsiteOnboardingDialog';
 import { INDUSTRY_GROUPS, INDUSTRY_VALUES } from '@/lib/brand/industries';
 
 /** Mirrors each design style's signature look (from renderer.tsx styleConfigs) for the picker swatches. */
@@ -243,6 +244,12 @@ export default function DashboardContent() {
   const [brandIdUserSet, setBrandIdUserSet] = useState(false);
   const [brandDropdownOpen, setBrandDropdownOpen] = useState(false);
 
+  // First-visit popup that asks for the website and makes the brand from it (see WebsiteOnboardingDialog).
+  // Starts hidden and is only allowed once we know there are no brands, no emails and no hand-off waiting.
+  const [brandsLoaded, setBrandsLoaded] = useState(false);
+  const [arrivedWithHandoff, setArrivedWithHandoff] = useState(false);
+  const [websiteOnboardingDone, setWebsiteOnboardingDone] = useState(true);
+
   // Post-checkout upgrade confirmation (?upgraded=true redirect from Paddle)
   const [upgradeStatus, setUpgradeStatus] = useState<'idle' | 'checking' | 'success' | 'pending'>('idle');
 
@@ -251,6 +258,7 @@ export default function DashboardContent() {
     // that the user is signed in. Cleared first so a refresh or a second effect run can't repeat it.
     const pendingTemplate = localStorage.getItem('pendingTemplate');
     if (pendingTemplate) {
+      setArrivedWithHandoff(true);
       localStorage.removeItem('pendingTemplate');
       const formData = new FormData();
       formData.set('slug', pendingTemplate);
@@ -262,11 +270,14 @@ export default function DashboardContent() {
     // Retrieve and clear the pending prompt from localStorage
     const prompt = localStorage.getItem('pendingEmailPrompt');
     if (prompt) {
+      setArrivedWithHandoff(true);
       setPendingPrompt(prompt);
       setShowPrompt(true);
       setEmailInput(prompt); // Pre-fill the textarea
       localStorage.removeItem('pendingEmailPrompt');
     }
+
+    setWebsiteOnboardingDone(hasSeenWebsiteOnboarding());
 
     // Load brand profile, user stats and email history
     loadBrandProfile();
@@ -429,6 +440,7 @@ export default function DashboardContent() {
       console.error('Error loading brand profiles:', error);
     } finally {
       setBrandLoading(false);
+      setBrandsLoaded(true);
     }
   };
 
@@ -721,6 +733,27 @@ export default function DashboardContent() {
     setPendingPrompt(null);
   };
 
+  // New sign-ups only: nothing made yet, not arriving with a homepage prompt or a library template, and
+  // (on the free plan) the one free brand still unused, since the popup saves a brand.
+  const showWebsiteOnboarding =
+    !websiteOnboardingDone &&
+    !arrivedWithHandoff &&
+    activeTab === 'new-email' &&
+    brandsLoaded &&
+    brandProfiles.length === 0 &&
+    trialFlags !== null &&
+    totalEmails === 0 &&
+    (planType === 'pro' || !trialFlags.brand);
+
+  const applyOnboardedBrand = async (profile: BrandProfile) => {
+    setWebsiteOnboardingDone(true);
+    setGenerateBrandId(profile.id);
+    setBrandIdUserSet(true);
+    setEmailInput((current) => current.trim() ? current : starterPromptFor(profile.brand_name));
+    await loadBrandProfile();
+    loadUserStats();
+  };
+
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
     setSidebarOpen(false); // Close sidebar on mobile after selection
@@ -810,6 +843,21 @@ export default function DashboardContent() {
         busyLabel="Deleting..."
         busy={bulkDeleting}
         onConfirm={handleBulkDeleteEmails}
+      />
+
+      <WebsiteOnboardingDialog
+        open={showWebsiteOnboarding}
+        onDismiss={() => setWebsiteOnboardingDone(true)}
+        onDone={(profile) => { void applyOnboardedBrand(profile); }}
+        onEdit={(profile) => {
+          void applyOnboardedBrand(profile);
+          editBrand(profile);
+          handleTabChange('brand');
+        }}
+        onManual={() => {
+          setWebsiteOnboardingDone(true);
+          createNewBrand();
+        }}
       />
 
       {upgradeModalMessage && (
