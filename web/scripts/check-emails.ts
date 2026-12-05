@@ -8,6 +8,7 @@
  * It fails (exit code 1) when any email has:
  *   - a see-through colour (rgba() or 8-digit hex): Outlook for Windows can't show them, so they turn solid or vanish
  *   - padding on a <table>: Outlook for Windows ignores it, so content touches the edges
+ *   - padding on a <div>: Outlook ignores that too, so text hugs the edges and badges lose their pill
  *   - an <img> whose width attribute is wider than the space it sits in: Outlook draws images at that width
  *   - footer text smaller than 13px
  *   - anything Emlet's own HTML checker marks as bad
@@ -130,6 +131,8 @@ function check(label: string, html: string): Problem[] {
 
   const paddedTables = (body.match(/<table\b[^>]*style="[^"]*\bpadding(?:-(?:top|bottom|left|right))?\s*:\s*(?!0(?:px)?\s*[;"])[^"]*"/gi) ?? []);
   if (paddedTables.length) add('padding on a table', `${paddedTables.length}× e.g. ${(/style="([^"]*)"/.exec(paddedTables[0] ?? "")?.[1] ?? '').slice(0, 120)}`);
+  const paddedDivs = (body.match(/<div\b[^>]*style="[^"]*\bpadding(?:-(?:top|bottom|left|right))?\s*:\s*(?!0(?:px)?\s*[;"])[^"]*"/gi) ?? []);
+  if (paddedDivs.length) add('padding on a div', `${paddedDivs.length}× e.g. ${(/style="([^"]*)"/.exec(paddedDivs[0] ?? "")?.[1] ?? '').slice(0, 120)}`);
 
   for (const { tag, slot } of imageSlots(body)) {
     const w = /\swidth="(\d+)"/i.exec(tag);

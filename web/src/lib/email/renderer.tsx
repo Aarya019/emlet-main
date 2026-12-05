@@ -194,6 +194,56 @@ function spacerDiv(height: number): React.ReactElement {
   }, '\u00a0');
 }
 
+const MARGIN_KEYS = ['margin', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft'] as const;
+
+/**
+ * A box drawn as a one-cell table, with its padding, background and border on the cell. Outlook for Windows
+ * ignores padding on a <div> and draws its background only behind the text, so a padded div box lost its inner
+ * space there (text ran into the edges, a label lost its pill). Margins stay on the table; everything else,
+ * including the style-id mark (BOX) that lets the editor restyle the box, goes on the cell.
+ * `fit` makes the box as wide as its content; with `align` it is placed left, centre or right, in Outlook too.
+ */
+function cellBox(
+  style: React.CSSProperties | Record<string | symbol, unknown>,
+  opts: { className?: string; align?: 'left' | 'center' | 'right'; fit?: boolean; key?: React.Key },
+  ...children: React.ReactNode[]
+): React.ReactElement {
+  const cell: Record<string | symbol, unknown> = { ...style };
+  const table: Record<string, unknown> = {};
+  for (const k of MARGIN_KEYS) if (k in cell) { table[k] = cell[k]; delete cell[k]; }
+  delete cell.display;
+  // Outlook reads bgcolor; a see-through colour here is made solid on export, like the style one.
+  const bg = typeof cell.backgroundColor === 'string' && /^(#[0-9a-f]{6}([0-9a-f]{2})?|rgba?\([^)]*\))$/i.test(cell.backgroundColor.trim()) ? cell.backgroundColor.trim() : undefined;
+  const textAlign = cell.textAlign as 'left' | 'center' | 'right' | undefined;
+  const box = React.createElement('table', {
+    key: opts.fit ? undefined : opts.key,
+    role: 'presentation', border: 0, cellPadding: '0', cellSpacing: '0',
+    ...(opts.fit ? {} : { width: '100%' }),
+    ...(opts.fit && opts.align && opts.align !== 'left' ? { align: opts.align } : {}),
+    style: { ...(opts.fit ? {} : { width: '100%' }), borderCollapse: 'separate' as const, ...(opts.fit ? {} : table) },
+  },
+    React.createElement('tbody', null,
+      React.createElement('tr', null,
+        React.createElement('td', {
+          className: opts.className,
+          ...(textAlign ? { align: textAlign } : {}),
+          ...(bg ? { bgcolor: bg } : {}),
+          style: cell as React.CSSProperties,
+        }, ...children))));
+  if (!opts.fit || !opts.align) return box;
+  // A box as wide as its content: a full-width cell around it carries the alignment (Outlook reads the
+  // cell's align, and browsers centre or right-align a table by it too) and the margins.
+  const align = opts.align ?? 'left';
+  return React.createElement('table', {
+    key: opts.key, role: 'presentation', border: 0, cellPadding: '0', cellSpacing: '0', width: '100%',
+    style: { width: '100%', ...table },
+  },
+    React.createElement('tbody', null,
+      React.createElement('tr', null,
+        // No text-align style here: the align attribute is what centres a table in browsers as well.
+        React.createElement('td', { align }, box))));
+}
+
 /** Wraps an image in a link when the user set one. Plain <a> (not the Link component) so it never takes a numbered style id. */
 function linkImage(href: string | undefined, img: React.ReactElement): React.ReactElement {
   if (!href) return img;
@@ -923,22 +973,12 @@ function renderIconChip(
   size: number,
 ): React.ReactElement {
   const box = size + 24;
-  // `lineHeight` only centers inline content — it has no effect on the Img
-  // (display:'block') or the emoji Text (a block-level <p>) this wraps, so the
-  // icon was sitting at the top of the box instead of centered in it. A lone
-  // `display:table-cell` div gets an anonymous table/row generated around it
-  // by the browser, so `verticalAlign:'middle'` reliably centers any child —
-  // block or inline — regardless of its own display type.
-  //
-  // That anonymous table wrapper is block-level, though, so a centered
-  // ancestor (`textAlign:'center'` on a card) has no effect on *it* — only
-  // inline-level content gets centered by text-align. Without this outer
-  // inline-block wrapper the chip sits stuck to the left edge of centered
-  // cards instead of lining up with the centered text below it.
+  // The box is a table cell, so `verticalAlign:'middle'` centres the icon in it and Outlook keeps its size and
+  // colour. A table is block-level, so a centred card (`textAlign:'center'`) would not move it; the inline-block
+  // wrapper lets it line up with the centred text below it.
   return React.createElement('div', { style: { display: 'inline-block' } },
-    React.createElement('div', {
-      style: { ...config.iconBoxStyle, width: `${box}px`, height: `${box}px`, display: 'table-cell', textAlign: 'center' as const, verticalAlign: 'middle' as const }
-    }, renderPhosphorIcon(iconName, emojiFallback, color, size))
+    cellBox({ ...config.iconBoxStyle, width: `${box}px`, height: `${box}px`, textAlign: 'center' as const, verticalAlign: 'middle' as const }, { fit: true },
+      renderPhosphorIcon(iconName, emojiFallback, color, size))
   );
 }
 
@@ -953,19 +993,9 @@ function renderEyebrow(
   config: StyleConfig,
   preview: boolean,
   si: number,
+  align: 'left' | 'center' | 'right' = 'left',
 ): React.ReactElement {
-  return React.createElement('div', {
-    style: config.eyebrowFlat
-      ? { display: 'inline-block', marginBottom: '12px' }
-      : {
-          display: 'inline-block',
-          ...config.badgeStyle,
-          backgroundColor: color + '1A',
-          border: config.badgeStyle.border ?? `1px solid ${color}55`,
-          marginBottom: '12px',
-        }
-  },
-    React.createElement(Text, {
+  const label = React.createElement(Text, {
       ...pv(preview, si, 'eyebrow'),
       style: {
         fontFamily: config.fontFamily,
@@ -976,8 +1006,15 @@ function renderEyebrow(
         color,
         margin: '0',
       }
-    }, text)
-  );
+    }, text);
+  if (config.eyebrowFlat) return React.createElement('div', { style: { display: 'inline-block', marginBottom: '12px' } }, label);
+  // The pill is a table cell, so Outlook keeps its padding and colour.
+  return cellBox({
+    ...config.badgeStyle,
+    backgroundColor: color + '1A',
+    border: config.badgeStyle.border ?? `1px solid ${color}55`,
+    marginBottom: '12px',
+  }, { fit: true, align }, label);
 }
 
 // ─────────────────────────────────────────────
@@ -1145,11 +1182,11 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
   return React.createElement(Section, { ...photoMarks(section, innerStyle, sectionBgStyle, preview), style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
     bleedTop ? spacerDiv(bleedTop) : null,
     bleed ? heroImage : null,
-    React.createElement('div', { className: 'em-section', style: innerStyle },
+    cellBox(innerStyle, { className: 'em-section' },
       layout === 'photo-first' ? heroImage : null,
       // Eyebrow label
       section.eyebrow
-        ? renderEyebrow(section.eyebrow, eyebrowColor, config, preview, si)
+        ? renderEyebrow(section.eyebrow, eyebrowColor, config, preview, si, align)
         : null,
       // Main headline — 42px for cinematic impact
       section.heading
@@ -1323,7 +1360,7 @@ function renderTestimonial(section: EmailSection, config: StyleConfig, primaryCo
   if (section.authorImage) {
     return React.createElement(Section, { className: 'em-section', style: { padding: config.sectionPadding, ...bgFillStyle(section, config.sectionBorderRadius) } },
       section.eyebrow ? renderEyebrow(section.eyebrow, btn, config, preview, si) : null,
-      React.createElement('div', { style: { ...config.cardStyle } },
+      cellBox({ ...config.cardStyle }, {},
         fixedRow(
           React.createElement(Column, { style: { width: `${avatar + 20}px`, verticalAlign: 'top' } },
             React.createElement(Img, {
@@ -1383,15 +1420,13 @@ function renderTestimonial(section: EmailSection, config: StyleConfig, primaryCo
     style: { padding: config.sectionPadding, ...bgFillStyle(section, config.sectionBorderRadius) }
   },
     section.eyebrow
-      ? React.createElement('div', { style: { textAlign: 'center' as const } }, renderEyebrow(section.eyebrow, btn, config, preview, si))
+      ? React.createElement('div', { style: { textAlign: 'center' as const } }, renderEyebrow(section.eyebrow, btn, config, preview, si, 'center'))
       : null,
-    React.createElement('div', {
-      style: {
+    cellBox({
         ...config.cardStyle,
         textAlign: 'center' as const,
         borderTop: `4px solid ${btn}`,
-      }
-    },
+      }, {},
       // Large decorative opening quotation mark
       section.quoteMarks === false ? null : React.createElement(Text, {
         style: {
@@ -1455,7 +1490,7 @@ function renderFeatureList(section: EmailSection, config: StyleConfig, primaryCo
 
   const eyebrowEl = section.eyebrow
     ? React.createElement('div', { style: { textAlign: (isGrid ? 'center' : 'left') as any } },
-        renderEyebrow(section.eyebrow, btn, config, preview, si)
+        renderEyebrow(section.eyebrow, btn, config, preview, si, isGrid ? 'center' : 'left')
       )
     : null;
 
@@ -1493,7 +1528,7 @@ function renderFeatureList(section: EmailSection, config: StyleConfig, primaryCo
               className: 'em-col',
               style: { verticalAlign: 'top', padding: '0 8px', width: pair.length === 1 && features.length > 1 ? '50%' : `${100 / pair.length}%` }
             },
-              React.createElement('div', { style: { ...config.cardStyle, textAlign: 'center' as const } },
+              cellBox({ ...config.cardStyle, textAlign: 'center' as const }, {},
                 React.createElement('div', { style: { margin: '0 0 10px 0' } },
                   renderIconChip(feature.iconName, feature.icon, btn, config, 32)
                 ),
@@ -1543,8 +1578,7 @@ function renderFeatureList(section: EmailSection, config: StyleConfig, primaryCo
         fixedRow(
           React.createElement(Column, { style: { width: `${markerCol}px`, verticalAlign: 'top' } },
             isNumbered
-              ? React.createElement('div', {
-                  style: {
+              ? cellBox({
                     [BOX_KEY]: 'numberBadge',
                     width: '28px',
                     height: '28px',
@@ -1556,9 +1590,7 @@ function renderFeatureList(section: EmailSection, config: StyleConfig, primaryCo
                     fontWeight: '700',
                     lineHeight: '28px',
                     textAlign: 'center' as const,
-                    display: 'inline-block',
-                  }
-                }, String(i + 1))
+                  } as React.CSSProperties, { fit: true }, String(i + 1))
               : React.createElement('div', { style: { margin: '0' } },
                   renderIconChip(feature.iconName, feature.icon, btn, config, 24)
                 )
@@ -1630,21 +1662,19 @@ function renderPricingTable(section: EmailSection, config: StyleConfig, primaryC
           }
         },
           plan.highlighted
-            ? React.createElement(Text, {
-                style: {
-                  fontFamily: config.fontFamily,
-                  fontSize: '10px',
-                  fontWeight: '800',
-                  textTransform: 'uppercase' as const,
-                  letterSpacing: '0.08em',
-                  color: '#ffffff',
-                  backgroundColor: 'rgba(255,255,255,0.2)',
-                  display: 'inline-block',
-                  padding: '3px 10px',
-                  borderRadius: '20px',
-                  margin: '0 0 10px 0',
-                }
-              }, section.recommendedLabel ?? 'Recommended')
+            // A table cell, so Outlook keeps the pill's padding and tint.
+            ? cellBox({ backgroundColor: 'rgba(255,255,255,0.2)', padding: '3px 10px', borderRadius: '20px', margin: '0 0 10px 0' }, { fit: true, align: 'center' },
+                React.createElement(Text, {
+                  style: {
+                    fontFamily: config.fontFamily,
+                    fontSize: '10px',
+                    fontWeight: '800',
+                    textTransform: 'uppercase' as const,
+                    letterSpacing: '0.08em',
+                    color: '#ffffff',
+                    margin: '0',
+                  }
+                }, section.recommendedLabel ?? 'Recommended'))
             : null,
           React.createElement(Text, {
             style: {
@@ -1768,15 +1798,13 @@ function renderStats(section: EmailSection, config: StyleConfig, primaryColor: s
           // wrapper) owns its own padding via config.cardStyle below.
           style: { verticalAlign: 'top', padding: '0 8px', width: `${100 / stats.length}%` }
         },
-          React.createElement('div', {
-            // Full per-style card treatment (background/border/radius/shadow)
-            // instead of a hardcoded top border — keeps stats visually
-            // consistent with feature-list/columns cards across every design
-            // style, including ones whose cardStyle already has its own full
-            // border + shadow (brutalist, cyberpunk, retro, bauhaus), which a
-            // single-side color override used to clash with.
-            style: { ...config.cardStyle, textAlign: 'center' as const }
-          },
+          // Full per-style card treatment (background/border/radius/shadow)
+          // instead of a hardcoded top border — keeps stats visually
+          // consistent with feature-list/columns cards across every design
+          // style, including ones whose cardStyle already has its own full
+          // border + shadow (brutalist, cyberpunk, retro, bauhaus), which a
+          // single-side color override used to clash with.
+          cellBox({ ...config.cardStyle, textAlign: 'center' as const }, {},
             // Short centered accent bar reads as an intentional design
             // element regardless of what border the card style itself uses,
             // where a full-width top border reads as diagonal/mismatched.
@@ -1999,18 +2027,16 @@ function renderAnnouncement(section: EmailSection, config: StyleConfig, primaryC
       padding: config.sectionPadding,
     }
   },
-    React.createElement('div', {
-      style: {
+    cellBox({
         [BOX_KEY]: 'panel',
         ...(section.backgroundGradient ? gradientWithFallback(section.backgroundGradient, section.backgroundColor || '#ffffff') : { backgroundColor: section.backgroundColor || (accent + '15') }),
         border: `2px solid ${accent}`,
         borderRadius: config.sectionBorderRadius,
         padding: '24px',
         textAlign: (section.align ?? 'center') as 'left' | 'center' | 'right',
-      }
-    },
+      }, {},
       section.eyebrow
-        ? renderEyebrow(section.eyebrow, accent, config, preview, si)
+        ? renderEyebrow(section.eyebrow, accent, config, preview, si, section.align ?? 'center')
         : null,
       section.heading
         ? React.createElement(Heading, {
@@ -2120,9 +2146,9 @@ function renderCta(section: EmailSection, config: StyleConfig, primaryColor: str
       };
 
   return React.createElement(Section, { ...photoMarks(section, innerStyle, sectionBgStyle, preview), style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
-    React.createElement('div', { className: 'em-section', style: innerStyle },
+    cellBox(innerStyle, { className: 'em-section' },
       section.eyebrow
-        ? renderEyebrow(section.eyebrow, hasBgImage ? 'rgba(255,255,255,0.75)' : btn, config, preview, si)
+        ? renderEyebrow(section.eyebrow, hasBgImage ? 'rgba(255,255,255,0.75)' : btn, config, preview, si, section.align ?? 'center')
         : null,
       section.heading
         ? React.createElement(Heading, {
@@ -2515,16 +2541,14 @@ function renderCoupon(section: EmailSection, config: StyleConfig, primaryColor: 
     className: 'em-section',
     style: { padding: config.sectionPadding, ...bgFillStyle(section) }
   },
-    React.createElement('div', {
-      style: {
+    cellBox({
         [BOX_KEY]: 'panel',
         border: `2px dashed ${btn}`,
         borderRadius: config.borderRadius,
         padding: '32px 24px',
         textAlign: 'center' as const,
         backgroundColor: btn + '0d',
-      }
-    },
+      }, {},
       section.heading
         ? React.createElement(Text, {
             ...pv(preview, si, 'heading'),
@@ -2741,9 +2765,7 @@ function renderColumns(section: EmailSection, config: StyleConfig, primaryColor:
           // balanced grid instead of sizing to whichever column has the most content.
           style: { verticalAlign: 'top', padding: '0 8px', width: `${100 / colItems.length}%` }
         },
-          React.createElement('div', {
-            style: { ...config.cardStyle, textAlign: 'center' as const }
-          },
+          cellBox({ ...config.cardStyle, textAlign: 'center' as const }, {},
             (col.icon || col.iconName)
               ? React.createElement('div', { style: { margin: '0 0 12px 0' } },
                   renderIconChip(col.iconName, col.icon, btn, config, 36)
@@ -2811,14 +2833,12 @@ function renderQuote(section: EmailSection, config: StyleConfig, primaryColor: s
     className: 'em-section',
     style: { padding: config.sectionPadding, ...bgFillStyle(section) }
   },
-    React.createElement('div', {
-      style: {
+    cellBox({
         [BOX_KEY]: 'panel',
         borderLeft: `4px solid ${btn}`,
         paddingLeft: '24px',
         margin: '0',
-      }
-    },
+      }, {},
       section.eyebrow ? renderEyebrow(section.eyebrow, btn, config, preview, si) : null,
       section.text
         ? React.createElement(Text, {
@@ -2985,7 +3005,7 @@ function renderTestimonials(section: EmailSection, config: StyleConfig, primaryC
               className: 'em-col',
               style: { verticalAlign: 'top', padding: '0 8px', width: `${100 / pair.length}%` }
             },
-              React.createElement('div', { style: { ...config.cardStyle } },
+              cellBox({ ...config.cardStyle }, {},
                 // Star rating
                 section.showRatings === false ? null : React.createElement(Text, {
                   style: {
