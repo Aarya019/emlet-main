@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { EmailGeneration } from '@/lib/db/types';
@@ -8,7 +8,8 @@ import type { GeneratedEmail, EmailSection, FrameOverride, BorderOverride, Eleme
 import { FONT_REGISTRY, fontFamilyCSS, fontVariants, resolveFontName, styleStartFonts, type FontCategory } from '@/lib/email/renderer';
 import { outlookFontStack, SYSTEM_FONT_NAMES } from '@/lib/email/outlook';
 import { runEmailChecklist } from '@/lib/email/checklist';
-import { clipLevel, EDITOR_ATTR_RE, formatKb, GMAIL_CLIP_BYTES } from '@/lib/email/gmail-clip';
+import { keepLockedLayout } from '@/lib/email/locked';
+import { clipLevel, emailHtmlBytes, formatKb, GMAIL_CLIP_BYTES } from '@/lib/email/gmail-clip';
 import PollResults from '@/components/PollResults';
 import ImageUploadInput from '@/components/ImageUploadInput';
 import IconPicker from '@/components/IconPicker';
@@ -65,6 +66,8 @@ import {
   GripVerticalIcon,
   KeyboardIcon,
   LayersIcon,
+  LockIcon,
+  LockOpenIcon,
   MinusIcon,
   PencilIcon,
   MonitorIcon,
@@ -113,7 +116,7 @@ type InboxSim = 'design' | 'dark' | 'outlook' | 'gmail';
 const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
   { value: 'design', label: 'Design', note: '' },
   { value: 'dark', label: 'Dark mode', note: 'Simulates apps that fully invert colours in dark mode, like Outlook on Windows. Your email asks to stay light, which Gmail\u2019s apps and Apple Mail respect, so this is the worst case. Photos keep their colours, and your logo keeps the colour behind it, though Outlook on Windows can still darken that. A logo with a thin white outline is safest.' },
-  { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners, no shadows, gradients or background photos, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts (the fonts in Email settings are kept). It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
+  { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners (rounded buttons keep theirs), no shadows or gradients, background photos only from Emlet\u2019s own photos and uploads, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts (the fonts in Email settings are kept). It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
   { value: 'gmail', label: 'Gmail', note: 'Approximates Gmail: web fonts fall back to Arial or Georgia (the fonts in Email settings are kept), and anything past Gmail\u2019s 102KB limit is cut off behind \u201cMessage clipped\u201d.' },
 ];
 
@@ -124,14 +127,13 @@ const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
  */
 function measureEmailHtml(html: string | null | undefined): { bytes: number; clipFrom: number | null } {
   if (!html) return { bytes: 0, clipFrom: null };
-  const enc = new TextEncoder();
-  const bytes = enc.encode(html.replace(EDITOR_ATTR_RE, '')).length;
+  const bytes = emailHtmlBytes(html);
   let clipFrom: number | null = null;
   if (bytes > GMAIL_CLIP_BYTES) {
     const re = /data-em-root="(\d+)"/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(html))) {
-      const before = enc.encode(html.slice(0, m.index).replace(EDITOR_ATTR_RE, '')).length;
+      const before = emailHtmlBytes(html.slice(0, m.index));
       if (before > GMAIL_CLIP_BYTES) { clipFrom = parseInt(m[1], 10); break; }
     }
   }
@@ -351,9 +353,13 @@ const layoutInputCls =
   'w-full h-7 px-2 bg-surface border border-white/15 rounded-md text-white text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors placeholder-white/30';
 const layoutLabelCls = 'block text-[11px] font-medium text-white/55 mb-1';
 
+/** True while the email's layout is locked: the size, spacing and layout controls below hide themselves. */
+const LayoutLockedContext = createContext(false);
+
 function LayoutNumber({ label, value, placeholder, min = 0, max = 999, onChange }: {
   label: string; value: number | undefined; placeholder: string; min?: number; max?: number; onChange: (v: number | undefined) => void;
 }) {
+  if (useContext(LayoutLockedContext)) return null;
   return (
     <div>
       <label className={layoutLabelCls}>{label}</label>
@@ -385,6 +391,7 @@ function LayoutText({ label, value, placeholder, onChange, wide, hint }: {
 function LayoutSelect<T extends string>({ label, value, options, onChange }: {
   label: string; value: T | undefined; options: Array<{ value: T | ''; label: string }>; onChange: (v: T | undefined) => void;
 }) {
+  if (useContext(LayoutLockedContext)) return null;
   return (
     <div>
       <label className={layoutLabelCls}>{label}</label>
@@ -399,6 +406,7 @@ function LayoutSelect<T extends string>({ label, value, options, onChange }: {
 
 /** Checkbox for a setting that is ON unless explicitly set to false. */
 function LayoutToggle({ label, value, onChange }: { label: string; value: boolean | undefined; onChange: (v: boolean | undefined) => void }) {
+  if (useContext(LayoutLockedContext)) return null;
   return (
     <label className="flex items-center gap-2 text-[11px] text-white/50 cursor-pointer col-span-2">
       <input type="checkbox" checked={value !== false} onChange={e => onChange(e.target.checked ? undefined : false)} className="accent-primary" />
@@ -464,7 +472,8 @@ function moveArrayItem<T>(arr: T[], index: number, direction: -1 | 1): T[] {
 }
 
 /** Small up/down pair for reordering one item within an array field — pairs with the existing delete button on each array-item row. */
-function ReorderButtons({ index, count, onMove }: { index: number; count: number; onMove: (direction: -1 | 1) => void }) {
+function ReorderButtons({ index, count, onMove, hidden }: { index: number; count: number; onMove: (direction: -1 | 1) => void; hidden?: boolean }) {
+  if (hidden) return null;
   return (
     <div className="flex items-center flex-shrink-0">
       <button
@@ -504,7 +513,16 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
 
   // Editor state
-  const [editedEmail, setEditedEmail] = useState<GeneratedEmail | null>(null);
+  const [editedEmail, setEditedEmailState] = useState<GeneratedEmail | null>(null);
+  // Every change goes through here, so a locked email keeps its layout whatever control or shortcut made the
+  // change (lib/email/locked.ts). The controls for layout are also hidden while it's locked.
+  const setEditedEmail = useCallback((next: React.SetStateAction<GeneratedEmail | null>) => {
+    setEditedEmailState(prev => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      return prev && value ? keepLockedLayout(prev, value) : value;
+    });
+  }, []);
+  const locked = !!editedEmail?.locked;
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -538,6 +556,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const revealSelectionRef = useRef(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string; actionLabel?: string; onAction?: () => void } | null>(null);
+  // Lock or unlock the layout. Anyone can unlock it: it guards against slips, it isn't a permission.
+  const toggleLayoutLock = () => {
+    if (!editedEmail) return;
+    const lockNow = !editedEmail.locked;
+    setEditedEmail(prev => prev ? { ...prev, locked: lockNow ? true : undefined } : prev);
+    setIsDirty(true);
+    setToast({
+      id: Date.now(),
+      message: lockNow ? 'Layout locked: text, links, photos and colours can still change.' : 'Layout unlocked.',
+      actionLabel: 'Undo',
+      onAction: () => { setEditedEmail(prev => prev ? { ...prev, locked: lockNow ? undefined : true } : prev); setIsDirty(true); },
+    });
+  };
 
   // Undo/redo — a capped stack of full editedEmail snapshots. Rapid edits
   // (typing) are coalesced into one entry via debounce; structural actions
@@ -678,18 +709,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     html:          { html: '' },
   };
 
-  const GRADIENT_PRESETS: Array<{ label: string; css: string }> = [
-    { label: 'Midnight',  css: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)' },
-    { label: 'Sunset',    css: 'linear-gradient(135deg, #ff512f 0%, #dd2476 100%)' },
-    { label: 'Ocean',     css: 'linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)' },
-    { label: 'Violet',    css: 'linear-gradient(135deg, #5f2c82 0%, #49a09d 100%)' },
-    { label: 'Emerald',   css: 'linear-gradient(135deg, #0f3d3e 0%, #1a936f 100%)' },
-    { label: 'Peach',     css: 'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)' },
-    { label: 'Blush',     css: 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)' },
-    { label: 'Cyan Glow', css: 'linear-gradient(135deg, #00c2c2 0%, #005f5f 100%)' },
-    { label: 'Slate',     css: 'linear-gradient(135deg, #414345 0%, #232526 100%)' },
-  ];
-
   useEffect(() => {
     loadEmail();
   }, [emailId]);
@@ -736,7 +755,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       applyingHistoryRef.current = true;
       setHistoryState({ stack: [seeded], index: 0 });
     }
-  }, [email, editedEmail, defaultColors]);
+  }, [email, editedEmail, defaultColors, setEditedEmail]);
 
   const pushHistorySnapshot = useCallback((snapshot: GeneratedEmail) => {
     setHistoryState(prev => {
@@ -773,7 +792,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setEditedEmail(stack[newIndex]);
     setIsDirty(true);
     setHistoryState({ stack, index: newIndex });
-  }, []);
+  }, [setEditedEmail]);
 
   const redo = useCallback(() => {
     const { stack, index } = historyStateRef.current;
@@ -783,7 +802,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setEditedEmail(stack[newIndex]);
     setIsDirty(true);
     setHistoryState({ stack, index: newIndex });
-  }, []);
+  }, [setEditedEmail]);
 
   // Global Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z — skipped while focus is inside a
   // text input/textarea so the browser's native per-character undo in that
@@ -968,7 +987,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   const updateEmailField = useCallback((field: keyof GeneratedEmail, value: string) => {
     setEditedEmail(prev => prev ? { ...prev, [field]: value } : prev);
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   const updateSection = useCallback((index: number, updates: Partial<EmailSection>) => {
     setEditedEmail(prev => {
@@ -977,12 +996,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       return { ...prev, sections };
     });
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   const updateFrame = useCallback((frame: FrameOverride | undefined) => {
     setEditedEmail(prev => (prev ? { ...prev, frame } : prev));
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   // Copies one block's border settings onto every block (outline stays per-block).
   const applyBorderToAllSections = useCallback((border: BorderOverride | undefined) => {
@@ -993,7 +1012,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       return { ...prev, sections: prev.sections.map(s => ({ ...s, border: shared ? { ...shared } : undefined })) };
     });
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   // Writes (or clears) one element's style override. When the element's role has an
   // "apply to all" wildcard active and no individual override, the wildcard is edited instead.
@@ -1014,7 +1033,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       return { ...prev, sections };
     });
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   const toggleElementApplyAll = useCallback((sectionIndex: number, id: string, on: boolean) => {
     const wild = wildcardOf(id);
@@ -1035,7 +1054,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       return { ...prev, sections };
     });
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   const resetElementStyle = useCallback((sectionIndex: number, id: string) => {
     setEditedEmail(prev => {
@@ -1051,7 +1070,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       return { ...prev, sections };
     });
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   // Shared iframe onLoad: element click-to-select + inline text editing
   const handleIframeLoad = useCallback(() => {
@@ -1169,8 +1188,21 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         'img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
     }
     if (mode === 'outlook') {
-      css = 'body *{border-radius:0!important;box-shadow:none!important;text-shadow:none!important;background-image:none!important}' +
+      css = 'body *:not(.em-btn){border-radius:0!important}' +
+        'body *{box-shadow:none!important;text-shadow:none!important;background-image:none!important}' +
         'table[style*="padding"],div[style*="padding"]{padding:0!important}';
+      // Sent emails carry an Outlook-only copy (VML) of rounded buttons and of background photos from Emlet's own
+      // image hosts, with the tint drawn into the photo and the block's padding kept, so those stay as designed.
+      Array.from(document.querySelectorAll('[data-em-bgphoto]')).forEach(function(el) {
+        el.style.setProperty('background-image', el.style.backgroundImage, 'important');
+        var inner = el.querySelector('.em-section');
+        if (inner) {
+          inner.style.setProperty('background-image', inner.style.backgroundImage, 'important');
+          ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'].forEach(function(p) {
+            inner.style.setProperty(p, inner.style.getPropertyValue(p), 'important');
+          });
+        }
+      });
       Array.from(document.querySelectorAll('img[width]')).forEach(function(img) {
         var w = img.getAttribute('width');
         if (!/^\\d+$/.test(w || '')) return;
@@ -1273,6 +1305,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }, [syncFrame, runInboxSim]);
 
   const deleteSection = useCallback((index: number) => {
+    if (editedEmailRef.current?.locked) return; // locked layout: blocks can't be added, removed or moved
     forceImmediateHistoryRef.current = true;
     setSelectedElement(null);
     setEditedEmail(prev => {
@@ -1291,9 +1324,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setSelectedSection(shiftOrClear);
     setAiOpenSection(shiftOrClear);
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   const duplicateSection = useCallback((index: number) => {
+    if (editedEmailRef.current?.locked) return; // locked layout: blocks can't be added, removed or moved
     forceImmediateHistoryRef.current = true;
     setSelectedElement(null);
     setEditedEmail(prev => {
@@ -1315,9 +1349,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setSelectedSection(shiftForInsert);
     setAiOpenSection(shiftForInsert);
     setIsDirty(true);
-  }, [emailId]);
+  }, [emailId, setEditedEmail]);
 
   const reorderSections = useCallback((oldIndex: number, newIndex: number) => {
+    if (editedEmailRef.current?.locked) return; // locked layout: blocks can't be added, removed or moved
     forceImmediateHistoryRef.current = true;
     setSelectedElement(null);
     setEditedEmail(prev => {
@@ -1345,7 +1380,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setSelectedSection(shiftForMove);
     setAiOpenSection(shiftForMove);
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   // Puts a block back where it was (the Undo on the "Block deleted" toast).
   const insertSectionAt = useCallback((index: number, section: EmailSection) => {
@@ -1367,10 +1402,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     setSelectedSection(shiftForInsert);
     setAiOpenSection(shiftForInsert);
     setIsDirty(true);
-  }, []);
+  }, [setEditedEmail]);
 
   // A new block goes below the selected one (or at the end) and is selected, so its settings open on the right.
   const addSection = useCallback((type: EmailSection['type'], index?: number) => {
+    if (editedEmailRef.current?.locked) return; // locked layout: blocks can't be added, removed or moved
     const newSection: EmailSection = structuredClone({ type, ...DEFAULT_SECTION[type] }) as EmailSection;
     if (type === 'poll') Object.assign(newSection, { pollId: newPollId(), pollEmailId: emailId });
     const sel = selectedSectionRef.current;
@@ -1548,6 +1584,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
 
   // Deleting is instant; the toast offers an Undo instead of asking first.
   const deleteSectionWithUndo = useCallback((index: number) => {
+    if (editedEmailRef.current?.locked) return; // locked layout: blocks can't be added, removed or moved
     const removed = editedEmailRef.current?.sections[index];
     deleteSection(index);
     if (!removed) return;
@@ -1614,8 +1651,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
       if (isVertical && !mod && !k.altKey && count > 0) { selectBlock(key === 'ArrowDown' ? 0 : count - 1); return true; }
       return false;
     }
-    if (key === 'Delete' || key === 'Backspace') { deleteSectionWithUndo(sel); return true; }
+    const isLocked = !!editedEmailRef.current?.locked;
+    if (key === 'Delete' || key === 'Backspace') { if (!isLocked) deleteSectionWithUndo(sel); return true; }
     if (mod && key.toLowerCase() === 'd') {
+      if (isLocked) return true;
       duplicateSection(sel);
       selectBlock(sel + 1);
       return true;
@@ -2104,6 +2143,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }
 
   return (
+    <LayoutLockedContext.Provider value={locked}>
     <div
       className={`flex min-h-screen flex-col bg-black text-white lg:h-dvh lg:overflow-hidden ${resizingPanel ? 'cursor-col-resize select-none' : ''}`}
       style={{ '--em-left-w': `${shownPanelWidths.left}px`, '--em-right-w': `${shownPanelWidths.right}px` } as React.CSSProperties}
@@ -2169,6 +2209,18 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         </Tabs>
 
         <div className="flex flex-1 items-center justify-end gap-1">
+          {locked && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleLayoutLock}
+              title="The layout is locked: text, links, photos and colours can still change. Click to unlock it."
+              className="border-primary/40 text-primary hover:text-primary"
+            >
+              <LockIcon />
+              <span className="hidden sm:inline">Layout locked</span>
+            </Button>
+          )}
           <div className="flex items-center gap-px rounded-lg border border-white/10 bg-white/[0.03] p-0.5" role="group" aria-label="History">
             <Button variant="ghost" size="icon-xs" onClick={undo} disabled={historyState.index <= 0} title="Undo (Ctrl+Z)" aria-label="Undo" className="text-muted-foreground hover:text-foreground">
               <Undo2Icon />
@@ -2237,6 +2289,11 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   Export HTML
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem disabled={!editedEmail} onSelect={toggleLayoutLock}>
+                {locked ? <LockOpenIcon /> : <LockIcon />}
+                {locked ? 'Unlock layout' : 'Lock layout'}
+                {!locked && <span className="ml-auto text-xs text-muted-foreground">text, photos, colours only</span>}
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
                 <KeyboardIcon />
@@ -2284,7 +2341,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                   Layers
                   {editedEmail && <span className="text-[10px] font-normal text-muted-foreground">{editedEmail.sections.length}</span>}
                 </TabsTrigger>
-                <TabsTrigger value="add" className="text-xs">
+                <TabsTrigger value="add" className="text-xs" disabled={locked} title={locked ? 'The layout is locked. Unlock it to add blocks.' : undefined}>
                   <PlusIcon />
                   Add block
                 </TabsTrigger>
@@ -2293,7 +2350,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {editedEmail && leftTab === 'layers' && (
+            {editedEmail && (leftTab === 'layers' || locked) && (
               editedEmail.sections.length === 0 ? (
                 <div className="mx-1 mt-2 rounded-lg border border-dashed border-white/15 px-4 py-8 text-center animate-in fade-in-0 duration-200">
                   <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-primary-bright/10 text-primary">
@@ -2329,7 +2386,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 }`}
                               >
                                 {isSelected && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
-                                <span
+                                {locked ? <span className="w-4 shrink-0" aria-hidden /> : <span
                                   {...dragHandleProps}
                                   onClick={e => e.stopPropagation()}
                                   title="Drag to reorder"
@@ -2337,7 +2394,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   className="flex h-7 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded text-white/30 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
                                 >
                                   <GripVerticalIcon className="size-3.5" />
-                                </span>
+                                </span>}
                                 <span className={`flex size-6 shrink-0 items-center justify-center rounded transition-colors ${isSelected ? 'bg-primary-bright/15 text-primary' : 'bg-white/[0.06] text-white/55'}`}>
                                   <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={blockMeta?.icon ?? 'M4 6h16M4 12h16M4 18h16'} />
@@ -2352,7 +2409,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 {section.sectionPrompt && !isSelected && (
                                   <SparklesIcon className="size-3 shrink-0 text-primary group-hover:hidden" aria-label="Has AI instructions" />
                                 )}
-                                <span className="hidden shrink-0 items-center group-hover:flex group-focus-within:flex" onClick={e => e.stopPropagation()}>
+                                {!locked && <span className="hidden shrink-0 items-center group-hover:flex group-focus-within:flex" onClick={e => e.stopPropagation()}>
                                   <button
                                     type="button"
                                     onClick={() => duplicateSection(index)}
@@ -2371,7 +2428,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   >
                                     <Trash2Icon className="size-3.5" />
                                   </button>
-                                </span>
+                                </span>}
                               </div>
                             )}
                           </SortableSectionItem>
@@ -2383,7 +2440,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
               )
             )}
 
-            {leftTab === 'add' && (
+            {leftTab === 'add' && !locked && (
               <div className="animate-in fade-in-0 duration-200">
                 <p className="px-1 pb-2 text-[11px] text-muted-foreground">
                   {selectedSection !== null && editedEmail?.sections[selectedSection]
@@ -2703,13 +2760,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 >
                                   {label}
                                 </div>
-                                <div
+                                {(!locked || canRewrite) && <div
                                   className="absolute z-10 flex flex-col gap-px rounded-md border border-border bg-popover/95 p-0.5 shadow-md shadow-black/[0.06] backdrop-blur-sm transition-[top,left] duration-150 ease-out animate-in fade-in-0 zoom-in-95 [&_button:not(.text-destructive)]:text-muted-foreground [&_button:not(.text-destructive):hover]:text-foreground"
                                   style={{ top: Math.max(0, selRect.top), left: barLeft }}
                                   role="toolbar"
                                   aria-label={`${label} block`}
                                 >
-                                  {editedEmail.sections.length > 1 && (
+                                  {!locked && editedEmail.sections.length > 1 && (
                                     <Button
                                       variant="ghost"
                                       size="icon-2xs"
@@ -2723,6 +2780,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <GripVerticalIcon />
                                     </Button>
                                   )}
+                                  {!locked && <>
                                   <Button variant="ghost" size="icon-2xs" title="Move up" aria-label="Move block up" disabled={i === 0} onClick={() => reorderSections(i, i - 1)}>
                                     <ArrowUpIcon />
                                   </Button>
@@ -2732,6 +2790,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   <Button variant="ghost" size="icon-2xs" title="Duplicate (Ctrl+D)" aria-label="Duplicate block" onClick={() => duplicateSection(i)}>
                                     <CopyIcon />
                                   </Button>
+                                  </>}
                                   {canRewrite && (
                                     <Button
                                       variant="ghost"
@@ -2746,6 +2805,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <SparklesIcon />
                                     </Button>
                                   )}
+                                  {!locked && <>
                                   <div className="mx-1 h-px bg-border" aria-hidden />
                                   <Button
                                     variant="ghost"
@@ -2757,7 +2817,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   >
                                     <Trash2Icon />
                                   </Button>
-                                </div>
+                                  </>}
+                                </div>}
                               </>
                             );
                           })()}
@@ -2960,6 +3021,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 const blockLabel = BLOCK_TYPES.find(b => b.type === section.type)?.label ?? section.type;
                 return (
                   <ElementToolbar
+                    locked={locked}
                     label={`${describeElement(appliesToAll && wild ? wild : id)} · ${blockLabel}`}
                     kind={kind}
                     style={appliesToAll ? wildStyle : exact}
@@ -3240,7 +3302,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <div key={pi} className="rounded-lg border border-white/10 bg-surface-raised/60 p-3 space-y-2">
                                         <div className="flex items-center justify-between">
                                           <span className="text-[11px] font-semibold uppercase tracking-wide text-white/55">Product {pi + 1}</span>
-                                          <button type="button" onClick={() => updateSection(index, { products: (section.products || []).filter((_, j) => j !== pi) })}
+                                          <button hidden={locked} type="button" onClick={() => updateSection(index, { products: (section.products || []).filter((_, j) => j !== pi) })}
                                             className="text-[11px] text-white/55 hover:text-red-400 transition-colors cursor-pointer">Remove</button>
                                         </div>
                                         <ImageUploadInput label="Photo" value={product.imageUrl || ''} onChange={url => setProduct({ imageUrl: url })}
@@ -3259,7 +3321,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     );
                                   })}
                                   {(section.products || []).length < 6 && (
-                                    <button type="button" onClick={() => updateSection(index, { products: [...(section.products || []), { name: 'Product name', price: '', url: 'https://', buttonText: 'Shop now' }] })}
+                                    <button hidden={locked} type="button" onClick={() => updateSection(index, { products: [...(section.products || []), { name: 'Product name', price: '', url: 'https://', buttonText: 'Shop now' }] })}
                                       className="w-full rounded-md border border-dashed border-white/20 py-1.5 text-xs font-medium text-white/65 hover:border-primary hover:text-primary transition-colors cursor-pointer">
                                       + Add product
                                     </button>
@@ -3269,7 +3331,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               )}
 
                               {/* ── button: full width ── */}
-                              {section.type === 'button' && (
+                              {section.type === 'button' && !locked && (
                                 <label className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">
                                   <input type="checkbox" checked={!!section.buttonFullWidth} onChange={e => updateSection(index, { buttonFullWidth: e.target.checked })} className="accent-[var(--primary)]" />
                                   Stretch the button to full width
@@ -3277,7 +3339,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               )}
 
                               {/* ── spacer: height ── */}
-                              {section.type === 'spacer' && (
+                              {section.type === 'spacer' && !locked && (
                                 <div>
                                   <label className="block text-xs font-medium text-white/65 mb-1.5">Height <span className="font-normal text-white/55">{section.spacerHeight ?? 32}px</span></label>
                                   <input type="range" min={4} max={160} step={4} value={section.spacerHeight ?? 32}
@@ -3317,7 +3379,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                               ))}
                                               <td className="w-6">
                                                 {rows.length > 1 && (
-                                                  <button type="button" aria-label={`Remove row ${ri + 1}`} onClick={() => setRows(rows.filter((_, i) => i !== ri))}
+                                                  <button hidden={locked} type="button" aria-label={`Remove row ${ri + 1}`} onClick={() => setRows(rows.filter((_, i) => i !== ri))}
                                                     className="text-white/55 hover:text-red-400 cursor-pointer">×</button>
                                                 )}
                                               </td>
@@ -3328,16 +3390,16 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     </div>
                                     <div className="flex flex-wrap gap-2">
                                       {rows.length < 20 && (
-                                        <button type="button" onClick={() => setRows([...rows, Array(cols).fill('')])} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-primary hover:text-primary cursor-pointer">+ Row</button>
+                                        <button hidden={locked} type="button" onClick={() => setRows([...rows, Array(cols).fill('')])} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-primary hover:text-primary cursor-pointer">+ Row</button>
                                       )}
                                       {cols < 5 && (
-                                        <button type="button" onClick={() => setRows(rows.map(r => [...Array.from({ length: cols }, (_, j) => r[j] ?? ''), '']))} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-primary hover:text-primary cursor-pointer">+ Column</button>
+                                        <button hidden={locked} type="button" onClick={() => setRows(rows.map(r => [...Array.from({ length: cols }, (_, j) => r[j] ?? ''), '']))} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-primary hover:text-primary cursor-pointer">+ Column</button>
                                       )}
                                       {cols > 1 && (
-                                        <button type="button" onClick={() => setRows(rows.map(r => r.slice(0, cols - 1)))} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-red-400 hover:text-red-400 cursor-pointer">− Column</button>
+                                        <button hidden={locked} type="button" onClick={() => setRows(rows.map(r => r.slice(0, cols - 1)))} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-red-400 hover:text-red-400 cursor-pointer">− Column</button>
                                       )}
                                     </div>
-                                    <label className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">
+                                    <label hidden={locked} className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">
                                       <input type="checkbox" checked={section.tableHeader !== false} onChange={e => updateSection(index, { tableHeader: e.target.checked })} className="accent-[var(--primary)]" />
                                       First row is a header
                                     </label>
@@ -3354,13 +3416,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <input type="text" value={opt} onChange={e => updateSection(index, { pollOptions: (section.pollOptions || []).map((o, j) => j === oi ? e.target.value : o) })}
                                         className={fieldInputCls} placeholder={`Answer ${oi + 1}`} />
                                       {(section.pollOptions || []).length > 2 && (
-                                        <button type="button" aria-label={`Remove answer ${oi + 1}`} onClick={() => updateSection(index, { pollOptions: (section.pollOptions || []).filter((_, j) => j !== oi) })}
+                                        <button hidden={locked} type="button" aria-label={`Remove answer ${oi + 1}`} onClick={() => updateSection(index, { pollOptions: (section.pollOptions || []).filter((_, j) => j !== oi) })}
                                           className="text-white/55 hover:text-red-400 cursor-pointer">×</button>
                                       )}
                                     </div>
                                   ))}
                                   {(section.pollOptions || []).length < 5 && (
-                                    <button type="button" onClick={() => updateSection(index, { pollOptions: [...(section.pollOptions || []), ''] })}
+                                    <button hidden={locked} type="button" onClick={() => updateSection(index, { pollOptions: [...(section.pollOptions || []), ''] })}
                                       className="w-full rounded-md border border-dashed border-white/20 py-1.5 text-xs font-medium text-white/65 hover:border-primary hover:text-primary transition-colors cursor-pointer">
                                       + Add answer
                                     </button>
@@ -3370,7 +3432,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               )}
 
                               {/* ── custom HTML: kept exactly as written ── */}
-                              {section.type === 'html' && (
+                              {section.type === 'html' && locked && (
+                                <p className="text-[11px] leading-relaxed text-white/55">This block is your own HTML, which stays as it is while the layout is locked.</p>
+                              )}
+                              {section.type === 'html' && !locked && (
                                 <div>
                                   <label className="block text-xs font-medium text-white/65 mb-1.5">HTML</label>
                                   <textarea value={section.html || ''} onChange={e => updateSection(index, { html: e.target.value })} rows={10} spellCheck={false}
@@ -3384,7 +3449,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {/* ── image-text: position toggle ── */}
                               {section.type === 'image-text' && (
                                 <>
-                                  <div>
+                                  <div hidden={locked}>
                                     <label className="block text-xs font-medium text-white/65 mb-1.5">Image Position</label>
                                     <div className="flex gap-2">
                                       {(['left', 'right'] as const).map(pos => (
@@ -3411,7 +3476,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               )}
 
                               {/* ── code-block ── */}
-                              {section.type === 'code-block' && (
+                              {section.type === 'code-block' && !locked && (
                                 <div>
                                   <label className="block text-xs font-medium text-white/65 mb-1.5">Language</label>
                                   <select value={section.language || 'javascript'} onChange={e => updateSection(index, { language: e.target.value })}
@@ -3446,7 +3511,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   <div>
                                     <div className="flex items-center justify-between mb-1.5">
                                       <label className="block text-xs font-medium text-white/65">Nav Links</label>
-                                      <button
+                                      <button hidden={locked}
                                         onClick={() => updateSection(index, { columns: [...(section.columns || []), { heading: 'Link', buttonUrl: 'https://' }] })}
                                         className="text-[11px] text-primary/70 hover:text-primary transition-colors"
                                       >
@@ -3469,8 +3534,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                             }} className="w-full px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
                                             <UrlWarning url={nav.buttonUrl} />
                                           </div>
-                                          <ReorderButtons index={ni} count={(section.columns || []).length} onMove={d => updateSection(index, { columns: moveArrayItem(section.columns || [], ni, d) })} />
-                                          <button onClick={() => updateSection(index, { columns: (section.columns || []).filter((_, i) => i !== ni) })} className="text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
+                                          <ReorderButtons hidden={locked} index={ni} count={(section.columns || []).length} onMove={d => updateSection(index, { columns: moveArrayItem(section.columns || [], ni, d) })} />
+                                          <button hidden={locked} onClick={() => updateSection(index, { columns: (section.columns || []).filter((_, i) => i !== ni) })} className="text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
                                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                           </button>
                                         </div>
@@ -3519,7 +3584,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   </div>
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Quotes</label>
-                                    <button onClick={() => updateSection(index, { testimonials: [...(section.testimonials || []), { quote: '', author: '', rating: 5 }] })}
+                                    <button hidden={locked} onClick={() => updateSection(index, { testimonials: [...(section.testimonials || []), { quote: '', author: '', rating: 5 }] })}
                                       className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                                       Add quote
@@ -3530,8 +3595,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <div className="flex items-center justify-between">
                                         <span className="text-[10px] text-white/30 uppercase tracking-wider">{ti + 1}</span>
                                         <div className="flex items-center gap-1">
-                                          <ReorderButtons index={ti} count={(section.testimonials || []).length} onMove={d => updateSection(index, { testimonials: moveArrayItem(section.testimonials || [], ti, d) })} />
-                                          <button onClick={() => updateSection(index, { testimonials: (section.testimonials || []).filter((_, i) => i !== ti) })}
+                                          <ReorderButtons hidden={locked} index={ti} count={(section.testimonials || []).length} onMove={d => updateSection(index, { testimonials: moveArrayItem(section.testimonials || [], ti, d) })} />
+                                          <button hidden={locked} onClick={() => updateSection(index, { testimonials: (section.testimonials || []).filter((_, i) => i !== ti) })}
                                             className="text-white/30 hover:text-red-400 transition-colors">
                                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                           </button>
@@ -3598,7 +3663,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Stats</label>
-                                    <button onClick={() => updateSection(index, { stats: [...(section.stats || []), { value: '', label: '' }] })}
+                                    <button hidden={locked} onClick={() => updateSection(index, { stats: [...(section.stats || []), { value: '', label: '' }] })}
                                       className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                                       Add stat
@@ -3615,8 +3680,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         className="w-1/4 px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="99%" />
                                       <input type="text" value={stat.label} onChange={e => { const s = (section.stats || []).map((x, i) => i === si ? { ...x, label: e.target.value } : x); updateSection(index, { stats: s }); }}
                                         className="flex-1 px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Label" />
-                                      <ReorderButtons index={si} count={(section.stats || []).length} onMove={d => updateSection(index, { stats: moveArrayItem(section.stats || [], si, d) })} />
-                                      <button onClick={() => updateSection(index, { stats: (section.stats || []).filter((_, i) => i !== si) })}
+                                      <ReorderButtons hidden={locked} index={si} count={(section.stats || []).length} onMove={d => updateSection(index, { stats: moveArrayItem(section.stats || [], si, d) })} />
+                                      <button hidden={locked} onClick={() => updateSection(index, { stats: (section.stats || []).filter((_, i) => i !== si) })}
                                         className="text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
                                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                       </button>
@@ -3628,7 +3693,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               {/* ── feature-list ── */}
                               {section.type === 'feature-list' && (
                                 <div className="space-y-2">
-                                  <div className="flex items-center gap-4 pb-1">
+                                  <div hidden={locked} className="flex items-center gap-4 pb-1">
                                     <div>
                                       <label className="block text-xs font-medium text-white/65 mb-1.5">Layout</label>
                                       <div className="flex gap-1.5">
@@ -3656,7 +3721,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   </div>
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Features</label>
-                                    <button onClick={() => updateSection(index, { features: [...(section.features || []), { title: '', description: '' }] })}
+                                    <button hidden={locked} onClick={() => updateSection(index, { features: [...(section.features || []), { title: '', description: '' }] })}
                                       className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                                       Add feature
@@ -3672,8 +3737,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         />
                                         <input type="text" value={feat.title} onChange={e => { const f = (section.features || []).map((x, i) => i === fi ? { ...x, title: e.target.value } : x); updateSection(index, { features: f }); }}
                                           className="flex-1 px-0 py-1 bg-transparent border-0 border-b border-white/10 text-white text-xs font-bold focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Feature title" />
-                                        <ReorderButtons index={fi} count={(section.features || []).length} onMove={d => updateSection(index, { features: moveArrayItem(section.features || [], fi, d) })} />
-                                        <button onClick={() => updateSection(index, { features: (section.features || []).filter((_, i) => i !== fi) })}
+                                        <ReorderButtons hidden={locked} index={fi} count={(section.features || []).length} onMove={d => updateSection(index, { features: moveArrayItem(section.features || [], fi, d) })} />
+                                        <button hidden={locked} onClick={() => updateSection(index, { features: (section.features || []).filter((_, i) => i !== fi) })}
                                           className="text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
                                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                         </button>
@@ -3690,7 +3755,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Images</label>
-                                    <button onClick={() => updateSection(index, { images: [...(section.images || []), { url: '', alt: '' }] })}
+                                    <button hidden={locked} onClick={() => updateSection(index, { images: [...(section.images || []), { url: '', alt: '' }] })}
                                       className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                                       Add image
@@ -3700,8 +3765,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     <div key={ii} className="p-2 rounded-lg bg-white/5 border border-white/10 space-y-1.5">
                                       <div className="flex gap-2 items-center">
                                         <span className="text-[10px] text-white/30 uppercase tracking-wider w-5 flex-shrink-0">{ii + 1}</span>
-                                        <ReorderButtons index={ii} count={(section.images || []).length} onMove={d => updateSection(index, { images: moveArrayItem(section.images || [], ii, d) })} />
-                                        <button onClick={() => updateSection(index, { images: (section.images || []).filter((_, i) => i !== ii) })}
+                                        <ReorderButtons hidden={locked} index={ii} count={(section.images || []).length} onMove={d => updateSection(index, { images: moveArrayItem(section.images || [], ii, d) })} />
+                                        <button hidden={locked} onClick={() => updateSection(index, { images: (section.images || []).filter((_, i) => i !== ii) })}
                                           className="ml-auto text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
                                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                         </button>
@@ -3734,7 +3799,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Images</label>
                                     {(section.images || []).length < 4 && (
-                                      <button onClick={() => updateSection(index, { images: [...(section.images || []), { url: '', alt: '' }] })}
+                                      <button hidden={locked} onClick={() => updateSection(index, { images: [...(section.images || []), { url: '', alt: '' }] })}
                                         className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                                         Add image
@@ -3746,8 +3811,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                     <div key={ii} className="p-2 rounded-lg bg-white/5 border border-white/10 space-y-1.5">
                                       <div className="flex gap-2 items-center">
                                         <span className="text-[10px] text-white/30 uppercase tracking-wider w-5 flex-shrink-0">{ii + 1}</span>
-                                        <ReorderButtons index={ii} count={(section.images || []).length} onMove={d => updateSection(index, { images: moveArrayItem(section.images || [], ii, d) })} />
-                                        <button onClick={() => updateSection(index, { images: (section.images || []).filter((_, i) => i !== ii) })}
+                                        <ReorderButtons hidden={locked} index={ii} count={(section.images || []).length} onMove={d => updateSection(index, { images: moveArrayItem(section.images || [], ii, d) })} />
+                                        <button hidden={locked} onClick={() => updateSection(index, { images: (section.images || []).filter((_, i) => i !== ii) })}
                                           className="ml-auto text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
                                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                         </button>
@@ -3779,7 +3844,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 <div className="space-y-3">
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Plans</label>
-                                    <button onClick={() => updateSection(index, { plans: [...(section.plans || []), { name: 'New Plan', price: '$0', features: [], buttonText: 'Get Started' }] })}
+                                    <button hidden={locked} onClick={() => updateSection(index, { plans: [...(section.plans || []), { name: 'New Plan', price: '$0', features: [], buttonText: 'Get Started' }] })}
                                       className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                                       Add plan
@@ -3790,12 +3855,12 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <div className="flex items-center justify-between">
                                         <span className="text-xs font-bold text-white/60">Plan {pi + 1}</span>
                                         <div className="flex items-center gap-2">
-                                          <label className="flex items-center gap-1 text-xs text-white/40 cursor-pointer">
+                                          <label hidden={locked} className="flex items-center gap-1 text-xs text-white/40 cursor-pointer">
                                             <input type="checkbox" checked={plan.highlighted || false} onChange={e => { const p = (section.plans || []).map((x, i) => i === pi ? { ...x, highlighted: e.target.checked } : x); updateSection(index, { plans: p }); }} className="accent-primary" />
                                             Highlighted
                                           </label>
-                                          <ReorderButtons index={pi} count={(section.plans || []).length} onMove={d => updateSection(index, { plans: moveArrayItem(section.plans || [], pi, d) })} />
-                                          <button onClick={() => updateSection(index, { plans: (section.plans || []).filter((_, i) => i !== pi) })}
+                                          <ReorderButtons hidden={locked} index={pi} count={(section.plans || []).length} onMove={d => updateSection(index, { plans: moveArrayItem(section.plans || [], pi, d) })} />
+                                          <button hidden={locked} onClick={() => updateSection(index, { plans: (section.plans || []).filter((_, i) => i !== pi) })}
                                             className="text-white/30 hover:text-red-400 transition-colors">
                                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                           </button>
@@ -3821,14 +3886,14 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <div className="space-y-1">
                                         <div className="flex items-center justify-between">
                                           <span className="text-[11px] text-white/30">Features</span>
-                                          <button onClick={() => { const p = (section.plans || []).map((x, i) => i === pi ? { ...x, features: [...x.features, ''] } : x); updateSection(index, { plans: p }); }}
+                                          <button hidden={locked} onClick={() => { const p = (section.plans || []).map((x, i) => i === pi ? { ...x, features: [...x.features, ''] } : x); updateSection(index, { plans: p }); }}
                                             className="text-[11px] text-primary/60 hover:text-primary transition-colors">+ feature</button>
                                         </div>
                                         {plan.features.map((feat, fii) => (
                                           <div key={fii} className="flex gap-1 items-center">
                                             <input type="text" value={feat} onChange={e => { const p = (section.plans || []).map((x, i) => i === pi ? { ...x, features: x.features.map((f, fi) => fi === fii ? e.target.value : f) } : x); updateSection(index, { plans: p }); }}
                                               className="flex-1 px-2 py-0.5 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="Feature…" />
-                                            <button onClick={() => { const p = (section.plans || []).map((x, i) => i === pi ? { ...x, features: x.features.filter((_, fi) => fi !== fii) } : x); updateSection(index, { plans: p }); }}
+                                            <button hidden={locked} onClick={() => { const p = (section.plans || []).map((x, i) => i === pi ? { ...x, features: x.features.filter((_, fi) => fi !== fii) } : x); updateSection(index, { plans: p }); }}
                                               className="text-white/20 hover:text-red-400 transition-colors flex-shrink-0">
                                               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                             </button>
@@ -3845,7 +3910,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Columns</label>
-                                    <button onClick={() => updateSection(index, { columns: [...(section.columns || []), { heading: '', text: '' }] })}
+                                    <button hidden={locked} onClick={() => updateSection(index, { columns: [...(section.columns || []), { heading: '', text: '' }] })}
                                       className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                                       Add column
@@ -3856,8 +3921,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       <div className="flex items-center justify-between">
                                         <span className="text-[11px] text-white/30">Col {ci + 1}</span>
                                         <div className="flex items-center gap-1">
-                                          <ReorderButtons index={ci} count={(section.columns || []).length} onMove={d => updateSection(index, { columns: moveArrayItem(section.columns || [], ci, d) })} />
-                                          <button onClick={() => updateSection(index, { columns: (section.columns || []).filter((_, i) => i !== ci) })}
+                                          <ReorderButtons hidden={locked} index={ci} count={(section.columns || []).length} onMove={d => updateSection(index, { columns: moveArrayItem(section.columns || [], ci, d) })} />
+                                          <button hidden={locked} onClick={() => updateSection(index, { columns: (section.columns || []).filter((_, i) => i !== ci) })}
                                           className="text-white/30 hover:text-red-400 transition-colors">
                                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                           </button>
@@ -3904,7 +3969,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between">
                                     <label className="text-xs text-white/40 uppercase tracking-wider">Social Links</label>
-                                    <button onClick={() => updateSection(index, { socialLinks: [...(section.socialLinks || []), { platform: '', url: '' }] })}
+                                    <button hidden={locked} onClick={() => updateSection(index, { socialLinks: [...(section.socialLinks || []), { platform: '', url: '' }] })}
                                       className="text-xs text-primary hover:text-primary/70 transition-colors flex items-center gap-1">
                                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                                       Add link
@@ -3920,8 +3985,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                             className="w-full px-2 py-1 bg-white/5 border border-white/10 rounded text-white text-xs focus:outline-none focus:border-primary transition-colors placeholder-white/20" placeholder="https://…" />
                                           <UrlWarning url={link.url} />
                                         </div>
-                                        <ReorderButtons index={li} count={(section.socialLinks || []).length} onMove={d => updateSection(index, { socialLinks: moveArrayItem(section.socialLinks || [], li, d) })} />
-                                        <button onClick={() => updateSection(index, { socialLinks: (section.socialLinks || []).filter((_, i) => i !== li) })}
+                                        <ReorderButtons hidden={locked} index={li} count={(section.socialLinks || []).length} onMove={d => updateSection(index, { socialLinks: moveArrayItem(section.socialLinks || [], li, d) })} />
+                                        <button hidden={locked} onClick={() => updateSection(index, { socialLinks: (section.socialLinks || []).filter((_, i) => i !== li) })}
                                           className="text-white/30 hover:text-red-400 transition-colors flex-shrink-0">
                                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                         </button>
@@ -4000,7 +4065,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               <details className="pt-3 mt-1 border-t border-white/10 group">
                                 <summary className="cursor-pointer select-none text-xs text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
                                   <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
-                                  Layout, spacing &amp; wording
+                                  {locked ? 'Links & wording' : 'Layout, spacing & wording'}
                                 </summary>
                                 <div className="mt-3 grid grid-cols-2 gap-3">
                                   <LayoutNumber label="Space above (px)" value={section.spacing?.top} placeholder="default" max={200}
@@ -4112,47 +4177,27 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         <input
                                           type="color"
                                           value={section.backgroundColor || '#ffffff'}
-                                          onChange={e => updateSection(index, { backgroundColor: e.target.value })}
+                                          onChange={e => updateSection(index, { backgroundColor: e.target.value, backgroundGradient: undefined })}
                                           className="w-7 h-7 rounded cursor-pointer border border-white/20 bg-transparent p-0.5 flex-shrink-0"
                                         />
                                         <input
                                           type="text"
                                           value={section.backgroundColor || ''}
-                                          onChange={e => updateSection(index, { backgroundColor: e.target.value || undefined })}
+                                          onChange={e => updateSection(index, { backgroundColor: e.target.value || undefined, backgroundGradient: undefined })}
                                           className="flex-1 min-w-0 px-1.5 py-1 bg-white/5 border border-white/10 rounded text-white text-[11px] font-mono focus:outline-none focus:border-primary transition-colors placeholder-white/20"
                                           placeholder="default"
                                         />
                                       </div>
-                                      <div className="mt-1.5">
-                                        <label className="block text-[10px] text-white/30 mb-1 uppercase tracking-wider">Gradient <span className="normal-case text-white/20">(overrides background)</span></label>
-                                        <div className="flex flex-wrap gap-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => updateSection(index, { backgroundGradient: undefined })}
-                                            title="None"
-                                            className={`w-7 h-7 rounded border flex items-center justify-center bg-white/5 transition-colors ${!section.backgroundGradient ? 'border-primary' : 'border-white/15 hover:border-white/30'}`}
-                                          >
-                                            <svg className="w-3 h-3 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                                          </button>
-                                          {GRADIENT_PRESETS.map(preset => (
-                                            <button
-                                              key={preset.label}
-                                              type="button"
-                                              onClick={() => updateSection(index, { backgroundGradient: preset.css })}
-                                              title={preset.label}
-                                              style={{ background: preset.css }}
-                                              className={`w-7 h-7 rounded border transition-transform hover:scale-110 ${section.backgroundGradient === preset.css ? 'border-primary ring-1 ring-primary' : 'border-white/15'}`}
-                                            />
-                                          ))}
-                                        </div>
-                                        <input
-                                          type="text"
-                                          value={section.backgroundGradient || ''}
-                                          onChange={e => updateSection(index, { backgroundGradient: e.target.value || undefined })}
-                                          className="mt-1.5 w-full px-1.5 py-1 bg-white/5 border border-white/10 rounded text-white text-[11px] font-mono focus:outline-none focus:border-primary transition-colors placeholder-white/20"
-                                          placeholder="custom CSS, e.g. linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)"
-                                        />
-                                      </div>
+                                      {/* Gradients are no longer offered (Outlook drops them). An older block that still has one can clear it here. */}
+                                      {section.backgroundGradient && (
+                                        <button
+                                          type="button"
+                                          onClick={() => updateSection(index, { backgroundGradient: undefined })}
+                                          className="mt-1.5 text-[11px] text-white/30 hover:text-red-400 transition-colors"
+                                        >
+                                          Remove gradient
+                                        </button>
+                                      )}
                                     </div>
                                     <div>
                                       <label className="block text-[10px] text-white/30 mb-1 uppercase tracking-wider">Text</label>
@@ -4207,7 +4252,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                               )}
 
                               {/* ── Borders & effects ── */}
-                              <details className="pt-3 mt-1 border-t border-white/10 group" open={!!section.border}>
+                              <details hidden={locked} className="pt-3 mt-1 border-t border-white/10 group" open={!!section.border}>
                                 <summary className="cursor-pointer select-none text-xs text-white/40 uppercase tracking-wider list-none flex items-center gap-1.5">
                                   <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
                                   Borders &amp; effects
@@ -4268,7 +4313,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             ? <>Fonts: <span className="font-medium text-white" style={{ fontFamily: fontFamilyCSS(kitPairing.heading) }}>{kitPairing.heading}</span> and <span className="font-medium text-white" style={{ fontFamily: fontFamilyCSS(kitPairing.body) }}>{kitPairing.body}</span></>
                             : 'No brand fonts saved yet. Add them in Edit to start every email in them.'}
                         </p>
-                        {kitPairing && !usingKitFonts && (
+                        {kitPairing && !usingKitFonts && !locked && (
                           <Button
                             size="sm"
                             variant="outline"
@@ -4313,22 +4358,8 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     />
                   </div>
 
-                  {/* Email Type */}
-                  <div className="p-4 rounded-lg border border-white/10 bg-white/5 hover:border-white/20 transition-colors">
-                    <label className="block text-xs font-medium text-white/65 mb-1.5">Email Type</label>
-                    <select
-                      value={editedEmail.emailType || 'other'}
-                      onChange={e => updateEmailField('emailType', e.target.value)}
-                      className="w-full px-0 py-1 bg-transparent border-0 text-white focus:outline-none focus:ring-0"
-                    >
-                      {['promotional', 'newsletter', 'educational', 'transactional', 'other'].map(t => (
-                        <option key={t} value={t} className="bg-surface capitalize">{t}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Font Picker */}
-                  {(() => {
+                  {/* Font Picker: fonts stay as they are while the layout is locked */}
+                  {!locked && (() => {
                     // Every font here is installed on Windows, Mac and iPhone, so it shows the same in Outlook, Gmail and Apple Mail.
                     const fontGroups: { category: FontCategory; label: string }[] = [
                       { category: 'sans-serif', label: 'Sans serif' },
@@ -4508,7 +4539,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                         <LayoutNumber label="Email width (px)" value={editedEmail.frame?.width} placeholder="600" min={320} max={760}
                           onChange={v => updateFrame(mergeFrame(editedEmail.frame, { width: v }))} />
                       </div>
-                      <BorderControls value={editedEmail.frame} onChange={updateFrame} allowAccentBar />
+                      {!locked && <BorderControls value={editedEmail.frame} onChange={updateFrame} allowAccentBar />}
                     </div>
                   </details>
                 </div>
@@ -4821,5 +4852,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         </div>
       )}
     </div>
+    </LayoutLockedContext.Provider>
   );
 }

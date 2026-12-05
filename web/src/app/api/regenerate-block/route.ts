@@ -5,6 +5,7 @@ import { getEmailGeneration, getBrandProfile, updateEmailGeneration, getOrCreate
 import { generateEmailHtml } from '@/lib/email/renderer';
 import { batchFetchPexelsImages, styleImageConfig } from '@/lib/images/pexels';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
+import { keepLockedLayout } from '@/lib/email/locked';
 import type { GeneratedEmail, EmailSection } from '@/lib/ai/claude';
 
 export const maxDuration = 60;
@@ -91,8 +92,18 @@ export async function POST(request: NextRequest) {
     const sanitized: Partial<EmailSection> = {};
     for (const [key, value] of Object.entries(rewrittenFields)) {
       if (contentOnlyKeys.has(key)) {
+        // A list (columns, plans, testimonials...) comes back whole. Lay each new item over the old one at the
+        // same place, so what the rewrite doesn't return (a column's photo and links, a plan's button link, an
+        // author photo, an icon) stays instead of disappearing.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (sanitized as any)[key] = value;
+        const original = (targetSection as any)[key];
+        const merged = Array.isArray(value) && Array.isArray(original)
+          ? value.map((item, i) => (item && typeof item === 'object' && original[i] && typeof original[i] === 'object'
+            ? { ...original[i], ...item }
+            : item))
+          : value;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (sanitized as any)[key] = merged;
       }
     }
 
@@ -126,7 +137,9 @@ export async function POST(request: NextRequest) {
     const updatedSections = emailContent.sections.map((s, i) =>
       i === sectionIndex ? updatedSection : s
     );
-    const updatedEmailContent: GeneratedEmail = { ...emailContent, sections: updatedSections };
+    const rewritten: GeneratedEmail = { ...emailContent, sections: updatedSections };
+    // A locked layout keeps its lists the same length (no features or plans added or dropped).
+    const updatedEmailContent: GeneratedEmail = emailContent.locked ? keepLockedLayout(emailContent, rewritten) : rewritten;
 
     // Re-render HTML
     const { html: htmlCode, reactCode } = await generateEmailHtml(

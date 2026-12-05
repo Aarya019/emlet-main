@@ -35,8 +35,11 @@ import {
   applyElementStyles,
 } from '@/lib/email/overrides';
 import { addOutlookShell, gradientWithFallback, solidFromGradient } from '@/lib/email/outlook';
+import { vmlBackgrounds, vmlButtons } from '@/lib/email/outlook-vml';
+import { tintablePhoto } from '@/lib/email/bg-photo';
 import { contrastRatio, mutedTextOn } from '@/lib/colors/contrast';
 import { fitImageWidths } from './image-widths';
+import { imageSize, type ImageSize } from './image-size';
 
 // ─────────────────────────────────────────────
 // Outlook-safe Section and Container
@@ -150,12 +153,44 @@ function pv(_preview: boolean, si: number, field: string, ti?: number): Record<s
  * "20px 0", ...). Returns the original string untouched when nothing is set, so
  * emails without spacing overrides render exactly as before.
  */
+/**
+ * A block's spacing value as a whole number of px between 0 and 160, or undefined when it isn't a usable number.
+ * Spacing can come from the AI edit as well as the editor, so a negative, huge or non-numeric value must never reach
+ * the CSS: a negative padding makes the browser drop the whole padding rule, and the block's content then touches
+ * (or runs into) what's around it.
+ */
+function spacingPx(v: unknown): number | undefined {
+  const n = typeof v === 'string' ? Number(v) : v;
+  if (typeof n !== 'number' || !Number.isFinite(n)) return undefined;
+  return Math.min(160, Math.max(0, Math.round(n)));
+}
+
+/**
+ * A size control (avatar, icon, image width...) as a whole number kept inside the range the layout can hold.
+ * An AI edit can hand back anything (0, 2000, "80px"), and an unchecked value pushed images past their cell.
+ */
+function sizeIn(v: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof v === 'string' ? parseFloat(v) : v;
+  if (typeof n !== 'number' || !Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
 function spacedPadding(original: string, spacing?: { top?: number; bottom?: number }): string {
-  if (!spacing || (spacing.top == null && spacing.bottom == null)) return original;
+  const sTop = spacingPx(spacing?.top);
+  const sBottom = spacingPx(spacing?.bottom);
+  if (sTop == null && sBottom == null) return original;
   const [t, r = t, b = t, l = r] = original.trim().split(/\s+/);
-  const top = spacing.top != null ? `${spacing.top}px` : t;
-  const bottom = spacing.bottom != null ? `${spacing.bottom}px` : b;
+  const top = sTop != null ? `${sTop}px` : t;
+  const bottom = sBottom != null ? `${sBottom}px` : b;
   return `${top} ${r} ${bottom} ${l}`;
+}
+
+/** Empty vertical space of a fixed height, drawn the same in Outlook (which ignores padding on many elements). */
+function spacerDiv(height: number): React.ReactElement {
+  return React.createElement('div', {
+    'aria-hidden': 'true',
+    style: { height: `${height}px`, lineHeight: `${height}px`, fontSize: '1px', msoLineHeightRule: 'exactly' } as React.CSSProperties,
+  }, '\u00a0');
 }
 
 /** Wraps an image in a link when the user set one. Plain <a> (not the Link component) so it never takes a numbered style id. */
@@ -301,6 +336,8 @@ interface StyleConfig {
   sectionPadding: string;
   /** Width of the email in px (frame width), for blocks that size things to it. */
   frameWidth?: number;
+  /** Pixel size of each header/footer logo file, read before rendering, so a logo can be scaled to fit its space. */
+  logoSizes?: Map<string, ImageSize | null>;
   buttonBorderRadius: string;
   buttonPadding: string;
   containerBorder: string;
@@ -598,6 +635,9 @@ function frameStyle(config: StyleConfig, primaryColor: string, frame?: FrameOver
     overflow: 'hidden',
     padding: '0 40px',
     borderTop: `4px solid ${primaryColor}`,
+    // A long link or word (a pasted URL, a coupon code) wraps instead of widening the email or being cut off.
+    overflowWrap: 'break-word',
+    wordBreak: 'break-word',
   };
   if (!frame) return style as React.CSSProperties;
   if (frame.mode === 'none') style.border = 'none';
@@ -980,6 +1020,45 @@ function logoBackingStyle(color: string | null): React.CSSProperties {
 
 const logoClass = (color: string | null) => (color ? `em-logo em-logo-bg-${color.slice(1)}` : 'em-logo');
 
+/**
+ * Height and max width for a header or footer logo that keep it inside the space it has.
+ *
+ * The logo height can be set up to 160px in the editor (or by the AI edit), and the max width followed it at 4x the
+ * height, so a tall or wide logo came out wider than the email and pushed past the block (and the header's tagline
+ * with it). Here the width is capped to the space available, and when the file's own shape is known the height is
+ * lowered to match, so the logo shrinks in proportion instead of being squashed.
+ */
+function fitLogo(section: EmailSection, config: StyleConfig, defaultHeight: number, defaultMaxWidth: number, space: number): { height: number; maxWidth: number } {
+  const wanted = Math.min(160, Math.max(12, Math.round(Number(section.logoHeight) || defaultHeight)));
+  const maxWidth = Math.max(48, Math.floor(Math.min(section.logoHeight ? wanted * 4 : defaultMaxWidth, space)));
+  let height = wanted;
+  const natural = section.logoUrl ? config.logoSizes?.get(section.logoUrl) : undefined;
+  if (natural && natural.width > 0 && natural.height > 0) {
+    const shownWidth = (height * natural.width) / natural.height;
+    if (shownWidth > maxWidth) height = Math.max(12, Math.floor((maxWidth * natural.height) / natural.width));
+  }
+  return { height, maxWidth };
+}
+
+/** Width of the email's content area: the frame width less the frame's own side padding (40px each side). */
+const contentWidth = (config: StyleConfig) => (config.frameWidth ?? 600) - 80;
+
+/**
+ * Marks a block with a background photo for Outlook's VML copy of it (see outlook-vml.ts): the photo, the tint
+ * over it and the fallback colour. In the editor's preview, only a mark the Outlook simulation reads.
+ */
+function photoMarks(section: EmailSection, inner: React.CSSProperties, outer: React.CSSProperties, preview: boolean): Record<string, string> {
+  const src = section.backgroundImageUrl;
+  if (!src || !tintablePhoto(src)) return {};
+  if (preview) return { 'data-em-bgphoto': '1' };
+  const tint = typeof inner.background === 'string' ? inner.background : '';
+  return {
+    'data-vml-src': src,
+    ...(tint ? { 'data-vml-tint': tint } : {}),
+    ...(typeof outer.backgroundColor === 'string' ? { 'data-vml-color': outer.backgroundColor } : {}),
+  };
+}
+
 function renderHero(section: EmailSection, config: StyleConfig, primaryColor: string, palette: EmailColorPalette, si = 0, preview = false): React.ReactElement {
   const hasBgImage = !!section.backgroundImageUrl;
   // True when nothing at all was set — the structural fallback path, which now
@@ -1017,8 +1096,16 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
         padding: spacedPadding('80px 48px', section.spacing),
         textAlign: align,
       }
+    : layout === 'photo-bleed' && section.imageUrl
+    ? {
+        // The photo is the top of this block, so "space above the block" goes above the photo (see bleedTop below).
+        // The gap between the photo and the label/headline under it stays fixed: letting the top spacing shrink it
+        // put the label right against the photo's bottom edge.
+        padding: spacedPadding('36px 40px 56px 40px', { bottom: section.spacing?.bottom }),
+        textAlign: align,
+      }
     : {
-        padding: spacedPadding(layout === 'photo-bleed' && section.imageUrl ? '36px 40px 56px 40px' : '72px 40px', section.spacing),
+        padding: spacedPadding('72px 40px', section.spacing),
         textAlign: align,
       };
 
@@ -1042,7 +1129,7 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
           ? { width: '100%', display: 'block', margin: '0' }
           : {
               width: '100%',
-              maxWidth: `${section.imageMaxWidth ?? 520}px`,
+              maxWidth: `${sizeIn(section.imageMaxWidth, 520, 80, contentWidth(config))}px`,
               borderRadius: config.borderRadius,
               display: 'block',
               margin: layout === 'text-first'
@@ -1052,7 +1139,10 @@ function renderHero(section: EmailSection, config: StyleConfig, primaryColor: st
       }))
     : null;
 
-  return React.createElement(Section, { style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
+  const bleedTop = bleed && heroImage ? spacingPx(section.spacing?.top) : undefined;
+
+  return React.createElement(Section, { ...photoMarks(section, innerStyle, sectionBgStyle, preview), style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
+    bleedTop ? spacerDiv(bleedTop) : null,
     bleed ? heroImage : null,
     React.createElement('div', { className: 'em-section', style: innerStyle },
       layout === 'photo-first' ? heroImage : null,
@@ -1225,7 +1315,7 @@ function renderContent(section: EmailSection, config: StyleConfig, primaryColor:
 function renderTestimonial(section: EmailSection, config: StyleConfig, primaryColor: string, secondaryColor: string, si = 0, preview = false): React.ReactElement {
   const fg  = section.textColor   || config.bodyColor;
   const btn = section.buttonColor || primaryColor;
-  const avatar = section.avatarSize ?? 56;
+  const avatar = sizeIn(section.avatarSize, 56, 24, 120);
   const avatarRadius = section.avatarShape === 'square' ? '0' : '50%';
   const quoted = (q: string) => (section.quoteMarks === false ? q : `\u201C${q}\u201D`);
   // Side-by-side layout: circular avatar on the left, quote + author on the right
@@ -1740,6 +1830,15 @@ function renderGallery(section: EmailSection, config: StyleConfig, si = 0, previ
   const perRow = images.length === 4 ? 2 : Math.min(images.length, 3);
   const rows: typeof images[] = [];
   for (let i = 0; i < images.length; i += perRow) rows.push(images.slice(i, i + perRow));
+  // Each cell gets an explicit width (a width attribute in px for Outlook, a percentage for everything else) and
+  // each image the pixel width it is shown at. Without them every cell was read as the full row's width, images
+  // kept width="280", and Outlook (which sizes images by that attribute) drew two of them wider than the block.
+  const perRowCells = Math.max(1, perRow);
+  const gap = Math.min(40, Math.max(0, Math.round(section.imageGap != null ? Number(section.imageGap) || 0 : 8)));
+  const rowWidth = Math.max(0, contentWidth(config) - sidePadding(config.sectionPadding));
+  const cellWidth = Math.floor(rowWidth / perRowCells);
+  const imgWidth = Math.max(1, cellWidth - gap);
+  const cellPct = `${Math.floor((10000 / perRowCells)) / 100}%`;
 
   return React.createElement(Section, {
     className: 'em-section',
@@ -1765,13 +1864,14 @@ function renderGallery(section: EmailSection, config: StyleConfig, si = 0, previ
             React.createElement(Column, {
             key: i,
             className: 'em-col',
-            style: { padding: section.imageGap != null ? `${section.imageGap / 2}px` : '4px', verticalAlign: 'top' }
+            width: String(cellWidth),
+            style: { width: cellPct, padding: `${gap / 2}px`, verticalAlign: 'top' }
           },
             linkImage(img.linkUrl, React.createElement(Img, {
               src: img.url,
               alt: img.alt,
-              width: perRow === 2 ? '280' : '180',
-              style: { width: '100%', borderRadius: config.borderRadius, display: 'block' }
+              width: String(imgWidth),
+              style: { width: '100%', maxWidth: `${imgWidth}px`, borderRadius: config.borderRadius, display: 'block' }
             })),
             section.showImageAlt === false ? null : React.createElement(Text, {
               style: {
@@ -1866,7 +1966,7 @@ function renderImageBlock(section: EmailSection, config: StyleConfig, si = 0, pr
             React.createElement(Column, {
               key: i,
               className: 'em-col',
-              style: { width: `${100 / cols}%`, verticalAlign: 'top' as const, ...(section.imageGap ? { padding: `${section.imageGap / 2}px` } : {}) }
+              style: { width: `${100 / cols}%`, verticalAlign: 'top' as const, ...(section.imageGap ? { padding: `${sizeIn(section.imageGap, 0, 0, 40) / 2}px` } : {}) }
             },
               linkImage(img.linkUrl, React.createElement(Img, {
                 src: img.url,
@@ -2012,7 +2112,7 @@ function renderCta(section: EmailSection, config: StyleConfig, primaryColor: str
         textAlign: (section.align ?? 'center') as 'left' | 'center' | 'right',
       };
 
-  return React.createElement(Section, { style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
+  return React.createElement(Section, { ...photoMarks(section, innerStyle, sectionBgStyle, preview), style: { ...sectionBgStyle, borderRadius: config.sectionBorderRadius, ...(hasBgImage ? { overflow: 'hidden' as const } : {}) } },
     React.createElement('div', { className: 'em-section', style: innerStyle },
       section.eyebrow
         ? renderEyebrow(section.eyebrow, hasBgImage ? 'rgba(255,255,255,0.75)' : btn, config, preview, si)
@@ -2102,6 +2202,7 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
   const bg = /^#[0-9a-f]{6}$/i.test(section.backgroundColor ?? '') ? section.backgroundColor! : config.bodyBg;
   const muted = mutedTextOn(fg, bg);
   const linkColor = (contrastRatio(btn, bg) ?? 0) >= 4.5 ? btn : muted;
+  const footerLogo = fitLogo(section, config, 28, 120, contentWidth(config));
   return React.createElement(Section, {
     style: { padding: spacedPadding('24px 0 20px 0', section.spacing), textAlign: 'center' as const, ...bgFillStyle(section, config.sectionBorderRadius) }
   },
@@ -2110,9 +2211,9 @@ function renderFooter(section: EmailSection, config: StyleConfig, secondaryColor
       ? linkImage(section.logoLinkUrl, React.createElement(Img, {
           src: section.logoUrl,
           alt: section.logoAlt || '',
-          height: String(section.logoHeight ?? 28),
+          height: String(footerLogo.height),
           className: logoClass(logoBackingColor(section, config)),
-          style: { height: `${section.logoHeight ?? 28}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '120px', width: 'auto', margin: '0 auto 14px auto', display: 'block', opacity: '0.7', ...logoBackingStyle(logoBackingColor(section, config)) }
+          style: { height: `${footerLogo.height}px`, maxWidth: `${footerLogo.maxWidth}px`, width: 'auto', margin: '0 auto 14px auto', display: 'block', opacity: '0.7', ...logoBackingStyle(logoBackingColor(section, config)) }
         }))
       : null,
     React.createElement(Text, {
@@ -2187,18 +2288,28 @@ function renderHeader(section: EmailSection, config: StyleConfig, primaryColor: 
   const fg  = section.textColor   || primaryColor;    // brand name / logo fallback text
   const btn = section.buttonColor || secondaryColor;  // tagline + nav links
   const borderVal = `${config.hrStyle.borderWidth ?? '1px'} ${config.hrStyle.borderStyle ?? 'solid'} ${config.hrStyle.borderColor ?? '#e0e0e0'}`;
+  // A header with its own colour (or its own outline) is a visible box, so its logo and tagline get side room
+  // instead of sitting on the box's edges.
+  const boxed = !!(section.backgroundColor || section.backgroundGradient || (section.border?.mode === 'custom' && section.border.outline));
+  const side = boxed ? 20 : 0;
+  const showTagline = !!section.tagline && !section.columns?.length;
+  const inner = contentWidth(config) - side * 2;
+  // With a tagline beside it the logo keeps to a bit over half the row, so the tagline always has room.
+  const logo = fitLogo(section, config, 40, 160, showTagline ? inner * 0.55 : inner);
   return React.createElement(Section, {
-    style: { padding: spacedPadding('20px 0', section.spacing), borderBottom: borderVal, marginBottom: '8px', ...bgFillStyle(section, config.sectionBorderRadius) }
+    style: { padding: spacedPadding(`20px ${side}px`, section.spacing), borderBottom: borderVal, marginBottom: '8px', ...bgFillStyle(section, config.sectionBorderRadius) }
   },
-    fixedRow(
+    // Auto-width row: the logo's cell takes the logo's own width and the tagline wraps in the rest. With fixed
+    // 50/50 cells a logo wider than its half ran over the tagline and out of the block.
+    React.createElement(Row, null,
       React.createElement(Column, { style: { verticalAlign: 'middle' } },
         section.logoUrl
           ? linkImage(section.logoLinkUrl, React.createElement(Img, {
               src: section.logoUrl,
               alt: section.logoAlt || 'Logo',
-              height: String(section.logoHeight ?? 40),
+              height: String(logo.height),
               className: logoClass(logoBackingColor(section, config)),
-              style: { height: `${section.logoHeight ?? 40}px`, maxWidth: section.logoHeight ? `${section.logoHeight * 4}px` : '160px', width: 'auto', display: 'block', ...logoBackingStyle(logoBackingColor(section, config)) }
+              style: { height: `${logo.height}px`, maxWidth: `${logo.maxWidth}px`, width: 'auto', display: 'block', ...logoBackingStyle(logoBackingColor(section, config)) }
             }))
           : React.createElement(Text, {
               style: {
@@ -2207,11 +2318,13 @@ function renderHeader(section: EmailSection, config: StyleConfig, primaryColor: 
                 fontWeight: config.headingWeight,
                 color: fg,
                 margin: '0',
+                overflowWrap: 'break-word' as const,
+                wordBreak: 'break-word' as const,
               }
             }, section.logoAlt || 'Brand')
       ),
-      section.tagline && !section.columns?.length
-        ? React.createElement(Column, { style: { verticalAlign: 'middle', textAlign: 'right' as const } },
+      showTagline
+        ? React.createElement(Column, { style: { verticalAlign: 'middle', textAlign: 'right' as const, paddingLeft: '16px' } },
             React.createElement(Text, {
               ...pv(preview, si, 'tagline'),
               style: {
@@ -2222,6 +2335,8 @@ function renderHeader(section: EmailSection, config: StyleConfig, primaryColor: 
                 textTransform: 'uppercase' as const,
                 letterSpacing: '0.08em',
                 fontWeight: '600',
+                overflowWrap: 'break-word' as const,
+                wordBreak: 'break-word' as const,
               }
             }, section.tagline)
           )
@@ -2259,11 +2374,12 @@ function renderImageText(section: EmailSection, config: StyleConfig, primaryColo
   const btn = section.buttonColor || primaryColor;
   const isLeft = section.imagePosition !== 'right';
   const hasImage = !!section.imageUrl;
+  const imagePct = sizeIn(section.imageWidthPercent, 45, 20, 80);
 
   const imageCol = hasImage ? React.createElement(Column, {
     className: 'em-col',
     style: {
-      width: `${section.imageWidthPercent ?? 45}%`,
+      width: `${imagePct}%`,
       verticalAlign: 'middle' as const,
       paddingRight: isLeft ? '20px' : '0',
       paddingLeft: isLeft ? '0' : '20px',
@@ -2279,7 +2395,7 @@ function renderImageText(section: EmailSection, config: StyleConfig, primaryColo
 
   const textCol = React.createElement(Column, {
     className: 'em-col',
-    style: { width: hasImage ? `${100 - (section.imageWidthPercent ?? 45)}%` : '100%', verticalAlign: 'middle' as const }
+    style: { width: hasImage ? `${100 - imagePct}%` : '100%', verticalAlign: 'middle' as const }
   },
     section.heading
       ? React.createElement(Heading, {
@@ -2469,6 +2585,7 @@ function renderSocialLinks(section: EmailSection, config: StyleConfig, primaryCo
   const fg  = section.textColor   || config.bodyColor;
   const btn = section.buttonColor || primaryColor;
   const links = section.socialLinks || [];
+  const iconSize = sizeIn(section.socialIconSize, 28, 16, 64);
   return React.createElement(Section, {
     style: { padding: spacedPadding('16px 0', section.spacing), textAlign: 'center' as const, ...bgFillStyle(section, config.sectionBorderRadius) }
   },
@@ -2510,9 +2627,9 @@ function renderSocialLinks(section: EmailSection, config: StyleConfig, primaryCo
             ? React.createElement(Img, {
                 src: resolvedIconUrl,
                 alt: link.platform,
-                width: String(section.socialIconSize ?? 28),
-                height: String(section.socialIconSize ?? 28),
-                style: { width: `${section.socialIconSize ?? 28}px`, height: `${section.socialIconSize ?? 28}px`, display: 'block' }
+                width: String(iconSize),
+                height: String(iconSize),
+                style: { width: `${iconSize}px`, height: `${iconSize}px`, display: 'block' }
               })
             : (link.icon || link.platform)
         );
@@ -2566,8 +2683,8 @@ function renderColumns(section: EmailSection, config: StyleConfig, primaryColor:
               ? linkImage(col.imageLinkUrl, React.createElement(Img, {
                   src: col.imageUrl,
                   alt: col.heading || '',
-                  width: String(section.columnImageSize ?? 80),
-                  height: String(section.columnImageSize ?? 80),
+                  width: String(sizeIn(section.columnImageSize, 80, 24, 200)),
+                  height: String(sizeIn(section.columnImageSize, 80, 24, 200)),
                   style: { borderRadius: config.borderRadius, margin: '0 auto 12px auto', display: 'block' }
                 }))
               : null,
@@ -2747,7 +2864,7 @@ function renderTestimonials(section: EmailSection, config: StyleConfig, primaryC
   const cFg      = cardTextColor(config.cardStyle.backgroundColor as string | undefined);
   const cFgMuted = cFg + '99';
   const items    = section.testimonials || [];
-  const avatar   = section.avatarSize ?? 36;
+  const avatar   = sizeIn(section.avatarSize, 36, 20, 80);
   const avatarRadius = section.avatarShape === 'square' ? '0' : '50%';
 
   const headingEl = section.heading
@@ -2876,6 +2993,25 @@ function renderTestimonials(section: EmailSection, config: StyleConfig, primaryC
 
 /** Public site address used for links that must work from an inbox (poll answers). */
 const EMLET_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.emlet.app').replace(/\/+$/, '');
+
+/**
+ * Where emails load block icons from: this deployment on a Vercel preview (so the PNG route is the one being
+ * reviewed), otherwise the public site.
+ */
+function iconBaseUrl(): string {
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return EMLET_SITE_URL;
+}
+
+/** Swaps Iconify SVG icon links for the same icon as a PNG from /api/icon, keeping its colour and size. */
+export function pngIcons(html: string): string {
+  return html.replace(/https:\/\/api\.iconify\.design\/ph\/([a-z0-9-]+)\.svg\?([^"']*)/g, (_m, name: string, query: string) => {
+    const q = new URLSearchParams(query.replace(/&amp;/g, '&'));
+    const size = q.get('width') ?? q.get('height') ?? '64';
+    const color = q.get('color') ?? '#000000';
+    return `${iconBaseUrl()}/api/icon/${name}.png?color=${encodeURIComponent(color)}&amp;size=${encodeURIComponent(size)}`;
+  });
+}
 
 function blockHeading(section: EmailSection, config: StyleConfig, fg: string, si: number, preview: boolean, align: 'left' | 'center' = 'center'): React.ReactElement | null {
   if (!section.heading) return null;
@@ -3416,9 +3552,17 @@ export async function generateEmailHtml(
     return sec;
   });
 
+  // Read each header/footer logo's pixel size (cached, a few KB, 2.5s timeout) so a big logo can be scaled to fit.
+  const logoUrls = [...new Set(processedSections
+    .filter(sec => (sec.type === 'header' || sec.type === 'footer') && sec.logoUrl)
+    .map(sec => sec.logoUrl!))].slice(0, 4);
+  const logoSizes = new Map<string, ImageSize | null>(
+    await Promise.all(logoUrls.map(async url => [url, await imageSize(url)] as const)),
+  );
+
   // Build section elements
   const sectionElements = processedSections
-    .map((s, i) => renderSection(s, i, { ...config, frameWidth: email.frame?.width ?? 600 }, primaryColor, secondaryColor, palette, preview))
+    .map((s, i) => renderSection(s, i, { ...config, frameWidth: email.frame?.width ?? 600, logoSizes }, primaryColor, secondaryColor, palette, preview))
     .filter((el): el is React.ReactElement => el !== null);
 
   // Fetch @font-face declarations from Google Fonts on the server using a real browser
@@ -3497,10 +3641,16 @@ export async function generateEmailHtml(
     contentColor: emailColor ?? undefined,
   });
 
+  // Gmail and Outlook for Windows don't show SVG images, so outside the editor's preview every block icon points
+  // at Emlet's own PNG copy (/api/icon) instead of Iconify's SVG.
+  // Outlook for Windows also gets VML copies of rounded buttons and background photos (outlook-vml.ts).
+  const width = email.frame?.width ?? 600;
+  const finalHtml = preview ? html : vmlBackgrounds(vmlButtons(pngIcons(html), width), iconBaseUrl(), width);
+
   // Generate readable React code string (for display/export)
   const reactCode = generateReactCodeString(email, designStyle, brandName, primaryColor);
 
-  return { html, reactCode };
+  return { html: finalHtml, reactCode };
 }
 
 // ─────────────────────────────────────────────

@@ -12,10 +12,21 @@ export const GMAIL_NEAR_BYTES = 80 * 1024;
 /** Editor-only attributes in preview HTML; they are not in the email that is sent. */
 export const EDITOR_ATTR_RE = /\sdata-em-[a-z-]+="[^"]*"/g;
 
-/** Size in bytes of the email as it is sent (editor-only attributes removed). */
+/**
+ * Bytes the sent email adds over the editor's preview: the Outlook-only VML copy of each rounded button and of
+ * each background photo (outlook-vml.ts), which the preview leaves out. An estimate; 0 for HTML that has them.
+ */
+export function outlookExtraBytes(html: string): number {
+  if (/<v:(round)?rect\b/i.test(html)) return 0;
+  const buttons = (html.match(/<a\b[^>]*\sclass="em-btn"[^>]*\sstyle="[^"]*border-radius:\s*(?:0*[1-9]|0*\.\d*[1-9])[^>]*>/gi) ?? []).length;
+  const photos = (html.match(/\sdata-em-bgphoto="1"/g) ?? []).length;
+  return buttons * 430 + photos * 760;
+}
+
+/** Size in bytes of the email as it is sent (editor-only attributes removed, Outlook's VML counted). */
 export function emailHtmlBytes(html: string | null | undefined): number {
   if (!html) return 0;
-  return new TextEncoder().encode(html.replace(EDITOR_ATTR_RE, '')).length;
+  return new TextEncoder().encode(html.replace(EDITOR_ATTR_RE, '')).length + outlookExtraBytes(html);
 }
 
 export type ClipLevel = 'ok' | 'near' | 'over';

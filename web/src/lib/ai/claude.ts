@@ -314,6 +314,11 @@ export interface GeneratedEmail {
   fontPairing?: { heading: string; body: string };
   /** Overrides for the outer email frame (border, radius, shadow, top accent bar). Undefined = design style defaults. */
   frame?: FrameOverride;
+  /**
+   * Locked layout: blocks, their order, spacing, sizes, layouts, fonts and borders stay as they are; only
+   * text, links, photos and colours can change (see lib/email/locked.ts). Set in the editor; anyone can unlock.
+   */
+  locked?: boolean;
   sections: EmailSection[];
 }
 
@@ -1050,6 +1055,7 @@ INSTRUCTIONS:
 5. Keep within the same general topic — do not change the subject matter
 6. Return ONLY a valid JSON object containing the rewritten fields — no markdown, no explanation
 7. NO emojis anywhere. Plain text only.
+8. Never add backgroundGradient to any section (gradients aren't offered: Outlook drops them). Use backgroundColor for a block colour.
 8. Short, punchy copy wins over verbose prose
 
 Return ONLY the JSON object with the rewritten content fields.`;
@@ -1133,24 +1139,25 @@ CURRENT EMAIL JSON:
 ${JSON.stringify(stripResolvedImageUrls(currentEmail))}
 
 TASK:
-Apply the user instruction to the email. You may modify ANY field — copy, colors (backgroundColor, textColor, buttonColor, backgroundGradient), layout, structure, section types, URLs (buttonUrl, secondaryButtonUrl), section order, imagePosition, numbered, layout, etc.
+Apply the user instruction to the email. You may modify ANY field — copy, colors (backgroundColor, textColor, buttonColor), layout, structure, section types, URLs (buttonUrl, secondaryButtonUrl), section order, imagePosition, numbered, layout, etc.
 
 STYLING FIELDS (all optional; leave a field out to keep the design style's default look):
 - section.border: { mode: 'default'|'none'|'custom', width (px), color, lineStyle: 'solid'|'dashed'|'dotted', radius (px), shadowMode: 'default'|'none'|'custom', shadowColor, shadowOffset (px), shadowBlur (px), outline (boolean, custom mode only: also draw the border around the whole block) }. Controls the borders, corner radius and shadow of that block's cards, boxes, badges and dividers. "Remove the borders" means { mode: 'none', shadowMode: 'none' } on each affected block.
 - email.frame (top level, next to "sections"): the same fields except outline, plus accentBar: 'default'|'none'|'custom', accentBarColor, accentBarWidth (px). Controls the outer email container's border, corners, shadow and the colored bar across the top.
 - section.styles: per-element overrides, an object keyed by element id. Each value may contain: color, backgroundColor, fontSize (px number), bold, italic, underline (booleans), align ('left'|'center'|'right'), border (same shape as section.border, for buttons, cards, boxes and images). Element ids: 'heading', 'subheading', 'intro', 'eyebrow', 'text:0' (first paragraph, 'text:1' the second...), 'quote', 'author', 'authorTitle', 'button#0' (the block's first button), 'link#0' (first text link, e.g. the secondary action), 'card#0' (first card), 'iconBox#0', 'icon#0' (icon glyph color), 'badge#0' (the pill behind the eyebrow label), 'image#0', 'text#0' (first other text, such as a feature title or description). A trailing * styles every item of that kind at once, e.g. 'card#*' or 'text#*'. Example: { "heading": { "color": "#ff0000", "fontSize": 40 }, "button#0": { "backgroundColor": "#000000", "color": "#ffffff", "border": { "mode": "none", "radius": 0 } } }.
 - Other optional section fields: align ('left'|'center'|'right', for hero/content/cta/announcement/quote), spacing { top, bottom } (padding in px), imageLinkUrl / logoLinkUrl / images[].linkUrl / columns[].imageLinkUrl (where an image links to), logoHeight, imageMaxWidth, imageWidthPercent, columnImageSize, socialIconSize, avatarSize, avatarShape ('circle'|'square'), imageGap, showImageAlt, quoteMarks, authorDash, showRatings, unsubscribeText / unsubscribeLinkText (footer wording), recommendedLabel / featureMarker (pricing), codeTheme ('auto'|'dark'|'light'|'dracula'). Element styles on a button may also set align ('left'|'center'|'right') or fullWidth (boolean). email.frame may also set pageColor (hex) and width (px).
-Use these fields when the user asks about borders, shadows, rounded corners, or the look of one specific element (for example "make the button square", "remove the card borders", "make the heading bigger"). Copy border, styles and frame EXACTLY from the input for anything the user did not ask you to change.
+Use these fields when the user asks about borders, shadows, rounded corners, or the look of one specific element (for example "make the button square", "remove the card borders", "make the heading bigger"). Copy border, styles, frame, spacing, align, heroLayout, logoHeight and imageMaxWidth EXACTLY from the input for anything the user did not ask you to change. Only set spacing when the user asks about space around a block; spacing values are whole px between 0 and 160.
 
 RULES:
 1. Return a JSON object with exactly two top-level keys: "email" and "summary".
 2. "email" is the COMPLETE GeneratedEmail JSON with ALL sections (unless the instruction asks to remove some). You may add, remove, or reorder sections.
 3. "summary" is a short (under 20 words), specific, friendly, FIRST-PERSON sentence describing what you actually changed, as if you (the assistant, named Leo) are speaking directly to the person who asked for the edit — e.g. "I shortened the headline and changed the button color to orange." or "Done! I made the tone more casual and tightened up the CTA." Not a restatement of the instruction, a description of the result, in your own voice.
-4. IMAGE KEYWORDS ONLY: output only imageKeyword / backgroundImageKeyword / gallery image keyword fields to describe desired photos — NEVER output imageUrl / backgroundImageUrl / gallery image url (those are server-resolved). To keep an existing image, copy its keyword exactly as-is from the input.
+4. IMAGE KEYWORDS ONLY: output only imageKeyword / backgroundImageKeyword / gallery image keyword fields to describe desired photos — NEVER output imageUrl / backgroundImageUrl / gallery image url (those are server-resolved). To keep an existing image, copy its keyword exactly as-is from the input. Keywords that start with "keep-image-" stand for the user's own photos: copy them exactly unless the user asks for a different photo there.
 5. Preserve logoUrl and authorImage values exactly as they appear in the input.
 6. Copy sectionPrompt fields exactly from the input.
 7. NO emojis anywhere. Plain text only.
-8. Return ONLY the JSON object — no markdown, no code fences, no explanation outside the "summary" field.`;
+8. Never add backgroundGradient to any section (gradients aren't offered: Outlook drops them). Use backgroundColor for a block colour.
+9. Return ONLY the JSON object — no markdown, no code fences, no explanation outside the "summary" field.`;
 
   async function callModel(modelName: string): Promise<EmailEditResult> {
     const response = await anthropic.messages.create({

@@ -5,6 +5,7 @@ import { getEmailGeneration, getBrandProfile, updateEmailGeneration, getOrCreate
 import { generateEmailHtml } from '@/lib/email/renderer';
 import { batchFetchPexelsImages, styleImageConfig } from '@/lib/images/pexels';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
+import { keepLockedLayout } from '@/lib/email/locked';
 import type { GeneratedEmail, EmailSection } from '@/lib/ai/claude';
 
 export const maxDuration = 120;
@@ -66,18 +67,54 @@ export async function POST(request: NextRequest) {
       brandProfile = await getBrandProfile(generation.brand_profile_id, user.id);
     }
 
+    // The model never sees image addresses (it would mangle or invent them), only keywords. A photo with no
+    // keyword (one the user uploaded, or from a template) gets a stand-in keyword so the model can keep it;
+    // without one the edit dropped it, and gallery photos came back with no address at all.
+    const KEEP = 'keep-image-';
+    const keptImages = new Map<string, string>();
+    const keepRef = (url: string) => {
+      const ref = `${KEEP}${keptImages.size + 1}`;
+      keptImages.set(ref, url);
+      return ref;
+    };
+    const forModel: GeneratedEmail = {
+      ...emailContent,
+      sections: emailContent.sections.map((section) => {
+        const s: EmailSection = { ...section };
+        if (s.imageUrl && !s.imageKeyword) s.imageKeyword = keepRef(s.imageUrl);
+        if (s.backgroundImageUrl && !s.backgroundImageKeyword) s.backgroundImageKeyword = keepRef(s.backgroundImageUrl);
+        if (s.images) s.images = s.images.map((img) => (img.url && !img.keyword ? { ...img, keyword: keepRef(img.url) } : img));
+        return s;
+      }),
+    };
+
     // Call Claude — full edit, anything can change
+    // A locked layout: tell the model, and put any layout change it makes back afterwards.
+    const lockNote = emailContent.locked
+      ? '\n\n(This email\'s layout is locked. Change only wording, links, photos and colours. Keep every block, its order, its type, its layout and its spacing as they are.)'
+      : '';
     const { email: aiResult, summary } = await editEmailWithInstruction(
-      instruction.trim(),
-      emailContent,
+      instruction.trim() + lockNote,
+      forModel,
       brandProfile,
       effectiveDesignStyle,
     );
+
+    // Gradients are no longer an option for blocks. Keep one only where the email already had that exact
+    // gradient (so an edit doesn't silently restyle an older email); drop any the model added.
+    const existingGradients = new Set(emailContent.sections.map(s => s.backgroundGradient).filter(Boolean));
+    for (const section of aiResult.sections) {
+      if (section.backgroundGradient && !existingGradients.has(section.backgroundGradient)) delete section.backgroundGradient;
+    }
 
     // ── Image resolution ─────────────────────────────────────────────────────
     // Build rawKeyword → resolvedUrl cache from the ORIGINAL email so unchanged
     // images don't burn Pexels API quota.
     const imageCache = new Map<string, string>();
+    for (const [ref, url] of keptImages) {
+      imageCache.set(`img:${ref}`, url);
+      imageCache.set(`bg:${ref}`, url);
+    }
     for (const section of emailContent.sections) {
       if (section.imageKeyword && section.imageUrl)
         imageCache.set(`img:${section.imageKeyword}`, section.imageUrl);
@@ -99,6 +136,7 @@ export async function POST(request: NextRequest) {
     const fetchBatch: FetchItem[] = [];
     const fetchSet = new Set<string>();
     const queueFetch = (key: string, opts: Omit<FetchItem, 'keyword'>) => {
+      if (key.includes(KEEP)) return; // a stand-in the model made up: there's no photo to search for
       if (!fetchSet.has(key)) { fetchSet.add(key); fetchBatch.push({ keyword: key, ...opts }); }
     };
 
@@ -140,17 +178,36 @@ export async function POST(request: NextRequest) {
           const url = imageCache.get(`img:${img.keyword}`) ?? fetchedMap[enrichKw(img.keyword)];
           return url ? { ...img, url } : img;
         });
+        // A gallery photo with no address would render as a broken image.
+        s.images = s.images.filter(img => img.url);
       }
+      // Stand-in keywords are only for the model.
+      if (s.imageKeyword?.startsWith(KEEP)) delete s.imageKeyword;
+      if (s.backgroundImageKeyword?.startsWith(KEEP)) delete s.backgroundImageKeyword;
+      if (s.images) s.images = s.images.map(({ keyword, ...img }) => (keyword?.startsWith(KEEP) ? img : { ...img, keyword }));
       return s;
     });
 
-    const finalEmail: GeneratedEmail = {
+    // A poll's ids tie its answer links to the saved results: keep them even if the model dropped them.
+    const pollIds = emailContent.sections.filter(s => s.type === 'poll' && s.pollId);
+    finalSections.filter(s => s.type === 'poll').forEach((s, i) => {
+      if (!s.pollId && pollIds[i]) { s.pollId = pollIds[i].pollId; s.pollEmailId = pollIds[i].pollEmailId; }
+    });
+
+    const builtEmail: GeneratedEmail = {
+      // Start from the email as it was so fields the edit doesn't return (the chosen fonts) aren't lost.
+      ...emailContent,
+      fontPairing: aiResult.fontPairing ?? emailContent.fontPairing,
+      fontVariant: aiResult.fontVariant ?? emailContent.fontVariant,
       subject: aiResult.subject || emailContent.subject,
       previewText: aiResult.previewText || emailContent.previewText,
       emailType: aiResult.emailType || emailContent.emailType,
       frame: aiResult.frame ?? emailContent.frame,
       sections: finalSections,
     };
+    const finalEmail: GeneratedEmail = emailContent.locked
+      ? keepLockedLayout(emailContent, { ...builtEmail, locked: true })
+      : builtEmail;
 
     // Re-render HTML
     const { html: htmlCode, reactCode } = await generateEmailHtml(

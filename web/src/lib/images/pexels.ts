@@ -67,6 +67,8 @@ interface RankedCandidate {
   height: number;
   url: string;
   score: number;
+  /** Whether the photo's description names the keyword's item; undefined when there is no clear item. */
+  onTopic?: boolean;
 }
 
 /**
@@ -138,6 +140,70 @@ const PERSON = /\b(man|woman|men|women|girl|boy|guy|lady|person|people|model|cou
 const STYLED = /\b(close-?up|macro|detail|texture|flat ?lay|still life|hands?|holding|pouring|on (a |the )?(wooden|wood|linen|marble|stone|ceramic|table|shelf|counter|tray|plate)|natural light|daylight|window light|morning light)\b/i;
 const STOP = new Set(['a', 'an', 'the', 'of', 'on', 'in', 'with', 'and', 'for', 'at', 'to']);
 
+/**
+ * The item a photo keyword is about, so a photo can be checked for showing it.
+ * "cortado in a glass on a wooden table" -> cortado; "cup of hot chocolate with marshmallows" -> hot chocolate;
+ * "barista pouring latte art" -> latte. Returns null when no clear item can be found.
+ */
+const PREPOSITIONS = new Set(['on', 'in', 'with', 'at', 'by', 'from', 'near', 'under', 'over', 'beside', 'against', 'inside', 'for', 'around', 'into', 'onto', 'next', 'behind', 'atop', 'during']);
+// Words that describe the shot rather than the thing in it.
+const GENERIC = new Set(['art', 'shot', 'photo', 'photography', 'image', 'picture', 'close', 'closeup', 'detail', 'details', 'texture', 'scene', 'view', 'still', 'life', 'setup', 'arrangement', 'display', 'background', 'aesthetic', 'style', 'mood', 'vibe', 'top', 'overhead', 'flat', 'lay', 'flatlay', 'light', 'lighting', 'natural', 'warm', 'cozy', 'minimal', 'minimalist', 'modern', 'rustic', 'bright', 'soft', 'moody', 'editorial', 'lifestyle', 'product']);
+// Two-word items, and words a description may use for the item instead.
+const COMPOUNDS = ['flat white', 'hot chocolate', 'cold brew', 'iced coffee', 'iced tea', 'ice cream', 'french press', 'pour over'];
+const COFFEE = ['coffee', 'espresso'];
+const ALIASES: Record<string, string[]> = {
+  cortado: COFFEE, latte: COFFEE, cappuccino: COFFEE, espresso: ['coffee'], macchiato: COFFEE, americano: COFFEE,
+  mocha: COFFEE, 'flat white': COFFEE, 'cold brew': ['coffee', 'iced coffee'], 'iced coffee': ['coffee'],
+  chai: ['tea'], matcha: ['tea', 'green tea'], turmeric: ['golden'], golden: ['turmeric'], hojicha: ['tea'], 'hot chocolate': ['cocoa'], cocoa: ['hot chocolate'],
+  'ice cream': ['gelato'], gelato: ['ice cream'], 'pour over': ['coffee'], 'french press': ['coffee'],
+  sneaker: ['shoe', 'trainer'], tee: ['t-shirt', 'shirt'], hoodie: ['sweatshirt'],
+};
+
+const FLAVOURED = new Set(['matcha', 'chai', 'turmeric', 'golden', 'beetroot', 'ube', 'lavender', 'rose', 'hojicha']);
+
+export interface PhotoSubject { head: string; aliases: string[]; phrase: string }
+
+function stemWord(w: string): string {
+  if (w.length <= 3) return w;
+  if (/(ss|us|is)$/.test(w)) return w;
+  if (/ies$/.test(w)) return w.slice(0, -3) + 'y';
+  if (/(ches|shes|xes|sses)$/.test(w)) return w.slice(0, -2);
+  return w.replace(/s$/, '');
+}
+
+function wordIn(text: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s-]+');
+  return new RegExp(`\\b${escaped}`, 'i').test(text);
+}
+
+export function photoSubject(keyword: string): PhotoSubject | null {
+  const words = keyword.toLowerCase().split(/[^a-z-]+/).filter(Boolean);
+  const cut = words.findIndex((w, i) => i > 0 && PREPOSITIONS.has(w));
+  const subjectWords = (cut === -1 ? words : words.slice(0, cut)).filter((w) => !STOP.has(w));
+  if (!subjectWords.length) return null;
+  const phrase = subjectWords.join(' ');
+
+  const compound = COMPOUNDS.find((c) => ` ${phrase} `.includes(` ${c} `));
+  if (compound) return { head: compound, aliases: ALIASES[compound] ?? [], phrase };
+
+  for (let i = subjectWords.length - 1; i >= 0; i--) {
+    const w = subjectWords[i];
+    if (w.length < 3 || GENERIC.has(w) || /ing$/.test(w) || /(ed|ly)$/.test(w)) continue;
+    // "matcha latte" is a matcha drink, not a coffee: a flavour before latte or tea names the item.
+    const before = subjectWords[i - 1];
+    if ((w === 'latte' || w === 'lattes' || w === 'tea') && before && FLAVOURED.has(before)) {
+      return { head: before, aliases: ALIASES[before] ?? [], phrase };
+    }
+    const head = stemWord(w);
+    return { head, aliases: ALIASES[head] ?? ALIASES[w] ?? [], phrase };
+  }
+  return null;
+}
+
+export function mentionsSubject(text: string, subject: PhotoSubject): boolean {
+  return [subject.head, ...subject.aliases].some((w) => wordIn(text, w));
+}
+
 function hexHsl(hex: string): { s: number; l: number } | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
@@ -162,10 +228,16 @@ export function photoStyleFactor(keyword: string, description: string, avgColor?
     // A person the keyword didn't ask for: product-led emails show the product.
     if (PERSON.test(text) && !PERSON.test(kw) && !/\bhands?\b/.test(text)) f *= 0.82;
     if (STYLED.test(text)) f *= 1.08;
-    // On topic: the description should share at least one real word with the keyword.
-    const words = kw.split(/[^a-z]+/).filter((w) => w.length > 2 && !STOP.has(w));
-    const stem = (w: string) => w.replace(/(es|s)$/, '');
-    if (words.length && !words.some((w) => text.includes(stem(w)))) f *= 0.85;
+    // On topic: the photo has to show the thing itself. Sharing any word used to be enough, so "cortado on a
+    // wooden table" could win with a photo of a wooden table and no coffee in it. Now the subject (the item
+    // before "on", "with", "in"...) must be named in the description, or the photo drops well down the list.
+    const subject = photoSubject(keyword);
+    if (subject && !mentionsSubject(text, subject)) {
+      f *= 0.35;
+    } else if (!subject) {
+      const words = kw.split(/[^a-z]+/).filter((w) => w.length > 2 && !STOP.has(w));
+      if (words.length && !words.some((w) => wordIn(text, stemWord(w)))) f *= 0.85;
+    }
   }
 
   const hsl = avgColor ? hexHsl(avgColor) : null;
@@ -189,6 +261,7 @@ async function rankPexelsCandidates(
   size: ImageSize,
   color: string | undefined,
   preferPanoramic: boolean,
+  query = keyword,
 ): Promise<RankedCandidate[]> {
   const apiKey = process.env.PEXELS_API_KEY;
   if (!apiKey) {
@@ -198,7 +271,7 @@ async function rankPexelsCandidates(
 
   try {
     const params = new URLSearchParams({
-      query: keyword,
+      query,
       per_page: '80', // Pexels' max page size — same request cost, bigger candidate pool
       page: '1',
       orientation,
@@ -224,9 +297,10 @@ async function rankPexelsCandidates(
     }
 
     const data: PexelsSearchResponse = await response.json();
+    const subject = photoSubject(keyword);
 
     if (!data.photos || data.photos.length === 0) {
-      console.warn(`No Pexels results for keyword: "${keyword}"`);
+      console.warn(`No Pexels results for query: "${query}"`);
       return [];
     }
 
@@ -238,6 +312,7 @@ async function rankPexelsCandidates(
         // `large2x` (2560px wide) gives sharp images on retina/HiDPI displays
         url: photo.src.large2x,
         score: scoreCandidate(photo, index, orientation, preferPanoramic) * photoStyleFactor(keyword, photo.alt ?? '', photo.avg_color),
+        onTopic: subject ? mentionsSubject((photo.alt ?? '').toLowerCase(), subject) : undefined,
       }))
       .filter(c => c.score > 0)
       .sort((a, b) => b.score - a.score);
@@ -332,7 +407,20 @@ async function rankImageCandidates(
   color: string | undefined,
   preferPanoramic: boolean,
 ): Promise<RankedCandidate[]> {
-  const pexelsResults = await rankPexelsCandidates(keyword, orientation, size, color, preferPanoramic);
+  let pexelsResults = await rankPexelsCandidates(keyword, orientation, size, color, preferPanoramic);
+
+  // A long keyword can pull back photos of the setting with the item missing ("cortado on a wooden table"
+  // finds wooden tables). When none of the leading photos shows the item, search once more for the item
+  // alone and rank both lists together against the full keyword, so the item wins and the setting still counts.
+  const subject = photoSubject(keyword);
+  if (subject && subject.phrase !== keyword.toLowerCase().trim()) {
+    const onTopic = (c: RankedCandidate) => c.onTopic !== false;
+    if (!pexelsResults.slice(0, 10).some(onTopic)) {
+      const extra = await rankPexelsCandidates(keyword, orientation, size, color, preferPanoramic, subject.phrase);
+      const seen = new Set(pexelsResults.map((c) => c.id));
+      pexelsResults = [...pexelsResults, ...extra.filter((c) => !seen.has(c.id))].sort((a, b) => b.score - a.score);
+    }
+  }
   if (pexelsResults.length > 0) return pexelsResults;
 
   console.warn(`Pexels had no usable results for "${keyword}" — falling back to Pixabay`);
