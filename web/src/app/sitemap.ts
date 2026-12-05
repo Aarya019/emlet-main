@@ -27,6 +27,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: 'monthly',
     priority: 0.6,
   }));
+  // A hand-written guide that isn't in the posts list (so the blog index doesn't show it), but is a real page.
+  blogRoutes.push({ url: `${SITE_URL}/blog/connect-esp-guide`, lastModified: '2026-03-25', changeFrequency: 'monthly', priority: 0.5 });
 
   const alternativeRoutes: MetadataRoute.Sitemap = ALTERNATIVES.map((alt) => ({
     url: `${SITE_URL}/alternatives/${alt.slug}`,

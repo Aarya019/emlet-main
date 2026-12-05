@@ -40,3 +40,6 @@ export const SearchIcon = (p: IconProps) => (<svg {...base} {...p}><circle cx="1
 export const ArrowRightIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>);
 export const LockIcon = (p: IconProps) => (<svg {...base} {...p}><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>);
 export const LockOpenIcon = (p: IconProps) => (<svg {...base} {...p}><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></svg>);
+export const TextAlignLeftIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M15 12H3" /><path d="M17 18H3" /><path d="M21 6H3" /></svg>);
+export const TextAlignCenterIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M17 12H7" /><path d="M19 18H5" /><path d="M21 6H3" /></svg>);
+export const TextAlignRightIcon = (p: IconProps) => (<svg {...base} {...p}><path d="M21 12H9" /><path d="M21 18H7" /><path d="M21 6H3" /></svg>);

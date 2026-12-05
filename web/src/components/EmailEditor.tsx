@@ -38,6 +38,9 @@ import { CSS } from '@dnd-kit/utilities';
 import { EDITOR_THEME, readTheme, applyTheme } from '@/lib/theme';
 import PublishToEspModal from '@/components/esp/PublishToEspModal';
 import { useEspConnections } from '@/components/esp/useEspConnections';
+import { ESP_META } from '@/lib/esp/meta';
+import { localizeMergeTags } from '@/lib/esp/merge-tags';
+import type { EspSlug } from '@/lib/esp/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -48,7 +51,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -75,6 +82,9 @@ import {
   Redo2Icon,
   RotateCcwIcon,
   SmartphoneIcon,
+  TextAlignCenterIcon,
+  TextAlignLeftIcon,
+  TextAlignRightIcon,
   Undo2Icon,
   XIcon,
   SendIcon,
@@ -1787,14 +1797,16 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     return () => clearTimeout(t);
   }, [editedEmail, isDirty, saving]);
 
-  // Export always downloads what's saved, so save any pending edits first.
-  const exportHtml = async () => {
+  // Export always downloads what's saved, so save any pending edits first. With a platform picked, the
+  // unsubscribe link and first-name placeholders become that platform's own merge tags, as Publish does.
+  const exportHtml = async (platform?: EspSlug) => {
     if (isDirty || saving) {
       const ok = await handleSave();
       if (!ok) return;
     }
-    const html = savedHtmlRef.current ?? email?.html_code;
-    if (!html) return;
+    const saved = savedHtmlRef.current ?? email?.html_code;
+    if (!saved) return;
+    const html = platform ? localizeMergeTags(saved, platform) : saved;
     const blob = new Blob([html], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2312,10 +2324,22 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 Send a test email
               </DropdownMenuItem>
               {esp.available && (
-                <DropdownMenuItem disabled={!email.html_code} onSelect={() => { void exportHtml(); }}>
-                  <DownloadIcon />
-                  Export HTML
-                </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger disabled={!email.html_code}>
+                    <DownloadIcon />
+                    Export HTML
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Unsubscribe link set up for</DropdownMenuLabel>
+                    {(Object.keys(ESP_META) as EspSlug[]).map(slug => (
+                      <DropdownMenuItem key={slug} onSelect={() => { void exportHtml(slug); }}>{ESP_META[slug].name}</DropdownMenuItem>
+                    ))}
+                    <DropdownMenuItem onSelect={() => { void exportHtml(); }}>
+                      Another tool
+                      <span className="ml-auto pl-3 text-xs text-muted-foreground">{'{{unsubscribe_url}}'}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
               )}
               <DropdownMenuItem disabled={!editedEmail} onSelect={toggleLayoutLock}>
                 {locked ? <LockOpenIcon /> : <LockIcon />}
@@ -2348,11 +2372,25 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
               Publish
             </Button>
           ) : (
-            <Button size="sm" onClick={() => { void exportHtml(); }} disabled={!email.html_code}>
-              <DownloadIcon />
-              <span className="hidden sm:inline">Export HTML</span>
-              <span className="sm:hidden">Export</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" disabled={!email.html_code}>
+                  <DownloadIcon />
+                  <span className="hidden sm:inline">Export HTML</span>
+                  <span className="sm:hidden">Export</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Unsubscribe link set up for</DropdownMenuLabel>
+                    {(Object.keys(ESP_META) as EspSlug[]).map(slug => (
+                      <DropdownMenuItem key={slug} onSelect={() => { void exportHtml(slug); }}>{ESP_META[slug].name}</DropdownMenuItem>
+                    ))}
+                    <DropdownMenuItem onSelect={() => { void exportHtml(); }}>
+                      Another tool
+                      <span className="ml-auto pl-3 text-xs text-muted-foreground">{'{{unsubscribe_url}}'}</span>
+                    </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
       </header>
@@ -3341,8 +3379,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                           <input type="text" value={product.oldPrice || ''} onChange={e => setProduct({ oldPrice: e.target.value })} className={fieldInputCls} placeholder="Old price (crossed out)" />
                                         </div>
                                         <input type="text" value={product.description || ''} onChange={e => setProduct({ description: e.target.value })} className={fieldInputCls} placeholder="Short description (optional)" />
-                                        <div className="grid grid-cols-2 gap-2">
-                                          <input type="text" value={product.buttonText || ''} onChange={e => setProduct({ buttonText: e.target.value })} className={fieldInputCls} placeholder="Shop now" />
+                                        <div className={section.productButtons === false ? '' : 'grid grid-cols-2 gap-2'}>
+                                          {section.productButtons !== false && (
+                                            <input type="text" value={product.buttonText || ''} onChange={e => setProduct({ buttonText: e.target.value })} className={fieldInputCls} placeholder="Shop now" />
+                                          )}
                                           <input type="url" value={product.url || ''} onChange={e => setProduct({ url: e.target.value })} className={fieldInputCls} placeholder="https://yourshop.com/product" />
                                         </div>
                                       </div>
@@ -3353,6 +3393,13 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                       className="w-full rounded-md border border-dashed border-white/20 py-1.5 text-xs font-medium text-white/65 hover:border-primary hover:text-primary transition-colors cursor-pointer">
                                       + Add product
                                     </button>
+                                  )}
+                                  <label hidden={locked} className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">
+                                    <input type="checkbox" checked={section.productButtons !== false} onChange={e => updateSection(index, { productButtons: e.target.checked })} className="accent-[var(--primary)]" />
+                                    A button on each product
+                                  </label>
+                                  {section.productButtons === false && (
+                                    <p className="text-[11px] leading-relaxed text-white/55">Each photo links to its product, so your main button stays the one call to action.</p>
                                   )}
                                   <p className="text-[11px] text-white/55">1 shows large, 2 or 4 sit two to a row, 3, 5 or 6 sit three to a row.</p>
                                 </div>
@@ -3391,23 +3438,68 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                 const rows = section.tableRows?.length ? section.tableRows : [['']];
                                 const cols = rows.reduce((n, r) => Math.max(n, r.length), 1);
                                 const setRows = (next: string[][]) => updateSection(index, { tableRows: next });
+                                const bold = new Set(section.tableBoldRows ?? []);
+                                const isHeadRow = (ri: number) => ri === 0 && section.tableHeader !== false && rows.length > 1;
+                                const colAlign = (ci: number) => section.tableAlign?.[ci] ?? 'left';
+                                const setColAlign = (ci: number, a: 'left' | 'center' | 'right') =>
+                                  updateSection(index, { tableAlign: Array.from({ length: cols }, (_, j) => (j === ci ? a : colAlign(j))) });
+                                const toggleBold = (ri: number) => {
+                                  const next = new Set(bold);
+                                  if (next.has(ri)) next.delete(ri); else next.add(ri);
+                                  updateSection(index, { tableBoldRows: [...next].sort((a, b) => a - b) });
+                                };
+                                // Removing a row moves the bold marks of the rows below it up with them.
+                                const removeRow = (ri: number) => updateSection(index, {
+                                  tableRows: rows.filter((_, i) => i !== ri),
+                                  tableBoldRows: [...bold].filter(i => i !== ri).map(i => (i > ri ? i - 1 : i)),
+                                });
+                                const alignIcons = { left: TextAlignLeftIcon, center: TextAlignCenterIcon, right: TextAlignRightIcon } as const;
                                 return (
                                   <div className="space-y-2">
                                     <div className="overflow-x-auto">
                                       <table className="w-full border-separate border-spacing-1">
                                         <tbody>
+                                          {!locked && (
+                                            <tr>
+                                              {Array.from({ length: cols }, (_, ci) => (
+                                                <td key={ci}>
+                                                  <div className="flex gap-0.5" role="group" aria-label={`Column ${ci + 1} alignment`}>
+                                                    {(['left', 'center', 'right'] as const).map(a => {
+                                                      const Icon = alignIcons[a];
+                                                      return (
+                                                        <button key={a} type="button" aria-pressed={colAlign(ci) === a} aria-label={`Align column ${ci + 1} ${a}`} title={`Align ${a}`}
+                                                          onClick={() => setColAlign(ci, a)}
+                                                          className={`rounded p-1 cursor-pointer transition-colors ${colAlign(ci) === a ? 'bg-white/10 text-white' : 'text-white/45 hover:text-white'}`}>
+                                                          <Icon className="size-3.5" />
+                                                        </button>
+                                                      );
+                                                    })}
+                                                  </div>
+                                                </td>
+                                              ))}
+                                              <td />
+                                              <td />
+                                            </tr>
+                                          )}
                                           {rows.map((r, ri) => (
                                             <tr key={ri}>
                                               {Array.from({ length: cols }, (_, ci) => (
                                                 <td key={ci}>
                                                   <input type="text" value={r[ci] ?? ''} aria-label={`Row ${ri + 1}, column ${ci + 1}`}
                                                     onChange={e => setRows(rows.map((row, i) => i === ri ? Array.from({ length: cols }, (_, j) => j === ci ? e.target.value : row[j] ?? '') : row))}
-                                                    className={`${fieldInputCls} min-w-[80px] ${ri === 0 && section.tableHeader !== false ? 'font-semibold' : ''}`} />
+                                                    className={`${fieldInputCls} min-w-[80px] ${isHeadRow(ri) || bold.has(ri) ? 'font-semibold' : ''} ${colAlign(ci) === 'right' ? 'text-right' : colAlign(ci) === 'center' ? 'text-center' : ''}`} />
                                                 </td>
                                               ))}
                                               <td className="w-6">
+                                                {!isHeadRow(ri) && (
+                                                  <button hidden={locked} type="button" aria-pressed={bold.has(ri)} aria-label={`Bold row ${ri + 1}`} title="Bold this row"
+                                                    onClick={() => toggleBold(ri)}
+                                                    className={`rounded px-1 text-xs font-bold cursor-pointer transition-colors ${bold.has(ri) ? 'bg-white/10 text-white' : 'text-white/45 hover:text-white'}`}>B</button>
+                                                )}
+                                              </td>
+                                              <td className="w-6">
                                                 {rows.length > 1 && (
-                                                  <button hidden={locked} type="button" aria-label={`Remove row ${ri + 1}`} onClick={() => setRows(rows.filter((_, i) => i !== ri))}
+                                                  <button hidden={locked} type="button" aria-label={`Remove row ${ri + 1}`} onClick={() => removeRow(ri)}
                                                     className="text-white/55 hover:text-red-400 cursor-pointer">×</button>
                                                 )}
                                               </td>
@@ -3424,7 +3516,7 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                         <button hidden={locked} type="button" onClick={() => setRows(rows.map(r => [...Array.from({ length: cols }, (_, j) => r[j] ?? ''), '']))} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-primary hover:text-primary cursor-pointer">+ Column</button>
                                       )}
                                       {cols > 1 && (
-                                        <button hidden={locked} type="button" onClick={() => setRows(rows.map(r => r.slice(0, cols - 1)))} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-red-400 hover:text-red-400 cursor-pointer">− Column</button>
+                                        <button hidden={locked} type="button" onClick={() => updateSection(index, { tableRows: rows.map(r => r.slice(0, cols - 1)), tableAlign: section.tableAlign?.slice(0, cols - 1) })} className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/70 hover:border-red-400 hover:text-red-400 cursor-pointer">− Column</button>
                                       )}
                                     </div>
                                     <label hidden={locked} className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">

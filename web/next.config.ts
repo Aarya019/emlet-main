@@ -3,9 +3,35 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   async redirects() {
     return [
+      // One host for search: emlet.app (no www) sends every page to the same path on www.emlet.app, which is
+      // what the canonicals, sitemap and robots.txt already name. Only an exact match on the bare domain, so
+      // www, Vercel previews and localhost never match and nothing can loop. /api stays on both hosts: a
+      // webhook (Paddle) or an email tool's sign-in callback set up on the bare domain must not get a redirect.
+      // permanent: true answers 308, which search engines treat the same as a 301.
+      {
+        source: '/',
+        has: [{ type: 'host', value: 'emlet.app' }],
+        destination: 'https://www.emlet.app/',
+        permanent: true,
+      },
+      {
+        source: '/:path((?!api(?:/|$)).+)',
+        has: [{ type: 'host', value: 'emlet.app' }],
+        destination: 'https://www.emlet.app/:path',
+        permanent: true,
+      },
       {
         source: '/pricing',
         destination: '/#pricing',
+        permanent: true,
+      },
+      // Old landing page; it no longer exists, so anyone (or any crawler) arriving there gets the homepage.
+      { source: '/lander', destination: '/', permanent: true },
+      { source: '/lander/:path*', destination: '/', permanent: true },
+      // The two event invitation posts were merged into one (Dec 2026).
+      {
+        source: '/blog/event-invitation-email-what-to-include',
+        destination: '/blog/event-invitation-email-examples',
         permanent: true,
       },
     ];
