@@ -6,7 +6,6 @@ import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import { getPaddle } from '@/lib/paddle/client';
 import StarField from '@/components/StarField';
-import StepVideo from '@/components/StepVideo';
 import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { BlurFade } from '@/components/magicui/blur-fade';
@@ -30,27 +29,25 @@ import { faqPageJsonLdHtml } from '@/lib/faq-jsonld';
 import ToolsMenu, { MobileToolsMenu } from '@/components/ToolsMenu';
 
 // ── How-it-works steps ───────────────────────────────────────────────────────
-// `video` is the path of a short silent clip WITHOUT extension. Put the files in
-// public/videos/ (step-1.mp4 required; step-1.webm and step-1.webp poster optional, then
-// pass hasWebm / hasPoster to StepVideo). While it is null the "coming soon" placeholder shows.
-const STEPS: { number: string; title: string; description: string; video: string | null }[] = [
+// Each step shows a screenshot of the real app (public/images/how-it-works-*.webp), sized to the file.
+const STEPS: { number: string; title: string; description: string; image: { src: string; width: number; height: number; alt: string } }[] = [
   {
     number: '01',
     title: 'Describe your email',
     description: 'Type what you want in plain English: a product launch, Black Friday promo, welcome email, or newsletter. No templates to fill in, no design decisions upfront.',
-    video: '/videos/step-1',
+    image: { src: '/images/how-it-works-describe.webp', width: 1142, height: 507, alt: 'The Emlet prompt box with a café winter menu request, the Elegant style and a brand picked' },
   },
   {
     number: '02',
     title: 'AI generates a stunning design',
     description: 'Emlet writes the copy and builds a fully designed, brand-matched email in seconds. Beautiful layouts, compelling headlines, production-ready out of the box.',
-    video: '/videos/step-2',
+    image: { src: '/images/how-it-works-generate.webp', width: 1400, height: 918, alt: 'A generated winter drinks menu email open in the Emlet editor, with its blocks listed on the left' },
   },
   {
     number: '03',
     title: 'Edit using AI, export & send',
     description: 'Fine-tune every block in the visual editor. Export pixel-perfect HTML and drop it into your email provider.',
-    video: '/videos/step-3',
+    image: { src: '/images/how-it-works-edit.webp', width: 863, height: 433, alt: 'Asking Leo, the AI editor, to change the hero image, next to the Edit with AI and Publish buttons' },
   },
 ];
 
@@ -504,9 +501,6 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
         <BlurFade inView delay={0.15} offset={20} className="mt-4">
           <TemplateMarquee />
         </BlurFade>
-        <p className="mt-2 text-center text-[11px] text-white/50">
-          Sample photos from <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">Pexels</a>
-        </p>
       </section>
 
       {/* ── Hero image (email editor screenshot) ──────────────────────────── */}
@@ -516,8 +510,8 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
           <div className="relative aspect-[16/9] w-full bg-white/5 flex items-center justify-center">
             {/* ↓ Replace src with your actual screenshot/GIF */}
             <Image
-              src="/images/editor-screenshot.png"
-              alt="Emlet AI email editor: drag-and-drop blocks, live preview, one-click HTML export"
+              src="/images/editor-screenshot.webp"
+              alt="The Emlet email editor: the layers of a winter drinks menu email on the left and the email itself in the middle"
               fill
               sizes="(max-width: 1152px) 100vw, 1152px"
               className="object-cover object-top"
@@ -530,7 +524,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
               <svg className="w-12 h-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <p className="text-sm">Add your editor screenshot to <code className="text-white/40">/public/images/editor-screenshot.png</code></p>
+              <p className="text-sm">Add your editor screenshot to <code className="text-white/40">/public/images/editor-screenshot.webp</code></p>
             </div>
           </div>
           <BorderBeam size={120} duration={10} borderWidth={1.5} />
@@ -572,22 +566,17 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
                 <p className="text-white/55 leading-relaxed">{step.description}</p>
               </div>
 
-              {/* Video embed */}
+              {/* Screenshot of the step, on a soft panel */}
               <div className="flex-1 w-full">
-                <div className="relative rounded-xl overflow-hidden border border-white/10 shadow-xl bg-black aspect-video">
-                  {step.video ? (
-                    <StepVideo src={step.video} title={step.title} />
-                  ) : (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/60 bg-white/[0.02]">
-                      <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <p className="text-xs text-center px-6">
-                        Demo video coming soon
-                      </p>
-                    </div>
-                  )}
+                <div className="flex aspect-[16/10] items-center justify-center rounded-2xl border border-white/10 bg-surface-raised p-4 shadow-[0_24px_60px_-28px_rgb(15_23_42/0.35)] sm:p-6">
+                  <Image
+                    src={step.image.src}
+                    alt={step.image.alt}
+                    width={step.image.width}
+                    height={step.image.height}
+                    sizes="(max-width: 768px) 90vw, 540px"
+                    className="h-auto max-h-full w-auto max-w-full rounded-lg border border-white/10 shadow-[0_12px_32px_-16px_rgb(15_23_42/0.4)]"
+                  />
                 </div>
               </div>
             </div>

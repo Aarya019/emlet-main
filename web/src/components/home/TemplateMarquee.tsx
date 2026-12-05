@@ -5,12 +5,11 @@ import { Marquee } from '@/components/magicui/marquee';
 import { DEMO_EMAILS, DemoEmailView } from '@/components/home/demo-emails';
 import { cn } from '@/lib/utils';
 
-/** Emails rendered from Emlet's own templates (scripts/render-template-previews.ts), plus the hero demo's emails. */
+/** Emails rendered from Emlet's own templates (scripts/render-template-previews.ts), plus the hero demo's emails. Only templates whose preview shows no stock photo are used. */
 const TEMPLATE_PREVIEWS = [
   { slug: 'retro-valentines-bakery-offer', alt: 'A bakery offer email in a retro style' },
   { slug: 'bold-black-friday-offer', alt: 'A bold Black Friday sale email' },
   { slug: 'bauhaus-listening-night-invitation', alt: 'A Bauhaus-style invitation to a listening night' },
-  { slug: 'retro-welcome-record-store', alt: 'A retro welcome email from a record store' },
 ];
 
 const card =
@@ -37,7 +36,7 @@ function DemoCard({ index }: { index: number }) {
 }
 
 const ROW_A = [<PreviewCard key="a1" {...TEMPLATE_PREVIEWS[0]} />, <DemoCard key="a2" index={0} />, <PreviewCard key="a3" {...TEMPLATE_PREVIEWS[1]} />, <DemoCard key="a4" index={1} />];
-const ROW_B = [<DemoCard key="b1" index={2} />, <PreviewCard key="b2" {...TEMPLATE_PREVIEWS[2]} />, <DemoCard key="b3" index={3} />, <PreviewCard key="b4" {...TEMPLATE_PREVIEWS[3]} />];
+const ROW_B = [<DemoCard key="b1" index={2} />, <PreviewCard key="b2" {...TEMPLATE_PREVIEWS[2]} />, <DemoCard key="b3" index={3} />];
 
 /**
  * Two rows of email designs drifting past on a tilted plane; hovering a row stops it so a design can be looked at.

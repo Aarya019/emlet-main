@@ -173,7 +173,7 @@ export default function DashboardContent() {
   // The prompt box's moving placeholder holds still while the box is hovered or focused.
   const [promptHovered, setPromptHovered] = useState(false);
   const [promptFocused, setPromptFocused] = useState(false);
-  const [designStyle, setDesignStyle] = useState<DesignStyle>('minimalist');
+  const [designStyle, setDesignStyle] = useState<DesignStyle>('editorial'); // Elegant
 
   // Brand profile state
   const [brandProfiles, setBrandProfiles] = useState<BrandProfile[]>([]);
