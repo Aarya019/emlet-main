@@ -20,7 +20,7 @@ export default function MarketingLayout({
     <div className="min-h-screen bg-black text-white">
       <header className="sticky top-0 z-50 border-b border-white/10 bg-black/80 backdrop-blur-xl px-6 py-4 flex items-center justify-between">
         <Link href="/" className="flex items-center">
-          <Image src="/logo.png" alt="Emlet" width={532} height={532} className="h-7 w-auto" />
+          <Image src="/logo.png" alt="Emlet" width={183} height={256} className="h-7 w-auto" />
         </Link>
         <div className="flex items-center gap-4 sm:gap-6 text-sm text-white/60">
           {SHOW_TEMPLATES_IN_NAV && <Link href="/templates" className="hidden sm:inline hover:text-white transition-colors">Templates</Link>}

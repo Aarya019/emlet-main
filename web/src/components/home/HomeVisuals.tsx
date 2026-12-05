@@ -72,7 +72,7 @@ export function EmailFlowBeam() {
       </Node>
 
       <Node ref={emletRef} label="Emlet designs it" className="size-16 rounded-3xl border-primary-bright/40 ring-8 ring-primary-bright/10 sm:size-20">
-        <Image src="/logo.png" alt="" width={64} height={64} className="h-9 w-auto sm:h-11" />
+        <Image src="/logo.png" alt="" width={46} height={64} className="h-9 w-auto sm:h-11" />
       </Node>
 
       <div className="flex flex-col gap-3 sm:gap-4">
@@ -121,7 +121,7 @@ export function EmailOrbit({ className }: { className?: string }) {
   return (
     <div className={cn('relative flex size-[320px] items-center justify-center', className)} aria-hidden>
       <div className="relative z-10 flex size-20 items-center justify-center rounded-3xl border border-primary-bright/40 bg-surface shadow-lg ring-8 ring-primary-bright/10">
-        <Image src="/logo.png" alt="" width={64} height={64} className="h-11 w-auto" />
+        <Image src="/logo.png" alt="" width={46} height={64} className="h-11 w-auto" />
       </div>
       <OrbitingCircles radius={78} iconSize={40} duration={22}>
         <OrbitIcon title="Brand kit">

@@ -275,7 +275,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
       <header className="sticky top-0 z-50 backdrop-blur-xl border-b border-white/5">
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-4 px-4 py-3 md:grid-cols-[auto_1fr_auto] md:px-6 md:py-4">
           <a href="/" className="flex items-center gap-2 group">
-            <Image src="/logo.png" alt="Emlet" width={532} height={532} priority className="h-7 w-auto md:h-8" />
+            <Image src="/logo.png" alt="Emlet" width={183} height={256} priority className="h-7 w-auto md:h-8" />
           </a>
           <nav className="hidden items-center justify-center gap-6 whitespace-nowrap text-sm text-white/70 md:flex lg:gap-8">
             <a href="#how-it-works" className="transition-colors hover:text-white">How it works</a>
@@ -846,7 +846,7 @@ export default function HomePage({ templateGallery }: { templateGallery?: ReactN
             {/* Brand */}
             <div className="col-span-2 md:col-span-1">
               <a href="/" className="flex items-center gap-2 mb-4 w-fit">
-                <Image src="/logo.png" alt="Emlet" width={532} height={532} className="h-8 w-auto" />
+                <Image src="/logo.png" alt="Emlet" width={183} height={256} className="h-8 w-auto" />
               </a>
               <p className="text-sm text-white/60 leading-relaxed">
                 Generate beautiful, on-brand emails in seconds.<br />Idea to inbox, instantly.
