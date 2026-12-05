@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { EmailGeneration } from '@/lib/db/types';
 import type { GeneratedEmail, EmailSection, FrameOverride, BorderOverride, ElementStyle } from '@/lib/ai/claude';
-import { FONT_REGISTRY, fontFamilyCSS, buildAllFontsGoogleUrl, fontVariants } from '@/lib/email/renderer';
+import { FONT_REGISTRY, fontFamilyCSS, fontVariants, resolveFontName, type FontCategory } from '@/lib/email/renderer';
+import { outlookFontStack, SYSTEM_FONT_NAMES } from '@/lib/email/outlook';
 import { runEmailChecklist } from '@/lib/email/checklist';
 import { clipLevel, EDITOR_ATTR_RE, formatKb, GMAIL_CLIP_BYTES } from '@/lib/email/gmail-clip';
 import PollResults from '@/components/PollResults';
@@ -112,8 +113,8 @@ type InboxSim = 'design' | 'dark' | 'outlook' | 'gmail';
 const INBOX_SIMS: Array<{ value: InboxSim; label: string; note: string }> = [
   { value: 'design', label: 'Design', note: '' },
   { value: 'dark', label: 'Dark mode', note: 'Simulates apps that fully invert colours in dark mode, like Outlook on Windows. Your email asks to stay light, which Gmail\u2019s apps and Apple Mail respect, so this is the worst case. Photos keep their colours, and your logo keeps the colour behind it, though Outlook on Windows can still darken that. A logo with a thin white outline is safest.' },
-  { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners, no shadows, gradients or background photos, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts. It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
-  { value: 'gmail', label: 'Gmail', note: 'Approximates Gmail: web fonts fall back to Arial or Georgia, and anything past Gmail\u2019s 102KB limit is cut off behind \u201cMessage clipped\u201d.' },
+  { value: 'outlook', label: 'Outlook', note: 'Approximates classic Outlook on Windows: square corners, no shadows, gradients or background photos, padding set on tables dropped, images at their set pixel width, and Arial or Georgia in place of web fonts (the fonts in Email settings are kept). It can\u2019t fully reproduce Outlook, so send a test before a big send.' },
+  { value: 'gmail', label: 'Gmail', note: 'Approximates Gmail: web fonts fall back to Arial or Georgia (the fonts in Email settings are kept), and anything past Gmail\u2019s 102KB limit is cut off behind \u201cMessage clipped\u201d.' },
 ];
 
 
@@ -705,17 +706,6 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
     return () => window.removeEventListener('beforeunload', handler);
   }, [isDirty]);
 
-  // Load every registered font's webfont once so the font picker can render live previews.
-  useEffect(() => {
-    const id = 'font-picker-preview-fonts';
-    if (document.getElementById(id)) return;
-    const link = document.createElement('link');
-    link.id = id;
-    link.rel = 'stylesheet';
-    link.href = buildAllFontsGoogleUrl();
-    document.head.appendChild(link);
-  }, []);
-
   // Sync editedEmail when email loads (only on first load), seeding section colors from brand defaults
   useEffect(() => {
     if (email && !editedEmail && defaultColors && email.content_json) {
@@ -1154,13 +1144,19 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
   }, true);
 
   // Inbox simulations. The editor restores the untouched HTML before each call, so this only ever adds.
-  function fontFallbacks() {
+  // Web fonts become Arial or Georgia. Fonts every computer has are kept, as Outlook and Gmail keep them;
+  // Windows has no Helvetica, so the Outlook view shows Arial for it.
+  var SYSTEM_FONTS = ${JSON.stringify(SYSTEM_FONT_NAMES)};
+  function fontFallbacks(mode) {
     var els = Array.from(document.body.querySelectorAll('*'));
     var picks = els.map(function(el) {
       var ff = (getComputedStyle(el).fontFamily || '').toLowerCase();
+      var first = ff.split(',')[0].replace(/["']/g, '').trim();
+      if (mode === 'outlook' && first === 'helvetica') return 'Arial, sans-serif';
+      if (SYSTEM_FONTS.indexOf(first) !== -1) return null;
       return /serif/.test(ff.replace(/sans-serif/g, '')) ? 'Georgia, serif' : 'Arial, sans-serif';
     });
-    els.forEach(function(el, i) { el.style.setProperty('font-family', picks[i], 'important'); });
+    els.forEach(function(el, i) { if (picks[i]) el.style.setProperty('font-family', picks[i], 'important'); });
   }
   window.__emSimulate = function(mode, clipFrom) {
     var old = document.getElementById('em-sim-style');
@@ -1181,10 +1177,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
         img.style.setProperty('max-width', 'none', 'important');
         img.style.setProperty('height', 'auto', 'important');
       });
-      fontFallbacks();
+      fontFallbacks('outlook');
     }
     if (mode === 'gmail') {
-      fontFallbacks();
+      fontFallbacks('gmail');
       if (clipFrom !== null && clipFrom !== undefined) {
         var hidden = false;
         roots().forEach(function(r) {
@@ -4241,10 +4237,10 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                 <div className="space-y-4 p-4">
                   {/* Brand kit: the logo, colours and fonts saved on this email's brand */}
                   {brandKit ? (() => {
-                    const kitHeading = brandKit.headingFont && FONT_REGISTRY[brandKit.headingFont] ? brandKit.headingFont : null;
-                    const kitBody = brandKit.bodyFont && FONT_REGISTRY[brandKit.bodyFont] ? brandKit.bodyFont : null;
+                    const kitHeading = resolveFontName(brandKit.headingFont);
+                    const kitBody = resolveFontName(brandKit.bodyFont);
                     const kitPairing = kitHeading || kitBody ? { heading: kitHeading ?? kitBody!, body: kitBody ?? kitHeading! } : null;
-                    const usingKitFonts = !!kitPairing && editedEmail.fontPairing?.heading === kitPairing.heading && editedEmail.fontPairing?.body === kitPairing.body;
+                    const usingKitFonts = !!kitPairing && resolveFontName(editedEmail.fontPairing?.heading) === kitPairing.heading && resolveFontName(editedEmail.fontPairing?.body) === kitPairing.body;
                     return (
                       <div className="rounded-lg border border-white/10 bg-white/5 p-4">
                         <div className="mb-3 flex items-center justify-between gap-2">
@@ -4332,9 +4328,15 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
 
                   {/* Font Picker */}
                   {(() => {
-                    const fontNames = Object.keys(FONT_REGISTRY);
-                    const currentHeading = editedEmail.fontPairing?.heading ?? '';
-                    const currentBody    = editedEmail.fontPairing?.body    ?? '';
+                    // Every font here is installed on Windows, Mac and iPhone, so it shows the same in Outlook, Gmail and Apple Mail.
+                    const fontGroups: { category: FontCategory; label: string }[] = [
+                      { category: 'sans-serif', label: 'Sans serif' },
+                      { category: 'serif', label: 'Serif' },
+                      { category: 'monospace', label: 'Monospace' },
+                    ];
+                    // Older emails may name a font that's no longer offered: show the safe font it now renders in.
+                    const currentHeading = resolveFontName(editedEmail.fontPairing?.heading) ?? '';
+                    const currentBody    = resolveFontName(editedEmail.fontPairing?.body)    ?? '';
                     const setPairing = (heading: string, body: string) => {
                       setEditedEmail(prev => prev ? { ...prev, fontPairing: { heading, body }, fontVariant: undefined } : prev);
                       setIsDirty(true);
@@ -4343,6 +4345,16 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                     const styleFonts = fontVariants[email.design_style] || fontVariants.minimalist;
                     const styleDefaultName = styleFonts?.[editedEmail.fontVariant ?? 0]?.label ?? styleFonts?.[0]?.label;
                     const defaultLabel = styleDefaultName ? `Style default (${styleDefaultName})` : 'Style default';
+                    // The style default is a web font: name what Outlook and Gmail show instead.
+                    const styleDefault = styleFonts?.[editedEmail.fontVariant ?? 0] ?? styleFonts?.[0];
+                    const defaultStandIn = (stack: string | undefined) => outlookFontStack(stack, /serif/i.test((stack ?? '').replace(/sans-serif/gi, '')) ? 'serif' : 'sans-serif').split(',')[0].replace(/['"]/g, '').trim();
+                    const defaultNote = styleDefault
+                      ? (() => {
+                          const h = defaultStandIn(styleDefault.headingFontFamily);
+                          const b = defaultStandIn(styleDefault.fontFamily);
+                          return `Web font. Outlook and Gmail show ${h === b ? h : `${h} and ${b}`} instead`;
+                        })()
+                      : 'Web font. Outlook and Gmail show a standard font instead';
 
                     const FontDropdown = ({
                       label, value, onSelect, isOpen, setIsOpen,
@@ -4377,18 +4389,24 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                                   onClick={() => { onSelect(''); setIsOpen(false); }}
                                   className={`w-full px-3 py-2 text-left text-xs hover:bg-white/10 transition-colors border-b border-white/5 ${value === '' ? 'text-primary bg-primary-bright/10' : 'text-white/50'}`}
                                 >
-                                  {defaultLabel}
+                                  <span className="block">{defaultLabel}</span>
+                                  <span className="block text-[10px] text-white/40">{defaultNote}</span>
                                 </button>
-                                {fontNames.map(name => (
-                                  <button
-                                    key={name}
-                                    type="button"
-                                    onClick={() => { onSelect(name); setIsOpen(false); }}
-                                    className={`w-full px-3 py-2 text-left text-sm hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0 ${value === name ? 'text-primary bg-primary-bright/10' : 'text-white'}`}
-                                    style={{ fontFamily: fontFamilyCSS(name) }}
-                                  >
-                                    {name}
-                                  </button>
+                                {fontGroups.map(group => (
+                                  <div key={group.category}>
+                                    <p className="px-3 pt-2.5 pb-1 text-[10px] font-medium uppercase tracking-wider text-white/40">{group.label}</p>
+                                    {Object.entries(FONT_REGISTRY).filter(([, def]) => def.category === group.category).map(([name, def]) => (
+                                      <button
+                                        key={name}
+                                        type="button"
+                                        onClick={() => { onSelect(name); setIsOpen(false); }}
+                                        className={`w-full px-3 py-2 text-left hover:bg-white/10 transition-colors ${value === name ? 'text-primary bg-primary-bright/10' : 'text-white'}`}
+                                      >
+                                        <span className="block text-sm" style={{ fontFamily: fontFamilyCSS(name) }}>{name}</span>
+                                        {def.note && <span className="block text-[10px] text-white/40">{def.note}</span>}
+                                      </button>
+                                    ))}
+                                  </div>
                                 ))}
                               </div>
                             </>
@@ -4399,7 +4417,15 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
 
                     return (
                       <div className="p-4 rounded-lg border border-white/10 bg-white/5 space-y-3">
-                        <label className="block text-xs font-medium text-white/65">Fonts</label>
+                        <div>
+                          <label className="block text-xs font-medium text-white/65">Fonts</label>
+                          <p className="mt-1 flex items-start gap-1.5 text-[11px] leading-snug text-white/50">
+                            <svg className="mt-px size-3 shrink-0 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Every font in this list works in Outlook, Gmail and Apple Mail. Android phones show their own similar font.</span>
+                          </p>
+                        </div>
                         <FontDropdown
                           label="Heading"
                           value={currentHeading}

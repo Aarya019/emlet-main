@@ -1,11 +1,11 @@
 import { createClient } from '@/lib/supabase/server';
-import { FONT_REGISTRY } from '@/lib/email/renderer';
+import { resolveFontName } from '@/lib/email/renderer';
 import type { BrandProfile } from '@/lib/db/types';
 import type { GeneratedEmail } from '@/lib/ai/claude';
 
-/** A font name the renderer knows, or null. */
+/** A font name the renderer offers, or null. A font Emlet no longer offers becomes the closest one that works in every inbox. */
 export function validFont(name: unknown): string | null {
-  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(FONT_REGISTRY, name) ? name : null;
+  return resolveFontName(name);
 }
 
 /** The brand kit's font pairing, if the brand has one. A brand with only one font uses it for both. */
