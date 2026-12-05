@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FaqList } from '@/components/FaqList';
 import { faqPageJsonLdHtml } from '@/lib/faq-jsonld';
+import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 
 const SITE_URL = 'https://www.emlet.app';
 const PAGE_URL = `${SITE_URL}/for/shops`;
@@ -30,6 +31,14 @@ export const metadata: Metadata = {
     url: PAGE_URL,
     siteName: 'Emlet',
     type: 'website',
+    // Next.js doesn't merge openGraph with the layout's, so the share image has to be listed here too.
+    images: [DEFAULT_OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE.url],
   },
 };
 

@@ -43,10 +43,10 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "https://www.emlet.app/og-image.png",
+        url: "https://www.emlet.app/og-home.png",
         width: 1200,
         height: 630,
-        alt: "Emlet - Generate Beautiful, On-Brand Emails in Seconds",
+        alt: "The Emlet homepage: generate beautiful, on-brand emails in seconds",
       },
     ],
   },
@@ -54,7 +54,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Emlet - Generate Beautiful, On-Brand Emails in Seconds",
     description: "Generate beautiful, on-brand emails in seconds with AI. Just describe your campaign and get brand-matched HTML emails ready to send.",
-    images: ["https://www.emlet.app/og-image.png"],
+    images: ["https://www.emlet.app/og-home.png"],
   },
 };
 
