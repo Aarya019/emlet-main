@@ -73,6 +73,8 @@ export interface OutlookShellOptions {
   bodyFont?: string;
   /** CSS font stack used for headings. */
   headingFont?: string;
+  /** Background of the email's content area: Outlook honours a bgcolor attribute more reliably than CSS. */
+  contentColor?: string;
 }
 
 const SHELL_MARKER = 'o:OfficeDocumentSettings';
@@ -131,7 +133,8 @@ export function addOutlookShell(html: string, opts: OutlookShellOptions): string
     const start = wrapMatch.index;
     const end = matchingTableEnd(out, start);
     if (end > start) {
-      const open = `<!--[if mso]><table role="presentation" align="center" width="${width}" cellpadding="0" cellspacing="0" border="0" style="width:${width}px"><tr><td><![endif]-->`;
+      const bg = opts.contentColor && /^#[0-9a-f]{6}$/i.test(opts.contentColor) ? opts.contentColor : null;
+      const open = `<!--[if mso]><table role="presentation" align="center" width="${width}" cellpadding="0" cellspacing="0" border="0" style="width:${width}px${bg ? `;background-color:${bg}` : ''}"${bg ? ` bgcolor="${bg}"` : ''}><tr><td><![endif]-->`;
       const close = '<!--[if mso]></td></tr></table><![endif]-->';
       out = out.slice(0, start) + open + out.slice(start, end) + close + out.slice(end);
     }

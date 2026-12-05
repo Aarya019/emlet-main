@@ -4487,6 +4487,24 @@ export default function EmailEditor({ emailId }: EmailEditorProps) {
                             />
                           </div>
                         </div>
+                        <div>
+                          <label className={layoutLabelCls}>Email background</label>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="color"
+                              value={/^#[0-9a-f]{6}$/i.test(editedEmail.frame?.emailColor || '') ? editedEmail.frame!.emailColor : (defaultColors?.bodyBg ?? '#ffffff')}
+                              onChange={e => updateFrame(mergeFrame(editedEmail.frame, { emailColor: e.target.value }))}
+                              className="w-7 h-7 rounded cursor-pointer border border-white/20 bg-transparent p-0.5 flex-shrink-0"
+                            />
+                            <input
+                              type="text"
+                              value={editedEmail.frame?.emailColor || ''}
+                              placeholder="default"
+                              onChange={e => updateFrame(mergeFrame(editedEmail.frame, { emailColor: e.target.value || undefined }))}
+                              className={layoutInputCls}
+                            />
+                          </div>
+                        </div>
                         <LayoutNumber label="Email width (px)" value={editedEmail.frame?.width} placeholder="600" min={320} max={760}
                           onChange={v => updateFrame(mergeFrame(editedEmail.frame, { width: v }))} />
                       </div>

@@ -21,6 +21,8 @@ interface PexelsPhoto {
   width: number;
   height: number;
   alt: string;
+  /** The photo's average colour, e.g. "#978E82". */
+  avg_color?: string;
   src: {
     original: string;
     large2x: string;
@@ -45,6 +47,8 @@ interface PixabayHit {
   imageWidth: number;
   imageHeight: number;
   largeImageURL: string;
+  /** Comma-separated tags, e.g. "coffee, cup, latte". */
+  tags?: string;
 }
 
 interface PixabaySearchResponse {
@@ -120,6 +124,60 @@ function scoreCandidate(
 }
 
 /**
+ * How much a photo looks like what real brand emails use, as a multiplier on its score (about 0.4 to 1.15).
+ *
+ * Studied from brand emails (Really Good Emails, Litmus, Klaviyo and Campaign Monitor write-ups): the product
+ * is the hero, close and well lit, on a real surface with room around it; people appear using the product, not
+ * posing for the camera. What gives stock away: smiling models looking at the lens, offices and laptops,
+ * handshakes, objects cut out on pure white, renders and illustrations, and loud oversaturated colour.
+ * Only the photo's description, tags and average colour are known, so this is a nudge on the provider's
+ * ranking, never a filter.
+ */
+const STOCK_LOOK = /\b(smil(e|es|ing)|laugh(s|ing)?|posing|poses|portrait of|looking at (the )?camera|businessm[ae]n|businesswom[ae]n|office|laptop|computer|thumbs? up|handshake|teamwork|meeting|isolated|white background|cut ?out|3d|render(ing)?|illustration|vector|mock-?up|copy ?space|concept(ual)?|celebrat(e|ing|ion))\b/gi;
+const PERSON = /\b(man|woman|men|women|girl|boy|guy|lady|person|people|model|couple|family|friends)\b/i;
+const STYLED = /\b(close-?up|macro|detail|texture|flat ?lay|still life|hands?|holding|pouring|on (a |the )?(wooden|wood|linen|marble|stone|ceramic|table|shelf|counter|tray|plate)|natural light|daylight|window light|morning light)\b/i;
+const STOP = new Set(['a', 'an', 'the', 'of', 'on', 'in', 'with', 'and', 'for', 'at', 'to']);
+
+function hexHsl(hex: string): { s: number; l: number } | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+  return { s, l };
+}
+
+export function photoStyleFactor(keyword: string, description: string, avgColor?: string): number {
+  const text = description.toLowerCase();
+  const kw = keyword.toLowerCase();
+  let f = 1;
+
+  if (text) {
+    // Stock tells, unless the brief asked for that very thing ("laptop on desk" for a software brand).
+    const tells = new Set((text.match(STOCK_LOOK) ?? []).map((t) => t.toLowerCase()).filter((t) => !kw.includes(t)));
+    f *= Math.pow(0.7, Math.min(tells.size, 3));
+    // A person the keyword didn't ask for: product-led emails show the product.
+    if (PERSON.test(text) && !PERSON.test(kw) && !/\bhands?\b/.test(text)) f *= 0.82;
+    if (STYLED.test(text)) f *= 1.08;
+    // On topic: the description should share at least one real word with the keyword.
+    const words = kw.split(/[^a-z]+/).filter((w) => w.length > 2 && !STOP.has(w));
+    const stem = (w: string) => w.replace(/(es|s)$/, '');
+    if (words.length && !words.some((w) => text.includes(stem(w)))) f *= 0.85;
+  }
+
+  const hsl = avgColor ? hexHsl(avgColor) : null;
+  if (hsl) {
+    if (hsl.l > 0.88) f *= 0.8; // mostly white: an object on a seamless white sweep
+    else if (hsl.l < 0.12) f *= 0.85; // mostly black
+    if (hsl.s > 0.6 && hsl.l > 0.25 && hsl.l < 0.75) f *= 0.85; // loud, oversaturated colour
+  }
+  return f;
+}
+
+/**
  * Search Pexels for a keyword and return every candidate ranked best-first.
  * Requests the max page size (80) so there's a large pool to pick a good,
  * on-topic, well-composed photo from — costs the same single API call as a
@@ -179,7 +237,7 @@ async function rankPexelsCandidates(
         height: photo.height,
         // `large2x` (2560px wide) gives sharp images on retina/HiDPI displays
         url: photo.src.large2x,
-        score: scoreCandidate(photo, index, orientation, preferPanoramic),
+        score: scoreCandidate(photo, index, orientation, preferPanoramic) * photoStyleFactor(keyword, photo.alt ?? '', photo.avg_color),
       }))
       .filter(c => c.score > 0)
       .sort((a, b) => b.score - a.score);
@@ -250,7 +308,8 @@ async function rankPixabayCandidates(
         width: hit.imageWidth,
         height: hit.imageHeight,
         url: hit.largeImageURL,
-        score: scoreCandidate({ width: hit.imageWidth, height: hit.imageHeight }, index, orientation, preferPanoramic),
+        score: scoreCandidate({ width: hit.imageWidth, height: hit.imageHeight }, index, orientation, preferPanoramic)
+          * photoStyleFactor(keyword, hit.tags ?? ''),
       }))
       .filter(c => c.score > 0)
       .sort((a, b) => b.score - a.score);
