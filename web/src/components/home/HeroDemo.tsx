@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useInView, useReducedMotion } from 'motion/react';
 import { cn } from '@/lib/utils';
-import { DEMO_EMAILS, DemoEmailView, photosIn, useDemoPhotos } from '@/components/home/demo-emails';
+import { DEMO_EMAILS, DemoEmailView } from '@/components/home/demo-emails';
 
 const TYPE_MS = 32;          // per character of the prompt
 const THINK_MS = 650;        // pause on "Generate" before the first block
@@ -29,7 +29,6 @@ export function HeroDemo({ className }: { className?: string }) {
   const [shown, setShown] = useState(0);
   const [phase, setPhase] = useState<Phase>('typing');
   const email = DEMO_EMAILS[index];
-  const credits = photosIn(email, useDemoPhotos());
 
   const play = (i: number, byHand: boolean) => {
     setIndex(i);
@@ -134,18 +133,6 @@ export function HeroDemo({ className }: { className?: string }) {
       <p className="mt-3 text-center text-xs text-white/60 lg:text-left">
         A sample, played instantly. <a href="/sign-up" className="font-semibold text-primary underline-offset-2 hover:underline">Make one for your business, free →</a>
       </p>
-      {credits.length > 0 && (
-        <p className="mt-1 text-center text-[11px] text-white/50 lg:text-left">
-          Photos by{' '}
-          {credits.map((c, i) => (
-            <span key={c.pexelsUrl}>
-              {i > 0 && (i === credits.length - 1 ? ' and ' : ', ')}
-              <a href={c.photographerUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">{c.photographer}</a>
-            </span>
-          ))}{' '}
-          on <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">Pexels</a>
-        </p>
-      )}
     </div>
   );
 }
