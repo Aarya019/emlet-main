@@ -164,6 +164,7 @@ export default function SignUpPage() {
                 <span className="mb-1 block text-primary">Create a free account to open the template you picked.</span>
               )}
               Already have an account?{' '}
+              {/* The picked template is already remembered on this device, so plain /sign-in keeps it too. */}
               <a href="/sign-in" className="font-medium text-primary hover:text-primary/80 transition-colors">
                 Sign in
               </a>

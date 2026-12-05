@@ -183,7 +183,11 @@ export function applyElementStyles(
       if (boxRole === 'panel' && section.border && style) style = overrideBox(style as React.CSSProperties, section.border) as AnyProps;
       if (ov) {
         style = style ?? {};
-        if (ov.backgroundColor) style.backgroundColor = ov.backgroundColor;
+        if (ov.backgroundColor) {
+          style.backgroundColor = ov.backgroundColor;
+          // Boxes drawn as table cells carry the colour as bgcolor too, for Outlook; keep the two the same.
+          if (next.bgcolor) next.bgcolor = ov.backgroundColor;
+        }
         // Plain-string children (e.g. the number in a numbered badge) inherit this.
         if (ov.color) style.color = ov.color;
         if (ov.border) style = overrideBox(style as React.CSSProperties, ov.border) as AnyProps;

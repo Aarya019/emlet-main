@@ -196,7 +196,8 @@ export function vmlBackgrounds(html: string, base: string, emailWidth = EMAIL_WI
     }
     if (contentEnd < 0) continue;
 
-    // Outlook ignores padding on the block's inner <div>, so the picture's text box keeps the same space instead.
+    // Blocks now put their padding on a table cell, which Outlook keeps, so the text box needs no inset of its own.
+    // An older inner <div> with padding (Outlook ignores that) still gets the same space as the text box's inset.
     const inner = html.slice(contentStart, contentEnd);
     const divStyle = decode(/^\s*<div\b[^>]*\sstyle="([^"]*)"/i.exec(inner)?.[1] ?? '');
     const [pt, pr, pb, pl] = padding(divStyle);
